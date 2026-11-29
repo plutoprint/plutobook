@@ -1441,7 +1441,14 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
 static void distributeSpanCellToRows(TableCellBox* cellBox, std::span<TableRowBox*> allRows, float borderSpacing)
 {
     auto rows = allRows.subspan(cellBox->rowIndex(), cellBox->rowSpan());
-    auto extraHeight = cellBox->heightForRowSizing() - borderSpacing * (rows.size() - 1);
+    auto cellHeight = cellBox->heightForRowSizing();
+    if(cellBox->isBaselineAligned()) {
+        auto firstRow = rows.front();
+        auto baselineShift = firstRow->maxBaseline() - cellBox->cellBaselinePosition();
+        cellHeight = std::max(cellHeight, cellBox->height() + baselineShift);
+    }
+
+    auto extraHeight = cellHeight - borderSpacing * (rows.size() - 1);
     float totalHeight = 0.f;
     float totalNonFixedHeight = 0.f;
     for(auto rowBox : rows) {
