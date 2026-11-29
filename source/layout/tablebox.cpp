@@ -1258,21 +1258,31 @@ void TableSectionBox::distributeExcessHeightToRows(float distributableHeight)
 
     float totalHeight = 0;
     float totalAutoHeight = 0;
+    float totalPercentDelta = 0;
+    size_t autoRowCount = 0;
     for(auto rowBox : m_rows) {
         totalHeight += rowBox->height();
         if(!rowBox->maxFixedHeight() && !rowBox->maxPercentHeight()) {
             totalAutoHeight += rowBox->height();
+            ++autoRowCount;
+        } else if(rowBox->maxPercentHeight()) {
+            auto percentHeight = height() * rowBox->maxPercentHeight() / 100.f;
+            totalPercentDelta += std::max(0.f, percentHeight - rowBox->height());
         }
     }
 
-    for(auto rowBox : m_rows) {
-        if(rowBox->maxPercentHeight() && !rowBox->maxFixedHeight()) {
-            auto percentHeight = height() * rowBox->maxPercentHeight() / 100.f;
-            auto delta = std::min(distributableHeight, std::max(0.f, percentHeight - rowBox->height()));
-            distributableHeight -= delta;
-            totalHeight += delta;
-            rowBox->setHeight(delta + rowBox->height());
+    if(totalPercentDelta > 0.f) {
+        auto percentRatio = std::min(1.f, distributableHeight / totalPercentDelta);
+        for(auto rowBox : m_rows) {
+            if(rowBox->maxPercentHeight()) {
+                auto percentHeight = height() * rowBox->maxPercentHeight() / 100.f;
+                auto delta = percentRatio * std::max(0.f, percentHeight - rowBox->height());
+                totalHeight += delta;
+                rowBox->setHeight(delta + rowBox->height());
+            }
         }
+
+        distributableHeight -= std::min(distributableHeight, totalPercentDelta);
     }
 
     if(distributableHeight <= 0.f)
@@ -1284,14 +1294,16 @@ void TableSectionBox::distributeExcessHeightToRows(float distributableHeight)
                 rowBox->setHeight(delta + rowBox->height());
             }
         }
+    } else if(autoRowCount > 0) {
+        for(auto rowBox : m_rows) {
+            if(!rowBox->maxFixedHeight() && !rowBox->maxPercentHeight()) {
+                rowBox->setHeight(rowBox->height() + distributableHeight / autoRowCount);
+            }
+        }
     } else if(totalHeight > 0.f) {
         for(auto rowBox : m_rows) {
             auto delta = distributableHeight * rowBox->height() / totalHeight;
             rowBox->setHeight(delta + rowBox->height());
-        }
-    } else {
-        for(auto rowBox : m_rows) {
-            rowBox->setHeight(rowBox->height() + distributableHeight / m_rows.size());
         }
     }
 }
@@ -1619,7 +1631,7 @@ void TableSectionBox::build()
 
     float totalPercent = 0;
     for(auto rowBox : m_rows) {
-        if(rowBox->maxPercentHeight() && !rowBox->maxFixedHeight()) {
+        if(rowBox->maxPercentHeight()) {
             rowBox->setMaxPercentHeight(std::min(100.0f - totalPercent, rowBox->maxPercentHeight()));
             totalPercent += rowBox->maxPercentHeight();
         }
