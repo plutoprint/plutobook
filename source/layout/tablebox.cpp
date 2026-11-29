@@ -1100,7 +1100,7 @@ void AutoTableLayoutAlgorithm::build()
     }
 
     auto compare_func = [](const auto& a, const auto& b) { return a->colSpan() < b->colSpan(); };
-    std::sort(m_spanningCells.begin(), m_spanningCells.end(), compare_func);
+    std::stable_sort(m_spanningCells.begin(), m_spanningCells.end(), compare_func);
 }
 
 void AutoTableLayoutAlgorithm::layout()
@@ -1619,7 +1619,7 @@ void TableSectionBox::build()
     }
 
     auto compare_func = [](const auto& a, const auto& b) { return a->rowSpan() < b->rowSpan(); };
-    std::sort(m_spanningCells.begin(), m_spanningCells.end(), compare_func);
+    std::stable_sort(m_spanningCells.begin(), m_spanningCells.end(), compare_func);
     BoxFrame::build();
 }
 
