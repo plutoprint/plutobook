@@ -1443,21 +1443,21 @@ static void distributeSpanCellToRows(TableCellBox* cellBox, std::span<TableRowBo
     auto rows = allRows.subspan(cellBox->rowIndex(), cellBox->rowSpan());
     auto extraHeight = cellBox->heightForRowSizing() - borderSpacing * (rows.size() - 1);
     float totalHeight = 0.f;
-    float totalAutoHeight = 0.f;
+    float totalNonFixedHeight = 0.f;
     for(auto rowBox : rows) {
         extraHeight -= rowBox->height();
         totalHeight += rowBox->height();
-        if(!rowBox->maxFixedHeight() && !rowBox->maxPercentHeight()) {
-            totalAutoHeight += rowBox->height();
+        if(rowBox->maxPercentHeight() || !rowBox->maxFixedHeight()) {
+            totalNonFixedHeight += rowBox->height();
         }
     }
 
     if(extraHeight <= 0.f)
         return;
-    if(totalAutoHeight > 0.f) {
+    if(totalNonFixedHeight > 0.f) {
         for(auto rowBox : rows) {
-            if(!rowBox->maxFixedHeight() && !rowBox->maxPercentHeight()) {
-                rowBox->setHeight(rowBox->height() + extraHeight * rowBox->height() / totalAutoHeight);
+            if(rowBox->maxPercentHeight() || !rowBox->maxFixedHeight()) {
+                rowBox->setHeight(rowBox->height() + extraHeight * rowBox->height() / totalNonFixedHeight);
             }
         }
     } else if(totalHeight > 0.f) {
