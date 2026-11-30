@@ -712,10 +712,14 @@ void PageLayout::layout()
     }
 }
 
+constexpr auto kPageContentHeightSlack = 1.f / 8.f;
+
 void PageLayout::layoutPageContent(float contentWidth, float contentHeight)
 {
     auto width = std::ceil(contentWidth);
     auto height = std::ceil(contentHeight);
+    if(height && height - contentHeight < kPageContentHeightSlack)
+        height += kPageContentHeightSlack;
     if(m_document->setContainerSize(width, height)) {
         m_document->layout(this);
     }
