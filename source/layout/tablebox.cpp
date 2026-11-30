@@ -1668,7 +1668,7 @@ void TableSectionBox::paint(const PaintInfo& info, const Point& offset, PaintPha
         Point rowOffset(adjustedOffset + rowBox->location());
         if(!info.shouldPaintBox(rowBox, rowOffset))
             continue;
-        if(phase == PaintPhase::Outlines && !rowBox->hasLayer() && rowBox->style()->visibility() == Visibility::Visible) {
+        if(phase == PaintPhase::Outlines && !rowBox->hasLayer() && !rowBox->style()->isVisibilityHidden()) {
             rowBox->paintOutlines(info, rowOffset);
         }
 
@@ -1694,7 +1694,7 @@ void TableSectionBox::paint(const PaintInfo& info, const Point& offset, PaintPha
         }
     }
 
-    if(phase == PaintPhase::Outlines && style()->visibility() == Visibility::Visible) {
+    if(phase == PaintPhase::Outlines && !style()->isVisibilityHidden()) {
         paintOutlines(info, adjustedOffset);
     }
 }
@@ -1823,7 +1823,7 @@ TableCellBox* TableRowBox::cellAt(uint32_t columnIndex) const
 void TableRowBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)
 {
     Point adjustedOffset(offset + location());
-    if(phase == PaintPhase::Outlines && style()->visibility() == Visibility::Visible) {
+    if(phase == PaintPhase::Outlines && !style()->isVisibilityHidden()) {
         paintOutlines(info, adjustedOffset);
     }
 
@@ -2347,7 +2347,7 @@ TableRowBox* TableCellBox::lastRow() const
 
 void TableCellBox::paintBackgroundBehindCell(const PaintInfo& info, const Point& offset, const BoxStyle* backgroundStyle) const
 {
-    if(style()->visibility() != Visibility::Visible)
+    if(style()->isVisibilityHidden())
         return;
     const auto collapseBorders = table()->isBorderCollapsed();
     if(!collapseBorders && style()->emptyCells() == EmptyCells::Hide && !firstChild())

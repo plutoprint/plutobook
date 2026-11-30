@@ -196,7 +196,7 @@ static void paintTextDecorations(GraphicsContext& context, const Point& offset, 
 
 void TextLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)
 {
-    if(m_shapeWidth == 0.f || phase != PaintPhase::Contents || style()->visibility() != Visibility::Visible)
+    if(m_shapeWidth == 0.f || phase != PaintPhase::Contents || style()->isVisibilityHidden())
         return;
     Point adjustedOffset(offset + location());
     Point origin(adjustedOffset.x, adjustedOffset.y + style()->fontAscent());
@@ -598,7 +598,7 @@ void FlowLineBox::updateOverflowRect(float lineTop, float lineBottom)
 
 void FlowLineBox::paintOutlines(const PaintInfo& info, const Point& offset) const
 {
-    if(style()->visibility() != Visibility::Visible || isRootLineBox())
+    if(style()->isVisibilityHidden() || isRootLineBox())
         return;
     Point adjustedOffset(offset + location());
     Rect borderRect(adjustedOffset, size());
@@ -607,7 +607,7 @@ void FlowLineBox::paintOutlines(const PaintInfo& info, const Point& offset) cons
 
 void FlowLineBox::paintDecorations(const PaintInfo& info, const Point& offset) const
 {
-    if(style()->visibility() != Visibility::Visible || isRootLineBox())
+    if(style()->isVisibilityHidden() || isRootLineBox())
         return;
     Point adjustedOffset(offset + location());
     Rect borderRect(adjustedOffset, size());

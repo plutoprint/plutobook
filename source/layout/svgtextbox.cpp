@@ -72,7 +72,7 @@ Rect SVGTextBox::strokeBoundingBox() const
 
 void SVGTextBox::render(const SVGRenderState& state) const
 {
-    if(style()->visibility() != Visibility::Visible)
+    if(style()->isVisibilityHidden())
         return;
     SVGBlendInfo blendInfo(m_clipper, m_masker, style());
     SVGRenderState newState(blendInfo, this, state, element()->transform());

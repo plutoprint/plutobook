@@ -91,7 +91,7 @@ bool SVGResourceClipperBox::requiresMasking() const
         return true;
     const SVGGeometryBox* prevClipShape = nullptr;
     for(auto child = firstChild(); child; child = child->nextSibling()) {
-        if(child->style()->visibility() != Visibility::Visible)
+        if(child->style()->isVisibilityHidden())
             continue;
         const SVGGeometryBox* clipShape = nullptr;
         if(auto container = to<SVGTransformableContainerBox>(child)) {
@@ -143,7 +143,7 @@ void SVGResourceClipperBox::applyClipPath(const SVGRenderState& state) const
     }
 
     for(auto child = firstChild(); child; child = child->nextSibling()) {
-        if(child->style()->visibility() != Visibility::Visible)
+        if(child->style()->isVisibilityHidden())
             continue;
         Transform clipTransform(transform);
         const SVGGeometryBox* clipShape = nullptr;

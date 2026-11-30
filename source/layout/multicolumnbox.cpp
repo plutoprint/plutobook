@@ -77,7 +77,7 @@ void MultiColumnRowBox::paint(const PaintInfo& info, const Point& offset, PaintP
 
 void MultiColumnRowBox::paintColumnRules(GraphicsContext& context, const Point& offset)
 {
-    if(style()->visibility() != Visibility::Visible)
+    if(style()->isVisibilityHidden())
         return;
     auto containerStyle = m_columnFlow->columnBlockFlow()->style();
     auto columnRuleWidth = containerStyle->columnRuleWidth();

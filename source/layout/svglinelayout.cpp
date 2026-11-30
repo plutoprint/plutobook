@@ -687,7 +687,7 @@ static void paintSVGTextDecorations(GraphicsContext& context, const Point& origi
 static void paintTextFragment(const SVGRenderState& state, const SVGTextFragment& fragment, const SVGPaintServer& fill, const SVGPaintServer& stroke)
 {
     const auto* style = fragment.element->style();
-    if(style->visibility() != Visibility::Visible)
+    if(style->isVisibilityHidden())
         return;
     state->save();
     state->addTransform(fragment.transform());

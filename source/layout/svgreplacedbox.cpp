@@ -188,7 +188,7 @@ Rect SVGImageBox::strokeBoundingBox() const
 
 void SVGImageBox::render(const SVGRenderState& state) const
 {
-    if(m_image == nullptr || state.mode() != SVGRenderMode::Painting || style()->visibility() != Visibility::Visible) {
+    if(m_image == nullptr || state.mode() != SVGRenderMode::Painting || style()->isVisibilityHidden()) {
         return;
     }
 
