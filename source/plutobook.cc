@@ -138,11 +138,20 @@ void plutobook_canvas_flush(plutobook_canvas_t* canvas)
     cairo_surface_flush(canvas->surface);
 }
 
-void plutobook_canvas_finish(plutobook_canvas_t* canvas)
+bool plutobook_canvas_finish(plutobook_canvas_t* canvas)
 {
-    if(canvas == nullptr)
-        return;
+    if(canvas == nullptr) {
+        plutobook_set_error_message("canvas error: canvas is null");
+        return false;
+    }
+
     cairo_surface_finish(canvas->surface);
+    if(auto status = cairo_surface_status(canvas->surface)) {
+        plutobook_set_error_message("canvas error: %s", cairo_status_to_string(status));
+        return false;
+    }
+
+    return true;
 }
 
 void plutobook_canvas_translate(plutobook_canvas_t* canvas, float tx, float ty)

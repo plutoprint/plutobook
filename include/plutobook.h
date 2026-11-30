@@ -231,8 +231,9 @@ PLUTOBOOK_API void plutobook_canvas_flush(plutobook_canvas_t* canvas);
  * @brief Finishes all drawing operations and performs cleanup on the canvas.
  *
  * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @return `true` on success, or `false` on failure.
  */
-PLUTOBOOK_API void plutobook_canvas_finish(plutobook_canvas_t* canvas);
+PLUTOBOOK_API bool plutobook_canvas_finish(plutobook_canvas_t* canvas);
 
 /**
  * @brief Translates the canvas by a given offset, moving its origin.

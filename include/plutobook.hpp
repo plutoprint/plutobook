@@ -674,8 +674,9 @@ public:
 
     /**
      * @brief Finishes all drawing operations and cleans up the canvas.
+     * @return true if the canvas was finished without errors, false otherwise.
      */
-    void finish();
+    bool finish();
 
     /**
      * @brief Translates the origin of the coordinate system.

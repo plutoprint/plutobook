@@ -62,9 +62,9 @@ void Canvas::flush()
     plutobook_canvas_flush(m_canvas);
 }
 
-void Canvas::finish()
+bool Canvas::finish()
 {
-    plutobook_canvas_finish(m_canvas);
+    return plutobook_canvas_finish(m_canvas);
 }
 
 void Canvas::translate(float tx, float ty)
@@ -589,8 +589,7 @@ bool Book::writeToPdf(plutobook_stream_write_callback_t callback, void* closure,
         canvas.showPage();
     }
 
-    canvas.finish();
-    return true;
+    return canvas.finish();
 }
 
 bool Book::writeToPng(const std::string& filename, int width, int height) const
