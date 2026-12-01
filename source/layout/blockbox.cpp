@@ -476,7 +476,7 @@ void BlockBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phas
     if(phase == PaintPhase::Decorations && !style()->isVisibilityHidden() && !style()->isStackingContext())
         paintDecorations(info, adjustedOffset);
     paintContents(info, adjustedOffset, phase);
-    if(phase == PaintPhase::Outlines && !style()->isVisibilityHidden()) {
+    if(phase == PaintPhase::Outlines) {
         paintOutlines(info, adjustedOffset);
     }
 }

@@ -598,7 +598,7 @@ void FlowLineBox::updateOverflowRect(float lineTop, float lineBottom)
 
 void FlowLineBox::paintOutlines(const PaintInfo& info, const Point& offset) const
 {
-    if(style()->isVisibilityHidden() || isRootLineBox())
+    if(isRootLineBox())
         return;
     Point adjustedOffset(offset + location());
     Rect borderRect(adjustedOffset, size());
@@ -619,7 +619,7 @@ void FlowLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
 {
     Rect overflowRect(visualOverflowRect());
     overflowRect.translate(offset);
-    if(!overflowRect.intersects(info.rect())) {
+    if(!info.shouldPaintOverflowRect(overflowRect)) {
         return;
     }
 

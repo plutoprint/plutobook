@@ -289,7 +289,9 @@ void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
     const auto& pageRect = info.rect();
     if(rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f))
         paintLinkDestination(*info, rect);
-    paintLinkSource(*info, rect);
+    if(!style()->isVisibilityHidden()) {
+        paintLinkSource(*info, rect);
+    }
 }
 
 void Box::build()
@@ -540,7 +542,7 @@ void BoxModel::paintBackgroundImage(const PaintInfo& info, const Rect& borderRec
     if(destRect.isEmpty())
         return;
     destRect.intersect(borderRect);
-    if(destRect.intersects(info.rect())) {
+    if(info.shouldPaintRect(destRect)) {
         backgroundImage->setContainerSize(tileRect.size());
         backgroundImage->drawTiled(*info, destRect, tileRect);
     }
@@ -573,7 +575,7 @@ void BoxModel::paintBackgroundStyle(const PaintInfo& info, const Rect& borderRec
         clipRect.shrink(topWidth, rightWidth, bottomWidth, leftWidth);
     }
 
-    if(!clipRect.rect().intersects(info.rect()))
+    if(!info.shouldPaintRect(clipRect.rect()))
         return;
     auto clipping = backgroundClip == BackgroundBox::PaddingBox || backgroundClip == BackgroundBox::ContentBox || clipRect.isRounded();
     if(clipping) {
@@ -606,7 +608,8 @@ void BoxModel::paintBorder(const PaintInfo& info, const Rect& borderRect, bool i
 
 void BoxModel::paintOutline(const PaintInfo& info, const Rect& borderRect) const
 {
-    BorderPainter::paintOutline(info, borderRect, style());
+    if(!style()->isVisibilityHidden())
+        BorderPainter::paintOutline(info, borderRect, style());
     paintAnnotation(info, borderRect);
 }
 

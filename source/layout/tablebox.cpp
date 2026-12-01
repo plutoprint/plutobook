@@ -1668,7 +1668,7 @@ void TableSectionBox::paint(const PaintInfo& info, const Point& offset, PaintPha
         Point rowOffset(adjustedOffset + rowBox->location());
         if(!info.shouldPaintBox(rowBox, rowOffset))
             continue;
-        if(phase == PaintPhase::Outlines && !rowBox->hasLayer() && !rowBox->style()->isVisibilityHidden()) {
+        if(phase == PaintPhase::Outlines && !rowBox->hasLayer()) {
             rowBox->paintOutlines(info, rowOffset);
         }
 
@@ -1694,7 +1694,7 @@ void TableSectionBox::paint(const PaintInfo& info, const Point& offset, PaintPha
         }
     }
 
-    if(phase == PaintPhase::Outlines && !style()->isVisibilityHidden()) {
+    if(phase == PaintPhase::Outlines) {
         paintOutlines(info, adjustedOffset);
     }
 }
@@ -1823,7 +1823,7 @@ TableCellBox* TableRowBox::cellAt(uint32_t columnIndex) const
 void TableRowBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)
 {
     Point adjustedOffset(offset + location());
-    if(phase == PaintPhase::Outlines && !style()->isVisibilityHidden()) {
+    if(phase == PaintPhase::Outlines) {
         paintOutlines(info, adjustedOffset);
     }
 
@@ -2373,7 +2373,7 @@ void TableCellBox::paintCollapsedBorders(const PaintInfo& info, const Point& off
     Point adjustedOffset(offset + location());
     Rect borderRect(adjustedOffset, size());
     borderRect.expand(topHalfWidth, rightHalfWidth, bottomHalfWidth, leftHalfWidth);
-    if(!borderRect.intersects(info.rect())) {
+    if(!info.shouldPaintRect(borderRect)) {
         return;
     }
 

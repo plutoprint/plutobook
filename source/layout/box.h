@@ -39,12 +39,26 @@ public:
     GraphicsContext& context() const { return m_context; }
     const Rect& rect() const { return m_rect; }
 
+    bool shouldPaintRect(const Rect& rect) const;
+    bool shouldPaintOverflowRect(const Rect& overflowRect) const;
     bool shouldPaintBox(const BoxFrame* box, const Point& offset) const;
 
 private:
     GraphicsContext& m_context;
     Rect m_rect;
 };
+
+inline bool PaintInfo::shouldPaintRect(const Rect& rect) const
+{
+    return m_rect.intersects(rect);
+}
+
+inline bool PaintInfo::shouldPaintOverflowRect(const Rect& overflowRect) const
+{
+    if(overflowRect.isEmpty())
+        return overflowRect.y >= m_rect.y && overflowRect.y < m_rect.bottom();
+    return shouldPaintRect(overflowRect);
+}
 
 class Node;
 class BoxLayer;
@@ -631,7 +645,7 @@ inline Rect BoxFrame::paintBoundingBox() const
 
 inline bool PaintInfo::shouldPaintBox(const BoxFrame* box, const Point& offset) const
 {
-    return box->visualOverflowRect().translated(offset).intersects(m_rect);
+    return shouldPaintOverflowRect(box->visualOverflowRect().translated(offset));
 }
 
 } // namespace plutobook

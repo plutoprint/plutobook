@@ -364,8 +364,6 @@ void ReplacedBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
 {
     if(phase != PaintPhase::Contents && phase != PaintPhase::Outlines)
         return;
-    if(style()->isVisibilityHidden())
-        return;
     Point adjustedOffset(offset + location());
     if(!info.shouldPaintBox(this, adjustedOffset)) {
         return;
@@ -373,7 +371,7 @@ void ReplacedBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
 
     if(phase == PaintPhase::Outlines) {
         paintOutlines(info, adjustedOffset);
-    } else {
+    } else if(!style()->isVisibilityHidden()) {
         paintDecorations(info, adjustedOffset);
         paintReplaced(info, adjustedOffset);
     }

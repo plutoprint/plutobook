@@ -253,7 +253,7 @@ BorderPainter::BorderPainter(BorderPainterType type, const Rect& borderRect, con
 
 void BorderPainter::paint(const PaintInfo& info) const
 {
-    if(m_visibleEdgeCount == 0 || !m_outer.rect().intersects(info.rect()))
+    if(m_visibleEdgeCount == 0 || !info.shouldPaintRect(m_outer.rect()))
         return;
     const auto& firstEdge = m_edges[m_firstVisibleEdge];
     if(m_isUniformStyle && m_isUniformColor && (firstEdge.style() == LineStyle::Solid || firstEdge.style() == LineStyle::Double)) {
