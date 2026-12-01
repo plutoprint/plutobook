@@ -255,16 +255,20 @@ bool Box::isRootBox() const
     return m_node && m_node->isRootNode();
 }
 
-void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
+void Box::paintLinkDestination(GraphicsContext& context, const Rect& rect) const
 {
-    if(m_node == nullptr || !m_node->isElementNode())
-        return;
-    const auto& element = to<Element>(*m_node);
-    if(element.isLinkDestination())
-        context.addLinkDestination(element.id(), rect.origin());
-    if(element.isLinkSource()) {
-        const auto& baseUrl = element.document()->baseUrl();
-        auto completeUrl = element.getUrlAttribute(hrefAttr);
+    const auto* element = to<Element>(m_node);
+    if(element && element->isLinkDestination()) {
+        context.addLinkDestination(element->id(), rect.origin());
+    }
+}
+
+void Box::paintLinkSource(GraphicsContext& context, const Rect& rect) const
+{
+    const auto* element = to<Element>(m_node);
+    if(element && element->isLinkSource()) {
+        const auto& baseUrl = element->document()->baseUrl();
+        auto completeUrl = element->getUrlAttribute(hrefAttr);
         auto fragmentName = completeUrl.fragment();
         if(!fragmentName.empty() && baseUrl == completeUrl.base()) {
             context.addLinkAnnotation(fragmentName.substr(1), emptyGlo, rect);
@@ -272,6 +276,20 @@ void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
             context.addLinkAnnotation(emptyGlo, completeUrl.value(), rect);
         }
     }
+}
+
+void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
+{
+    paintLinkDestination(context, rect);
+    paintLinkSource(context, rect);
+}
+
+void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
+{
+    const auto& pageRect = info.rect();
+    if(rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f))
+        paintLinkDestination(*info, rect);
+    paintLinkSource(*info, rect);
 }
 
 void Box::build()
@@ -589,7 +607,7 @@ void BoxModel::paintBorder(const PaintInfo& info, const Rect& borderRect, bool i
 void BoxModel::paintOutline(const PaintInfo& info, const Rect& borderRect) const
 {
     BorderPainter::paintOutline(info, borderRect, style());
-    paintAnnotation(*info, borderRect);
+    paintAnnotation(info, borderRect);
 }
 
 void BoxModel::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)

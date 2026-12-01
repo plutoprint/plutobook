@@ -217,7 +217,10 @@ public:
     Heap* heap() const { return m_style->heap(); }
     Document* document() const { return m_style->document(); }
 
+    void paintLinkDestination(GraphicsContext& context, const Rect& rect) const;
+    void paintLinkSource(GraphicsContext& context, const Rect& rect) const;
     void paintAnnotation(GraphicsContext& context, const Rect& rect) const;
+    void paintAnnotation(const PaintInfo& info, const Rect& rect) const;
 
     virtual Rect fillBoundingBox() const { return Rect::Invalid; }
     virtual Rect strokeBoundingBox() const { return Rect::Invalid; }
