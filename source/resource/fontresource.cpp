@@ -27,22 +27,7 @@
 
 namespace plutobook {
 
-class FTFontData {
-public:
-    static FTFontData* create(ResourceData resource);
-    FT_Face face() const { return m_face; }
-    ~FTFontData() { FT_Done_Face(m_face); }
-
-private:
-    FTFontData(FT_Face face, ResourceData resource)
-        : m_face(face), m_resource(std::move(resource))
-    {}
-
-    FT_Face m_face;
-    ResourceData m_resource;
-};
-
-FTFontData* FTFontData::create(ResourceData resource)
+static FT_Face createFTFontFace(ResourceData resource)
 {
     thread_local FT_Library ftLibrary;
     if(ftLibrary == nullptr) {
@@ -58,12 +43,14 @@ FTFontData* FTFontData::create(ResourceData resource)
         return nullptr;
     }
 
-    return new FTFontData(ftFace, std::move(resource));
-}
+    ftFace->generic.data = resource.release();
+    ftFace->generic.finalizer = [](void* object) {
+        auto face = (FT_Face)(object);
+        auto resource = (plutobook_resource_data_t*)(face->generic.data);
+        plutobook_resource_data_destroy(resource);
+    };
 
-static void FTFontDataDestroy(void* data)
-{
-    delete (FTFontData*)(data);
+    return ftFace;
 }
 
 RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
@@ -71,22 +58,22 @@ RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(resource.isNull())
         return nullptr;
-    auto fontData = FTFontData::create(std::move(resource));
-    if(fontData == nullptr) {
+    auto ftFace = createFTFontFace(std::move(resource));
+    if(ftFace == nullptr) {
         plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
         return nullptr;
     }
 
     static cairo_user_data_key_t key;
-    auto face = cairo_ft_font_face_create_for_ft_face(fontData->face(), FT_LOAD_DEFAULT);
-    if(auto status = cairo_font_face_set_user_data(face, &key, fontData, FTFontDataDestroy)) {
+    auto face = cairo_ft_font_face_create_for_ft_face(ftFace, FT_LOAD_DEFAULT);
+    if(auto status = cairo_font_face_set_user_data(face, &key, ftFace, [](void* data) { FT_Done_Face((FT_Face)(data)); })) {
         plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), cairo_status_to_string(status));
         cairo_font_face_destroy(face);
-        FTFontDataDestroy(fontData);
+        FT_Done_Face(ftFace);
         return nullptr;
     }
 
-    return adoptPtr(new (document->heap()) FontResource(face, FcFreeTypeCharSet(fontData->face(), nullptr)));
+    return adoptPtr(new (document->heap()) FontResource(face, FcFreeTypeCharSet(ftFace, nullptr)));
 }
 
 bool FontResource::supportsFormat(std::string_view format)
