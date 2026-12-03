@@ -403,18 +403,11 @@ UString TextShapeView::text() const
 
 uint32_t TextShapeView::expansionOpportunityCount() const
 {
-    if(m_startOffset == m_endOffset)
-        return 0;
     uint32_t count = 0;
-    auto direction = m_shape->direction();
     const auto& text = m_shape->text();
-    for(const auto& run : m_shape->runs()) {
-        const auto& glyphs = run->glyphs();
-        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
-        for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
-            if(treatAsSpace(text.charAt(glyphs[glyphIndex].characterIndex + run->offset()))) {
-                ++count;
-            }
+    for(auto index = m_startOffset; index < m_endOffset; ++index) {
+        if(treatAsSpace(text.charAt(index))) {
+            ++count;
         }
     }
 
@@ -441,18 +434,16 @@ float TextShapeView::width(float expansion) const
         return 0.f;
     float width = 0.f;
     auto direction = m_shape->direction();
-    const auto& text = m_shape->text();
     for(const auto& run : m_shape->runs()) {
         const auto& glyphs = run->glyphs();
         auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
         for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
-            const auto& glyph = glyphs[glyphIndex];
-            if(expansion && treatAsSpace(text.charAt(glyph.characterIndex + run->offset())))
-                width += expansion;
-            width += glyph.advance;
+            width += glyphs[glyphIndex].advance;
         }
     }
 
+    if(expansion)
+        width += expansion * expansionOpportunityCount();
     return width;
 }
 
@@ -532,7 +523,9 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 
             offset.x += glyph.advance;
             if(expansion && treatAsSpace(text.charAt(characterIndex))) {
-                offset.x += expansion;
+                if(glyphIndex + 1 == runGlyphs.size() || runGlyphs[glyphIndex + 1].characterIndex != glyph.characterIndex) {
+                    offset.x += expansion;
+                }
             }
         }
 
