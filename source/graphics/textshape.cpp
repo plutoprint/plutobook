@@ -476,16 +476,28 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 {
     if(m_startOffset == m_endOffset)
         return 0.f;
+    std::string utf8;
+    std::vector<cairo_glyph_t> glyphs;
+    std::vector<cairo_text_cluster_t> clusters;
+    const auto& text = m_shape->text();
+    auto appendText = [&](uint32_t startOffset, uint32_t endOffset) {
+        auto size = utf8.size();
+        text.tempSubStringBetween(startOffset, endOffset).toUTF8String(utf8);
+        return static_cast<int>(utf8.size() - size);
+    };
+
     auto canvas = context.canvas();
     auto direction = m_shape->direction();
     auto offset = origin;
-    const auto& text = m_shape->text();
+
+    auto showText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
     for(const auto& run : m_shape->runs()) {
-        const auto& glyphs = run->glyphs();
-        auto glyphBuffer = cairo_glyph_allocate(glyphs.size());
-        uint32_t numGlyphs = 0;
-        for(uint32_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
-            const auto& glyph = glyphs[glyphIndex];
+        utf8.clear();
+        glyphs.clear();
+        clusters.clear();
+        auto endOffset = std::min(m_endOffset, run->offset() + run->length());
+        auto clusterOffset = endOffset;
+        for(const auto& glyph : run->glyphs()) {
             auto characterIndex = glyph.characterIndex + run->offset();
             if((direction == Direction::Ltr && characterIndex >= m_endOffset)
                 || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
@@ -494,16 +506,25 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 
             if((direction == Direction::Ltr && characterIndex >= m_startOffset)
                 || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
-                auto character = text.charAt(characterIndex);
-                if(!treatAsZeroWidthSpace(character)) {
-                    glyphBuffer[numGlyphs].index = glyph.glyphIndex;
-                    glyphBuffer[numGlyphs].x = offset.x + glyph.xOffset;
-                    glyphBuffer[numGlyphs].y = offset.y + glyph.yOffset;
-                    numGlyphs++;
+                glyphs.push_back({glyph.glyphIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
+                if(showText) {
+                    if(characterIndex != clusterOffset) {
+                        if(direction == Direction::Ltr) {
+                            if(!clusters.empty())
+                                clusters.back().num_bytes = appendText(clusterOffset, characterIndex);
+                            clusters.push_back({0, 0});
+                        } else {
+                            clusters.push_back({appendText(characterIndex, clusterOffset), 0});
+                        }
+
+                        clusterOffset = characterIndex;
+                    }
+
+                    clusters.back().num_glyphs++;
                 }
 
                 offset.x += glyph.advance;
-                if(expansion && treatAsSpace(character)) {
+                if(expansion && treatAsSpace(text.charAt(characterIndex))) {
                     offset.x += expansion;
                 }
             }
@@ -511,13 +532,16 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 
         cairo_set_scaled_font(canvas, run->fontData()->font());
         if(stroke) {
-            cairo_glyph_path(canvas, glyphBuffer, numGlyphs);
+            cairo_glyph_path(canvas, glyphs.data(), glyphs.size());
             cairo_stroke(canvas);
+        } else if(showText) {
+            cairo_text_cluster_flags_t cluster_flags{};
+            if(direction == Direction::Ltr && !clusters.empty())
+                clusters.back().num_bytes = appendText(clusterOffset, endOffset);
+            cairo_show_text_glyphs(canvas, utf8.data(), utf8.size(), glyphs.data(), glyphs.size(), clusters.data(), clusters.size(), cluster_flags);
         } else {
-            cairo_show_glyphs(canvas, glyphBuffer, numGlyphs);
+            cairo_show_glyphs(canvas, glyphs.data(), glyphs.size());
         }
-
-        cairo_glyph_free(glyphBuffer);
     }
 
     return offset.x - origin.x;

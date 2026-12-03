@@ -34,6 +34,9 @@ public:
     const TextShapeRunGlyphData& operator[](size_t index) const { return m_data[index]; }
     size_t size() const { return m_size; }
 
+    const TextShapeRunGlyphData* begin() const { return m_data.get(); }
+    const TextShapeRunGlyphData* end() const { return m_data.get() + m_size; }
+
 private:
     std::unique_ptr<TextShapeRunGlyphData[]> m_data;
     size_t m_size;
