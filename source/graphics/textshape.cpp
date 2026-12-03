@@ -196,65 +196,64 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     std::vector<hb_feature_t> hbFeatures;
     for(const auto& feature : style->fontFeatures())
         hbFeatures.push_back(toHbFeature(feature));
-    const auto initialHbFeaturesSize = hbFeatures.size();
+    const auto numStyleFeatures = hbFeatures.size();
+
+    auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());
+    auto textLength = static_cast<uint32_t>(text.length());
+
+    CharacterBreakIterator clusterIterator(text, locale);
+    auto clusterEnd = clusterIterator.nextBreakOpportunity(0, textLength);
+    auto nextFontData = resolveFontData(font, textBuffer, clusterEnd, fontVariantEmoji);
 
     float totalWidth = 0.f;
-    uint32_t startIndex = 0;
-    uint32_t totalLength = text.length();
+    uint32_t runOffset = 0;
     TextShapeRunList textRuns(heap);
 
-    CharacterBreakIterator iterator(text, locale);
-    auto character = text.char32At(startIndex);
-    auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());
-    auto nextIndex = iterator.nextBreakOpportunity(startIndex, totalLength);
-    auto nextFontData = resolveFontData(font, textBuffer + startIndex, nextIndex, fontVariantEmoji);
-
     UErrorCode errorCode = U_ZERO_ERROR;
-    auto nextScriptCode = uscript_getScript(character, &errorCode);
-    while(totalLength > 0) {
+    auto nextScriptCode = uscript_getScript(text.char32At(0), &errorCode);
+    while(runOffset < textLength) {
         auto fontData = nextFontData;
         auto scriptCode = nextScriptCode;
-        if(!fontData || U_FAILURE(errorCode))
+        if(fontData == nullptr || U_FAILURE(errorCode))
             break;
-        auto numCharacters = nextIndex - startIndex;
-        const auto endIndex = startIndex + totalLength;
-        while(nextIndex < endIndex) {
-            const auto clusterOffset = nextIndex;
-            character = text.char32At(clusterOffset);
-            nextIndex = iterator.nextBreakOpportunity(clusterOffset, endIndex);
+        auto itemLength = clusterEnd - runOffset;
+        while(clusterEnd < textLength) {
+            const auto clusterStart = clusterEnd;
+            const auto clusterCharacter = text.char32At(clusterStart);
+            clusterEnd = clusterIterator.nextBreakOpportunity(clusterStart, textLength);
 
-            const auto clusterLength = nextIndex - clusterOffset;
-            if(!treatAsZeroWidthSpace(character)) {
-                nextFontData = resolveFontData(font, textBuffer + clusterOffset, clusterLength, fontVariantEmoji);
-                nextScriptCode = uscript_getScript(character, &errorCode);
+            const auto clusterLength = clusterEnd - clusterStart;
+            if(!treatAsZeroWidthSpace(clusterCharacter)) {
+                nextFontData = resolveFontData(font, textBuffer + clusterStart, clusterLength, fontVariantEmoji);
+                nextScriptCode = uscript_getScript(clusterCharacter, &errorCode);
                 if(fontData != nextFontData || U_FAILURE(errorCode))
                     break;
                 if(nextScriptCode != USCRIPT_INHERITED && nextScriptCode != USCRIPT_COMMON) {
                     if(scriptCode == USCRIPT_INHERITED || scriptCode == USCRIPT_COMMON) {
                         scriptCode = nextScriptCode;
-                    } else if(scriptCode != nextScriptCode && !uscript_hasScript(character, scriptCode)) {
+                    } else if(scriptCode != nextScriptCode && !uscript_hasScript(clusterCharacter, scriptCode)) {
                         break;
                     }
                 }
             }
 
-            numCharacters += clusterLength;
+            itemLength += clusterLength;
         }
 
-        assert(numCharacters > 0);
+        assert(itemLength > 0);
         auto scriptName = uscript_getShortName(scriptCode);
         auto hbScript = hb_script_from_string(scriptName, -1);
 
-        hbFeatures.resize(initialHbFeaturesSize);
+        hbFeatures.resize(numStyleFeatures);
         for(const auto& feature : fontData->features()) {
             hbFeatures.push_back(toHbFeature(feature));
         }
 
-        while(numCharacters > 0) {
-            const auto itemLength = std::min(numCharacters, kMaxCharacters);
+        while(itemLength > 0) {
+            const auto runLength = std::min(itemLength, kMaxCharacters);
 
             hb_buffer_reset(hbBuffer);
-            hb_buffer_add_utf16(hbBuffer, textBuffer + startIndex, itemLength, 0, itemLength);
+            hb_buffer_add_utf16(hbBuffer, textBuffer + runOffset, runLength, 0, runLength);
             hb_buffer_set_direction(hbBuffer, hbDirection);
             hb_buffer_set_language(hbBuffer, hbLanguage);
             hb_buffer_set_script(hbBuffer, hbScript);
@@ -264,7 +263,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
             auto glyphPositions = hb_buffer_get_glyph_positions(hbBuffer, nullptr);
             auto numGlyphs = hb_buffer_get_length(hbBuffer);
 
-            float width = 0.f;
+            float runWidth = 0.f;
             TextShapeRunGlyphDataList glyphs(heap, numGlyphs);
             for(size_t index = 0; index < numGlyphs; ++index) {
                 const auto& glyphInfo = glyphInfos[index];
@@ -278,23 +277,22 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
                 glyphData.advance = HB_TO_FLT(glyphPosition.x_advance - glyphPosition.y_advance);
 
                 if(letterSpacing || wordSpacing) {
-                    auto character = text.charAt(startIndex + glyphData.characterIndex);
-                    if(letterSpacing && !treatAsZeroWidthSpace(character))
+                    auto clusterCharacter = text.charAt(runOffset + glyphData.characterIndex);
+                    if(letterSpacing && !treatAsZeroWidthSpace(clusterCharacter))
                         glyphData.advance += letterSpacing;
-                    if(wordSpacing && treatAsSpace(character)) {
+                    if(wordSpacing && treatAsSpace(clusterCharacter)) {
                         glyphData.advance += wordSpacing;
                     }
                 }
 
-                width += glyphData.advance;
+                runWidth += glyphData.advance;
             }
 
-            auto textRun = TextShapeRun::create(heap, fontData, startIndex, itemLength, width, std::move(glyphs));
-            totalWidth += width;
-            startIndex += itemLength;
-            totalLength -= itemLength;
-            numCharacters -= itemLength;
-            textRuns.push_back(std::move(textRun));
+            auto run = TextShapeRun::create(heap, fontData, runOffset, runLength, runWidth, std::move(glyphs));
+            totalWidth += runWidth;
+            runOffset += runLength;
+            itemLength -= runLength;
+            textRuns.push_back(std::move(run));
         }
     }
 
