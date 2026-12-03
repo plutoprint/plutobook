@@ -350,6 +350,8 @@ public:
     float ideogramWidth() const { return m_info.ideogramWidth; }
     uint16_t zeroGlyph() const { return m_info.zeroGlyph; }
     uint16_t spaceGlyph() const { return m_info.spaceGlyph; }
+    bool hasKerning() const { return m_info.hasKerning; }
+    bool hasColor() const { return m_info.hasColor; }
 
     ~SimpleFontData() final;
 
