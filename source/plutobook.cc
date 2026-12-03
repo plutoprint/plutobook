@@ -102,9 +102,16 @@ struct _plutobook_canvas {
 
 static plutobook_canvas_t* plutobook_canvas_create(cairo_surface_t* surface)
 {
+    if(auto status = cairo_surface_status(surface)) {
+        plutobook_set_error_message("canvas surface error: %s", cairo_status_to_string(status));
+        cairo_surface_destroy(surface);
+        return nullptr;
+    }
+
     auto context = cairo_create(surface);
     if(auto status = cairo_status(context)) {
-        plutobook_set_error_message("canvas error: %s", cairo_status_to_string(status));
+        plutobook_set_error_message("canvas context error: %s", cairo_status_to_string(status));
+        cairo_destroy(context);
         cairo_surface_destroy(surface);
         return nullptr;
     }
