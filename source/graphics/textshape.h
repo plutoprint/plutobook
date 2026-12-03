@@ -14,6 +14,7 @@
 #include "ustring.h"
 
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace plutobook {
@@ -59,6 +60,8 @@ public:
     float positionForOffset(uint32_t offset, Direction direction) const;
     float positionForVisualOffset(uint32_t offset, Direction direction) const;
     uint32_t offsetForPosition(float position, Direction direction) const;
+
+    std::pair<uint32_t, uint32_t> findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const;
 
 private:
     TextShapeRun(const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs);

@@ -106,6 +106,21 @@ uint32_t TextShapeRun::offsetForPosition(float position, Direction direction) co
     return direction == Direction::Rtl ? 0 : m_length;
 }
 
+std::pair<uint32_t, uint32_t> TextShapeRun::findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const
+{
+    auto begin = m_glyphs.begin();
+    auto end = m_glyphs.end();
+    if(direction == Direction::Ltr) {
+        auto first = std::partition_point(begin, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset < startOffset; });
+        auto last = std::partition_point(first, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset < endOffset; });
+        return std::pair(first - begin, last - begin);
+    }
+
+    auto first = std::partition_point(begin, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset >= endOffset; });
+    auto last = std::partition_point(first, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset >= startOffset; });
+    return std::pair(first - begin, last - begin);
+}
+
 static EmojiPolicy resolveEmojiPolicy(FontVariantEmoji variantEmoji, const uint16_t* characters, int length)
 {
     int i = 0;
@@ -397,20 +412,10 @@ uint32_t TextShapeView::expansionOpportunityCount() const
     const auto& text = m_shape->text();
     for(const auto& run : m_shape->runs()) {
         const auto& glyphs = run->glyphs();
-        for(uint32_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
-            const auto& glyph = glyphs[glyphIndex];
-            auto characterIndex = glyph.characterIndex + run->offset();
-            if((direction == Direction::Ltr && characterIndex >= m_endOffset)
-                || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
-                break;
-            }
-
-            if((direction == Direction::Ltr && characterIndex >= m_startOffset)
-                || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
-                auto character = text.charAt(characterIndex);
-                if(treatAsSpace(character)) {
-                    ++count;
-                }
+        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
+        for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
+            if(treatAsSpace(text.charAt(glyphs[glyphIndex].characterIndex + run->offset()))) {
+                ++count;
             }
         }
     }
@@ -424,20 +429,10 @@ void TextShapeView::maxAscentAndDescent(float& maxAscent, float& maxDescent) con
         return;
     auto direction = m_shape->direction();
     for(const auto& run : m_shape->runs()) {
-        const auto& glyphs = run->glyphs();
-        for(uint32_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
-            const auto& glyph = glyphs[glyphIndex];
-            auto characterIndex = glyph.characterIndex + run->offset();
-            if((direction == Direction::Ltr && characterIndex >= m_endOffset)
-                || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
-                break;
-            }
-
-            if((direction == Direction::Ltr && characterIndex >= m_startOffset)
-                || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
-                maxAscent = std::max(maxAscent, run->fontData()->ascent());
-                maxDescent = std::max(maxDescent, run->fontData()->descent());
-            }
+        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
+        if(first < last) {
+            maxAscent = std::max(maxAscent, run->fontData()->ascent());
+            maxDescent = std::max(maxDescent, run->fontData()->descent());
         }
     }
 }
@@ -451,21 +446,12 @@ float TextShapeView::width(float expansion) const
     const auto& text = m_shape->text();
     for(const auto& run : m_shape->runs()) {
         const auto& glyphs = run->glyphs();
-        for(uint32_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex) {
+        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
+        for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
             const auto& glyph = glyphs[glyphIndex];
-            auto characterIndex = glyph.characterIndex + run->offset();
-            if((direction == Direction::Ltr && characterIndex >= m_endOffset)
-                || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
-                break;
-            }
-
-            if((direction == Direction::Ltr && characterIndex >= m_startOffset)
-                || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
-                auto character = text.charAt(characterIndex);
-                if(expansion && treatAsSpace(character))
-                    width += expansion;
-                width += glyph.advance;
-            }
+            if(expansion && treatAsSpace(text.charAt(glyph.characterIndex + run->offset())))
+                width += expansion;
+            width += glyph.advance;
         }
     }
 
@@ -508,6 +494,9 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
     };
 
     for(const auto& run : m_shape->runs()) {
+        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
+        if(first == last)
+            continue;
         utf8.clear();
         glyphs.clear();
         clusters.clear();
@@ -515,46 +504,40 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
         auto endOffset = run->offset() + run->length();
         auto clusterOffset = endOffset;
 
+        const auto& runGlyphs = run->glyphs();
+        if(direction == Direction::Ltr && last < runGlyphs.size())
+            endOffset = runGlyphs[last].characterIndex + run->offset();
+        if(direction == Direction::Rtl && first > 0) {
+            clusterOffset = runGlyphs[first - 1].characterIndex + run->offset();
+        }
+
         auto showText = canShowText && !run->fontData()->hasColor();
-        for(const auto& glyph : run->glyphs()) {
+        for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
+            const auto& glyph = runGlyphs[glyphIndex];
             auto characterIndex = glyph.characterIndex + run->offset();
-            if((direction == Direction::Ltr && characterIndex >= m_endOffset)
-                || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
-                if(direction == Direction::Ltr)
-                    endOffset = characterIndex;
-                break;
-            }
-
-            if(direction == Direction::Rtl && characterIndex >= m_endOffset)
-                clusterOffset = characterIndex;
-            if((direction == Direction::Ltr && characterIndex >= m_startOffset)
-                || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
-                glyphs.push_back({glyph.glyphIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
-                if(showText) {
-                    if(characterIndex != clusterOffset) {
-                        if(direction == Direction::Ltr) {
-                            if(!clusters.empty())
-                                clusters.back().num_bytes = appendText(clusterOffset, characterIndex);
-                            clusters.push_back({0, 0});
-                        } else {
-                            clusters.push_back({appendText(characterIndex, clusterOffset), 0});
-                        }
-
-                        clusterOffset = characterIndex;
+            glyphs.push_back({glyph.glyphIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
+            if(showText) {
+                if(characterIndex != clusterOffset) {
+                    if(direction == Direction::Ltr) {
+                        if(!clusters.empty())
+                            clusters.back().num_bytes = appendText(clusterOffset, characterIndex);
+                        clusters.push_back({0, 0});
+                    } else {
+                        clusters.push_back({appendText(characterIndex, clusterOffset), 0});
                     }
 
-                    clusters.back().num_glyphs++;
+                    clusterOffset = characterIndex;
                 }
 
-                offset.x += glyph.advance;
-                if(expansion && treatAsSpace(text.charAt(characterIndex))) {
-                    offset.x += expansion;
-                }
+                clusters.back().num_glyphs++;
+            }
+
+            offset.x += glyph.advance;
+            if(expansion && treatAsSpace(text.charAt(characterIndex))) {
+                offset.x += expansion;
             }
         }
 
-        if(glyphs.empty())
-            continue;
         cairo_set_scaled_font(canvas, run->fontData()->font());
         if(stroke) {
             cairo_glyph_path(canvas, glyphs.data(), glyphs.size());
