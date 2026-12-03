@@ -495,15 +495,19 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
         utf8.clear();
         glyphs.clear();
         clusters.clear();
-        auto endOffset = std::min(m_endOffset, run->offset() + run->length());
+        auto endOffset = run->offset() + run->length();
         auto clusterOffset = endOffset;
         for(const auto& glyph : run->glyphs()) {
             auto characterIndex = glyph.characterIndex + run->offset();
             if((direction == Direction::Ltr && characterIndex >= m_endOffset)
                 || (direction == Direction::Rtl && characterIndex < m_startOffset)) {
+                if(direction == Direction::Ltr)
+                    endOffset = characterIndex;
                 break;
             }
 
+            if(direction == Direction::Rtl && characterIndex >= m_endOffset)
+                clusterOffset = characterIndex;
             if((direction == Direction::Ltr && characterIndex >= m_startOffset)
                 || (direction == Direction::Rtl && characterIndex < m_endOffset)) {
                 glyphs.push_back({glyph.glyphIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
