@@ -274,7 +274,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
                 glyphData.characterIndex = glyphInfo.cluster - runOffset;
                 glyphData.xOffset = HB_TO_FLT(glyphPosition.x_offset);
                 glyphData.yOffset = -HB_TO_FLT(glyphPosition.y_offset);
-                glyphData.advance = HB_TO_FLT(glyphPosition.x_advance - glyphPosition.y_advance);
+                glyphData.advance = HB_TO_FLT(glyphPosition.x_advance);
 
                 if((letterSpacing || wordSpacing) && (index + 1 == numGlyphs || glyphInfos[index + 1].cluster != glyphInfo.cluster)) {
                     auto clusterCharacter = text.charAt(glyphInfo.cluster);
