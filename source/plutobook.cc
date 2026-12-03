@@ -145,9 +145,15 @@ bool plutobook_canvas_finish(plutobook_canvas_t* canvas)
         return false;
     }
 
+    if(auto status = cairo_status(canvas->context)) {
+        plutobook_set_error_message("canvas context error: %s", cairo_status_to_string(status));
+        return false;
+    }
+
     cairo_surface_finish(canvas->surface);
+
     if(auto status = cairo_surface_status(canvas->surface)) {
-        plutobook_set_error_message("canvas error: %s", cairo_status_to_string(status));
+        plutobook_set_error_message("canvas surface error: %s", cairo_status_to_string(status));
         return false;
     }
 
