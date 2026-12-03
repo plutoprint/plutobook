@@ -253,7 +253,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
             const auto runLength = std::min(itemLength, kMaxCharacters);
 
             hb_buffer_reset(hbBuffer);
-            hb_buffer_add_utf16(hbBuffer, textBuffer + runOffset, runLength, 0, runLength);
+            hb_buffer_add_utf16(hbBuffer, textBuffer, textLength, runOffset, runLength);
             hb_buffer_set_direction(hbBuffer, hbDirection);
             hb_buffer_set_language(hbBuffer, hbLanguage);
             hb_buffer_set_script(hbBuffer, hbScript);
@@ -271,13 +271,13 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
 
                 auto& glyphData = glyphs[index];
                 glyphData.glyphIndex = glyphInfo.codepoint;
-                glyphData.characterIndex = glyphInfo.cluster;
+                glyphData.characterIndex = glyphInfo.cluster - runOffset;
                 glyphData.xOffset = HB_TO_FLT(glyphPosition.x_offset);
                 glyphData.yOffset = -HB_TO_FLT(glyphPosition.y_offset);
                 glyphData.advance = HB_TO_FLT(glyphPosition.x_advance - glyphPosition.y_advance);
 
                 if(letterSpacing || wordSpacing) {
-                    auto clusterCharacter = text.charAt(runOffset + glyphData.characterIndex);
+                    auto clusterCharacter = text.charAt(glyphInfo.cluster);
                     if(letterSpacing && !treatAsZeroWidthSpace(clusterCharacter))
                         glyphData.advance += letterSpacing;
                     if(wordSpacing && treatAsSpace(clusterCharacter)) {
