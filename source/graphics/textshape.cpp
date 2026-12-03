@@ -479,10 +479,11 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
     std::string utf8;
     std::vector<cairo_glyph_t> glyphs;
     std::vector<cairo_text_cluster_t> clusters;
+
     const auto& text = m_shape->text();
-    auto appendText = [&](uint32_t startOffset, uint32_t endOffset) {
+    auto appendText = [&](uint32_t start, uint32_t end) {
         auto size = utf8.size();
-        text.tempSubStringBetween(startOffset, endOffset).toUTF8String(utf8);
+        text.tempSubStringBetween(start, end).toUTF8String(utf8);
         return static_cast<int>(utf8.size() - size);
     };
 
@@ -537,6 +538,8 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
             }
         }
 
+        if(glyphs.empty())
+            continue;
         cairo_set_scaled_font(canvas, run->fontData()->font());
         if(stroke) {
             cairo_glyph_path(canvas, glyphs.data(), glyphs.size());
