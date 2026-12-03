@@ -250,7 +250,12 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
         }
 
         while(itemLength > 0) {
-            const auto runLength = std::min(itemLength, kMaxCharacters);
+            auto runLength = std::min(itemLength, kMaxCharacters);
+            if(runLength < itemLength) {
+                auto runEnd = runLength + runOffset;
+                U16_SET_CP_START(textBuffer, runOffset, runEnd);
+                runLength = runEnd - runOffset;
+            }
 
             hb_buffer_reset(hbBuffer);
             hb_buffer_add_utf16(hbBuffer, textBuffer, textLength, runOffset, runLength);
