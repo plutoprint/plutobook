@@ -494,8 +494,16 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 
     const auto& text = m_shape->text();
     auto appendText = [&](uint32_t start, uint32_t end) {
-        auto size = utf8.size();
-        text.tempSubStringBetween(start, end).toUTF8String(utf8);
+        const auto size = utf8.size();
+        while(start < end) {
+            UChar32 ch;
+            char buffer[U8_MAX_LENGTH];
+            int length = 0;
+            U16_NEXT(text, start, end, ch);
+            U8_APPEND_UNSAFE(buffer, length, ch);
+            utf8.append(buffer, length);
+        }
+
         return static_cast<int>(utf8.size() - size);
     };
 
