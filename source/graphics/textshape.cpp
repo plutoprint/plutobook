@@ -476,9 +476,21 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
 {
     if(m_startOffset == m_endOffset)
         return 0.f;
+    auto canvas = context.canvas();
+    auto direction = m_shape->direction();
+    auto offset = origin;
+
+    auto canShowText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
+
     std::string utf8;
     std::vector<cairo_glyph_t> glyphs;
     std::vector<cairo_text_cluster_t> clusters;
+
+    glyphs.reserve(length());
+    if(canShowText) {
+        utf8.reserve(length());
+        clusters.reserve(length());
+    }
 
     const auto& text = m_shape->text();
     auto appendText = [&](uint32_t start, uint32_t end) {
@@ -487,11 +499,6 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
         return static_cast<int>(utf8.size() - size);
     };
 
-    auto canvas = context.canvas();
-    auto direction = m_shape->direction();
-    auto offset = origin;
-
-    auto canShowText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
     for(const auto& run : m_shape->runs()) {
         utf8.clear();
         glyphs.clear();
