@@ -490,13 +490,16 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
     auto direction = m_shape->direction();
     auto offset = origin;
 
-    auto showText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
+    auto canShowText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
     for(const auto& run : m_shape->runs()) {
         utf8.clear();
         glyphs.clear();
         clusters.clear();
+
         auto endOffset = run->offset() + run->length();
         auto clusterOffset = endOffset;
+
+        auto showText = canShowText && !run->fontData()->hasColor();
         for(const auto& glyph : run->glyphs()) {
             auto characterIndex = glyph.characterIndex + run->offset();
             if((direction == Direction::Ltr && characterIndex >= m_endOffset)
