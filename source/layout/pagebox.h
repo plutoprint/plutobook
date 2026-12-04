@@ -137,7 +137,7 @@ public:
     void layout();
 
 private:
-    void layoutPageContent(float contentWidth, float contentHeight);
+    void layoutPageContent(float contentWidth, float contentHeight, float pageScale);
 
     void buildPageMargin(const Counters& counters, PageBox* pageBox, PageMarginType marginType);
     void buildPageMargins(const Counters& counters, PageBox* pageBox);

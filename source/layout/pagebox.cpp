@@ -639,7 +639,7 @@ void PageLayout::layout()
         const auto& pageBox = pages.front();
         auto contentWidth = pageBox->width() - pageBox->paddingLeft() - pageBox->paddingRight();
         auto contentHeight = pageBox->height() - pageBox->paddingTop() - pageBox->paddingBottom();
-        layoutPageContent(contentWidth / pageBox->pageScale(), contentHeight / pageBox->pageScale());
+        layoutPageContent(contentWidth, contentHeight, pageBox->pageScale());
         return;
     }
 
@@ -672,11 +672,11 @@ void PageLayout::layout()
     auto contentHeight = std::max(0.f, height - paddingTop - paddingBottom);
 
     auto pageScaleFactor = std::max(kMinPageScaleFactor, pageStyle->pageScale());
-    layoutPageContent(contentWidth / pageScaleFactor, contentHeight / pageScaleFactor);
+    layoutPageContent(contentWidth, contentHeight, pageScaleFactor);
 
     if(pageStyle->shrinkToFit() && m_document->width() > m_document->containerWidth()) {
         pageScaleFactor = std::max(kMinPageScaleFactor, contentWidth / m_document->width());
-        layoutPageContent(contentWidth / pageScaleFactor, contentHeight / pageScaleFactor);
+        layoutPageContent(contentWidth, contentHeight, pageScaleFactor);
     }
 
     if(m_document->containerHeight()) {
@@ -714,12 +714,25 @@ void PageLayout::layout()
 
 constexpr auto kPageContentHeightSlack = 1.f / 8.f;
 
-void PageLayout::layoutPageContent(float contentWidth, float contentHeight)
+static float roundUpPageContentHeight(float height)
 {
-    auto width = std::ceil(contentWidth);
-    auto height = std::ceil(contentHeight);
-    if(height && height - contentHeight < kPageContentHeightSlack)
-        height += kPageContentHeightSlack;
+    auto roundedHeight = std::ceil(height);
+    if(roundedHeight && roundedHeight - height < kPageContentHeightSlack)
+        roundedHeight += kPageContentHeightSlack;
+    return roundedHeight;
+}
+
+void PageLayout::layoutPageContent(float contentWidth, float contentHeight, float pageScale)
+{
+    float width, height;
+    if(pageScale > 1.f) {
+        width = std::ceil(contentWidth) / pageScale;
+        height = roundUpPageContentHeight(contentHeight) / pageScale;
+    } else {
+        width = std::ceil(contentWidth / pageScale);
+        height = roundUpPageContentHeight(contentHeight / pageScale);
+    }
+
     if(m_document->setContainerSize(width, height)) {
         m_document->layout(this);
     }
