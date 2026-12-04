@@ -792,7 +792,7 @@ float PageLayout::fragmentRemainingHeightForOffset(float offset, FragmentBoundar
 
     double adjustedOffset = offset + fragmentOffset();
     double remainingHeight = pageHeight - std::fmod(adjustedOffset, pageHeight);
-    if(remainingHeight <= kEpsilon)
+    if(isAtFragmentBoundary(remainingHeight, pageHeight))
         remainingHeight = pageHeight;
     if(rule == AssociateWithFormerFragment)
         remainingHeight = std::fmod(remainingHeight, pageHeight);

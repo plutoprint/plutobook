@@ -388,7 +388,7 @@ float MultiColumnFlowBox::fragmentRemainingHeightForOffset(float offset, Fragmen
         double remainingHeight = columnHeight - columnOffset;
         if(columnOffset > 0.0)
             remainingHeight = columnHeight - std::fmod(columnOffset, columnHeight);
-        if(remainingHeight <= kEpsilon)
+        if(isAtFragmentBoundary(remainingHeight, columnHeight))
             remainingHeight = columnHeight;
         if(rule == AssociateWithFormerFragment)
             remainingHeight = std::fmod(remainingHeight, columnHeight);

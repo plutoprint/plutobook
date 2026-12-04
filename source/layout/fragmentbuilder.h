@@ -68,6 +68,13 @@ inline bool FragmentBuilder::isAtFragmentFlowStart(float offset) const
     return offset + m_fragmentOffset <= kEpsilon;
 }
 
+constexpr auto kFragmentBoundaryTolerance = 1.f / 8.f;
+
+constexpr bool isAtFragmentBoundary(float remainingHeight, float fragmentHeight)
+{
+    return remainingHeight <= fragmentHeight && (remainingHeight <= kEpsilon || fragmentHeight - remainingHeight <= kFragmentBoundaryTolerance);
+}
+
 inline bool isPageFragmentainer(const FragmentBuilder* fragmentainer)
 {
     return fragmentainer && fragmentainer->fragmentType() == FragmentType::Page;
