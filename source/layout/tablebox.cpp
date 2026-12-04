@@ -1328,30 +1328,30 @@ void TableSectionBox::updateRowMaxHeights()
     }
 }
 
-static const BoxFrame* rowAlwaysBreakBefore(const TableRowBox* rowBox, const FragmentBuilder* fragmentainer)
+static bool rowAlwaysBreakBefore(const TableRowBox* rowBox, const FragmentBuilder* fragmentainer)
 {
     if(fragmentainer->alwaysBreakBefore(rowBox))
-        return rowBox;
+        return true;
     for(auto cellBox = rowBox->firstCell(); cellBox; cellBox = cellBox->nextCell()) {
         if(fragmentainer->alwaysBreakBefore(cellBox)) {
-            return cellBox;
+            return true;
         }
     }
 
-    return nullptr;
+    return false;
 }
 
-static const BoxFrame* rowAlwaysBreakAfter(const TableRowBox* rowBox, const FragmentBuilder* fragmentainer)
+static bool rowAlwaysBreakAfter(const TableRowBox* rowBox, const FragmentBuilder* fragmentainer)
 {
     if(fragmentainer->alwaysBreakAfter(rowBox))
-        return rowBox;
+        return true;
     for(auto cellBox = rowBox->firstCell(); cellBox; cellBox = cellBox->nextCell()) {
         if(fragmentainer->alwaysBreakAfter(cellBox)) {
-            return cellBox;
+            return true;
         }
     }
 
-    return nullptr;
+    return false;
 }
 
 void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHeight, float footerHeight)
@@ -1361,8 +1361,8 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
     for(size_t rowIndex = 0; rowIndex < m_rows.size(); ++rowIndex) {
         auto rowBox = m_rows[rowIndex];
         if(fragmentainer) {
-            if(auto box = rowAlwaysBreakBefore(rowBox, fragmentainer))
-                rowTop = fragmentainer->applyFragmentBreakBefore(box, rowTop);
+            if(rowAlwaysBreakBefore(rowBox, fragmentainer))
+                rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
             auto rowHeight = rowBox->maxHeight() + verticalSpacing;
             auto unbreakableHeight = rowBox->unbreakableHeight(fragmentainer) + verticalSpacing;
             rowTop = fragmentainer->adjustOffsetInFragmentFlow(rowTop, rowHeight, unbreakableHeight);
@@ -1427,8 +1427,8 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
                 }
             }
 
-            if(auto box = rowAlwaysBreakAfter(rowBox, fragmentainer)) {
-                rowTop = fragmentainer->applyFragmentBreakAfter(box, rowTop);
+            if(rowAlwaysBreakAfter(rowBox, fragmentainer)) {
+                rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
             }
         }
     }

@@ -1032,26 +1032,26 @@ static float lineUnbreakableHeight(const FlexLine& line, const FragmentBuilder* 
     return unbreakableHeight;
 }
 
-static const BoxFrame* itemAlwaysBreakBefore(const FlexLine& line, const FragmentBuilder* fragmentainer)
+static bool itemAlwaysBreakBefore(const FlexLine& line, const FragmentBuilder* fragmentainer)
 {
     for(auto& item : line.items()) {
         if(fragmentainer->alwaysBreakBefore(item.box())) {
-            return item.box();
+            return true;
         }
     }
 
-    return nullptr;
+    return false;
 }
 
-static const BoxFrame* itemAlwaysBreakAfter(const FlexLine& line, const FragmentBuilder* fragmentainer)
+static bool itemAlwaysBreakAfter(const FlexLine& line, const FragmentBuilder* fragmentainer)
 {
     for(auto& item : line.items()) {
         if(fragmentainer->alwaysBreakAfter(item.box())) {
-            return item.box();
+            return true;
         }
     }
 
-    return nullptr;
+    return false;
 }
 
 static float fragmentationGrowth(float layoutHeight, float naturalHeight, float fragmentedHeight)
@@ -1066,8 +1066,8 @@ float FlexibleBox::adjustLineInFragmentFlow(FlexLine& line, FragmentBuilder* fra
     auto lineHeight = line.crossSize();
 
     auto newTop = lineTop;
-    if(auto box = itemAlwaysBreakBefore(line, fragmentainer))
-        newTop = fragmentainer->applyFragmentBreakBefore(box, newTop);
+    if(itemAlwaysBreakBefore(line, fragmentainer))
+        newTop = fragmentainer->applyForcedFragmentBreak(newTop);
     auto unbreakableHeight = lineUnbreakableHeight(line, fragmentainer, newTop);
     newTop = fragmentainer->adjustOffsetInFragmentFlow(newTop, lineHeight, unbreakableHeight);
 
@@ -1101,8 +1101,8 @@ float FlexibleBox::adjustLineInFragmentFlow(FlexLine& line, FragmentBuilder* fra
 
     auto lineBottom = newTop + newHeight;
     auto newBottom = lineBottom;
-    if(auto box = itemAlwaysBreakAfter(line, fragmentainer))
-        newBottom = fragmentainer->applyFragmentBreakAfter(box, newBottom);
+    if(itemAlwaysBreakAfter(line, fragmentainer))
+        newBottom = fragmentainer->applyForcedFragmentBreak(newBottom);
     return (newTop - lineTop) + (newHeight - lineHeight) + (newBottom - lineBottom);
 }
 
