@@ -450,12 +450,16 @@ float TextShapeView::width(float expansion) const
     if(m_startOffset == m_endOffset)
         return 0.f;
     float width = 0.f;
-    auto direction = m_shape->direction();
-    for(const auto& run : m_shape->runs()) {
-        const auto& glyphs = run->glyphs();
-        auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
-        for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
-            width += glyphs[glyphIndex].advance;
+    if(m_startOffset == 0 && m_endOffset == m_shape->length()) {
+        width += m_shape->width();
+    } else {
+        auto direction = m_shape->direction();
+        for(const auto& run : m_shape->runs()) {
+            const auto& glyphs = run->glyphs();
+            auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
+            for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
+                width += glyphs[glyphIndex].advance;
+            }
         }
     }
 
