@@ -98,63 +98,47 @@ static bool hasInFlowContentAfter(const Box* box)
     return false;
 }
 
+static bool hasBlockLevelChildren(const Box* box)
+{
+    if(box->isBlockFlowBox())
+        return !box->isChildrenInline();
+    return box->isFlexibleBox() || box->isTableBox()
+        || box->isTableSectionBox() || box->isTableRowBox();
+}
+
 static bool receivesPropagatedBreaks(const Box* box)
 {
     const auto* parent = box->parentBox();
     if(parent == nullptr)
         return true;
-    if(!box->isBlockFlowBox() || box->isChildrenInline()
-        || box->isFloatingOrPositioned() || box->isMultiColumnFlowBox()) {
+    if(box->isFloatingOrPositioned() || box->isMultiColumnFlowBox())
         return false;
-    }
-
-    return parent->isFlexibleBox() || parent->isTableRowBox()
-        || (parent->isBlockFlowBox() && !parent->isChildrenInline());
-}
-
-static const Box* firstInFlowChild(const Box* box)
-{
-    for(auto child = box->firstChild(); child; child = child->nextSibling()) {
-        if(child->isFirstInFlowChild()) {
-            return child;
-        }
-    }
-
-    return nullptr;
-}
-
-static const Box* lastInFlowChild(const Box* box)
-{
-    for(auto child = box->lastChild(); child; child = child->prevSibling()) {
-        if(child->isLastInFlowChild()) {
-            return child;
-        }
-    }
-
-    return nullptr;
+    return hasBlockLevelChildren(box) && hasBlockLevelChildren(parent);
 }
 
 static bool propagatesBreakBefore(const Box* box)
 {
     if(auto parent = box->parentBox())
-        return receivesPropagatedBreaks(parent) && box == firstInFlowChild(parent);
+        return box->isFirstInFlowChild() && receivesPropagatedBreaks(parent);
     return false;
 }
 
 static bool propagatesBreakAfter(const Box* box)
 {
     if(auto parent = box->parentBox())
-        return receivesPropagatedBreaks(parent) && box == lastInFlowChild(parent);
+        return box->isLastInFlowChild() && receivesPropagatedBreaks(parent);
     return false;
 }
 
 bool FragmentBuilder::hasForcedBreakBefore(const Box* box) const
 {
-    for(; box; box = firstInFlowChild(box)) {
-        if(alwaysBreakBetween(box->style()->breakBefore()))
-            return true;
-        if(!receivesPropagatedBreaks(box)) {
-            break;
+    if(alwaysBreakBetween(box->style()->breakBefore()))
+        return true;
+    if(receivesPropagatedBreaks(box)) {
+        for(auto child = box->firstChild(); child; child = child->nextSibling()) {
+            if(child->isFirstInFlowChild() && hasForcedBreakBefore(child)) {
+                return true;
+            }
         }
     }
 
@@ -163,11 +147,13 @@ bool FragmentBuilder::hasForcedBreakBefore(const Box* box) const
 
 bool FragmentBuilder::hasForcedBreakAfter(const Box* box) const
 {
-    for(; box; box = lastInFlowChild(box)) {
-        if(alwaysBreakBetween(box->style()->breakAfter()))
-            return true;
-        if(!receivesPropagatedBreaks(box)) {
-            break;
+    if(alwaysBreakBetween(box->style()->breakAfter()))
+        return true;
+    if(receivesPropagatedBreaks(box)) {
+        for(auto child = box->lastChild(); child; child = child->prevSibling()) {
+            if(child->isLastInFlowChild() && hasForcedBreakAfter(child)) {
+                return true;
+            }
         }
     }
 
