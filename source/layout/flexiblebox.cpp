@@ -1101,8 +1101,13 @@ float FlexibleBox::adjustLineInFragmentFlow(FlexLine& line, FragmentBuilder* fra
 
     auto lineBottom = newTop + newHeight;
     auto newBottom = lineBottom;
-    if(itemAlwaysBreakAfter(line, fragmentainer))
+    if(itemAlwaysBreakAfter(line, fragmentainer)) {
         newBottom = fragmentainer->applyForcedFragmentBreak(newBottom);
+        if(newBottom > lineBottom && !line.items().front()->isLastInFlowChild()) {
+            newBottom -= m_gapBetweenLines;
+        }
+    }
+
     return (newTop - lineTop) + (newHeight - lineHeight) + (newBottom - lineBottom);
 }
 
@@ -1110,10 +1115,12 @@ float FlexibleBox::adjustItemInFragmentFlow(FlexItem& item, FragmentBuilder* fra
 {
     assert(isVerticalFlow());
     auto box = item.box();
-    auto top = offset + item->y();
     auto height = item->height();
 
+    auto top = offset + item->y();
     auto newTop = fragmentainer->applyFragmentBreakBefore(box, top);
+    if(newTop > top)
+        newTop += std::max(0.f, item->marginTop());
     auto unbreakableHeight = item->unbreakableHeight(fragmentainer);
     newTop = fragmentainer->adjustOffsetInFragmentFlow(newTop, height, unbreakableHeight);
 
@@ -1134,6 +1141,13 @@ float FlexibleBox::adjustItemInFragmentFlow(FlexItem& item, FragmentBuilder* fra
 
     auto bottom = newTop + item->height();
     auto newBottom = fragmentainer->applyFragmentBreakAfter(box, bottom);
+    if(newBottom > bottom) {
+        newBottom -= std::max(0.f, item->marginBottom());
+        if(!item->isLastInFlowChild()) {
+            newBottom -= m_gapBetweenItems;
+        }
+    }
+
     return (newTop - top) + (newHeight - height) + (newBottom - bottom);
 }
 
