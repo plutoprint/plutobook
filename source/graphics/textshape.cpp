@@ -106,19 +106,19 @@ uint32_t TextShapeRun::offsetForPosition(float position, Direction direction) co
     return direction == Direction::Rtl ? 0 : m_length;
 }
 
-std::pair<uint32_t, uint32_t> TextShapeRun::findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const
+TextShapeRunGlyphDataRange TextShapeRun::findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const
 {
     auto begin = m_glyphs.begin();
     auto end = m_glyphs.end();
     if(direction == Direction::Ltr) {
         auto first = std::partition_point(begin, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset < startOffset; });
         auto last = std::partition_point(first, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset < endOffset; });
-        return std::pair(first - begin, last - begin);
+        return TextShapeRunGlyphDataRange(first - begin, last - begin);
     }
 
     auto first = std::partition_point(begin, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset >= endOffset; });
     auto last = std::partition_point(first, end, [&](const auto& glyph) { return glyph.characterIndex + m_offset >= startOffset; });
-    return std::pair(first - begin, last - begin);
+    return TextShapeRunGlyphDataRange(first - begin, last - begin);
 }
 
 static EmojiPolicy resolveEmojiPolicy(FontVariantEmoji variantEmoji, const uint16_t* characters, int length)

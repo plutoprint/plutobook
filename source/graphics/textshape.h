@@ -27,6 +27,8 @@ struct TextShapeRunGlyphData : public HeapMember {
     float advance;
 };
 
+using TextShapeRunGlyphDataRange = std::pair<uint32_t, uint32_t>;
+
 class TextShapeRunGlyphDataList {
 public:
     explicit TextShapeRunGlyphDataList(Heap* heap, size_t size);
@@ -61,7 +63,7 @@ public:
     float positionForVisualOffset(uint32_t offset, Direction direction) const;
     uint32_t offsetForPosition(float position, Direction direction) const;
 
-    std::pair<uint32_t, uint32_t> findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const;
+    TextShapeRunGlyphDataRange findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const;
 
 private:
     TextShapeRun(const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs);
