@@ -164,6 +164,14 @@ static const SimpleFontData* resolveFontData(const Font* font, const uint16_t* c
     return font->fontDataForCharacters(characters, length, resolveEmojiPolicy(variantEmoji, characters, length));
 }
 
+static UScriptCode resolveScriptCode(UChar32 cc)
+{
+    UErrorCode errorCode = U_ZERO_ERROR;
+    auto scriptCode = uscript_getScript(cc, &errorCode);
+    assert(U_SUCCESS(errorCode));
+    return scriptCode;
+}
+
 constexpr uint32_t kMaxGlyphs = 1 << 16;
 constexpr uint32_t kMaxCharacters = kMaxGlyphs;
 
@@ -204,17 +212,15 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     CharacterBreakIterator clusterIterator(text, locale);
     auto clusterEnd = clusterIterator.nextBreakOpportunity(0, textLength);
     auto nextFontData = resolveFontData(font, textBuffer, clusterEnd, fontVariantEmoji);
+    auto nextScriptCode = resolveScriptCode(text.char32At(0));
 
     float totalWidth = 0.f;
     uint32_t runOffset = 0;
     TextShapeRunList textRuns(heap);
-
-    UErrorCode errorCode = U_ZERO_ERROR;
-    auto nextScriptCode = uscript_getScript(text.char32At(0), &errorCode);
     while(runOffset < textLength) {
         auto fontData = nextFontData;
         auto scriptCode = nextScriptCode;
-        if(fontData == nullptr || U_FAILURE(errorCode))
+        if(fontData == nullptr)
             break;
         auto itemLength = clusterEnd - runOffset;
         while(clusterEnd < textLength) {
@@ -225,8 +231,8 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
             const auto clusterLength = clusterEnd - clusterStart;
             if(!treatAsZeroWidthSpace(clusterCharacter)) {
                 nextFontData = resolveFontData(font, textBuffer + clusterStart, clusterLength, fontVariantEmoji);
-                nextScriptCode = uscript_getScript(clusterCharacter, &errorCode);
-                if(fontData != nextFontData || U_FAILURE(errorCode))
+                nextScriptCode = resolveScriptCode(clusterCharacter);
+                if(fontData != nextFontData)
                     break;
                 if(nextScriptCode != USCRIPT_INHERITED && nextScriptCode != USCRIPT_COMMON) {
                     if(scriptCode == USCRIPT_INHERITED || scriptCode == USCRIPT_COMMON) {
