@@ -675,7 +675,7 @@ void PageLayout::layout()
     layoutPageContent(contentWidth / pageScaleFactor, contentHeight / pageScaleFactor);
 
     if(pageStyle->shrinkToFit() && m_document->width() > m_document->containerWidth()) {
-        pageScaleFactor = std::max(kMinPageScaleFactor, pageScaleFactor * m_document->containerWidth() / m_document->width());
+        pageScaleFactor = std::max(kMinPageScaleFactor, contentWidth / m_document->width());
         layoutPageContent(contentWidth / pageScaleFactor, contentHeight / pageScaleFactor);
     }
 
