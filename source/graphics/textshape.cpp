@@ -108,6 +108,12 @@ uint32_t TextShapeRun::offsetForPosition(float position, Direction direction) co
 
 TextShapeRunGlyphDataRange TextShapeRun::findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const
 {
+    if(startOffset <= m_offset && m_offset + m_length <= endOffset)
+        return TextShapeRunGlyphDataRange(0, m_glyphs.size());
+    if(endOffset <= m_offset || m_offset + m_length <= startOffset) {
+        return TextShapeRunGlyphDataRange(0, 0);
+    }
+
     auto begin = m_glyphs.begin();
     auto end = m_glyphs.end();
     if(direction == Direction::Ltr) {
