@@ -204,6 +204,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     auto heap = style->heap();
 
     thread_local hb::unique_ptr<hb_buffer_t> hbBuffer(hb_buffer_create());
+
     auto hbDirection = direction == Direction::Ltr ? HB_DIRECTION_LTR : HB_DIRECTION_RTL;
     auto hbLanguage = locale->language();
 

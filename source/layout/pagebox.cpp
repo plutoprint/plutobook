@@ -655,6 +655,7 @@ void PageLayout::layout()
     auto marginBottomLength = pageStyle->marginBottom();
 
     const auto& deviceMargins = m_document->book()->pageMargins();
+
     auto marginTop = marginTopLength.isAuto() ? deviceMargins.top() / units::px : marginTopLength.calcMin(pageHeight);
     auto marginRight = marginRightLength.isAuto() ? deviceMargins.right() / units::px : marginRightLength.calcMin(pageWidth);
     auto marginBottom = marginBottomLength.isAuto() ? deviceMargins.bottom() / units::px : marginBottomLength.calcMin(pageHeight);
