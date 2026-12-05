@@ -768,11 +768,6 @@ public:
     Color borderTopColor() const;
     Color borderBottomColor() const;
 
-    float borderLeftWidth() const;
-    float borderRightWidth() const;
-    float borderTopWidth() const;
-    float borderBottomWidth() const;
-
     void getBorderEdgeInfo(std::array<BorderEdge, 4>& edges, bool includeLeftEdge, bool includeRightEdge) const;
 
     LengthSize borderTopLeftRadius() const;

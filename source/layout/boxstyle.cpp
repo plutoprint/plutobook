@@ -333,38 +333,6 @@ Length BoxStyle::paddingBottom() const
     return convertLengthOrPercent(*value);
 }
 
-Color BoxStyle::borderLeftColor() const
-{
-    auto value = get(CSSPropertyID::BorderLeftColor);
-    if(value == nullptr)
-        return m_color;
-    return convertColor(*value);
-}
-
-Color BoxStyle::borderRightColor() const
-{
-    auto value = get(CSSPropertyID::BorderRightColor);
-    if(value == nullptr)
-        return m_color;
-    return convertColor(*value);
-}
-
-Color BoxStyle::borderTopColor() const
-{
-    auto value = get(CSSPropertyID::BorderTopColor);
-    if(value == nullptr)
-        return m_color;
-    return convertColor(*value);
-}
-
-Color BoxStyle::borderBottomColor() const
-{
-    auto value = get(CSSPropertyID::BorderBottomColor);
-    if(value == nullptr)
-        return m_color;
-    return convertColor(*value);
-}
-
 float BoxStyle::borderLeftWidth() const
 {
     auto value = get(CSSPropertyID::BorderLeftWidth);
@@ -395,6 +363,38 @@ float BoxStyle::borderBottomWidth() const
     if(value == nullptr)
         return 3.0;
     return convertLineWidth(*value);
+}
+
+Color BoxStyle::borderLeftColor() const
+{
+    auto value = get(CSSPropertyID::BorderLeftColor);
+    if(value == nullptr)
+        return m_color;
+    return convertColor(*value);
+}
+
+Color BoxStyle::borderRightColor() const
+{
+    auto value = get(CSSPropertyID::BorderRightColor);
+    if(value == nullptr)
+        return m_color;
+    return convertColor(*value);
+}
+
+Color BoxStyle::borderTopColor() const
+{
+    auto value = get(CSSPropertyID::BorderTopColor);
+    if(value == nullptr)
+        return m_color;
+    return convertColor(*value);
+}
+
+Color BoxStyle::borderBottomColor() const
+{
+    auto value = get(CSSPropertyID::BorderBottomColor);
+    if(value == nullptr)
+        return m_color;
+    return convertColor(*value);
 }
 
 void BoxStyle::getBorderEdgeInfo(std::array<BorderEdge, 4>& edges, bool includeLeftEdge, bool includeRightEdge) const
