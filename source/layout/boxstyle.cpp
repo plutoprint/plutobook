@@ -365,6 +365,26 @@ float BoxStyle::borderBottomWidth() const
     return convertLineWidth(*value);
 }
 
+RectOutsets BoxStyle::getBorderWidths() const
+{
+    float borderTop = 0.f;
+    float borderRight = 0.f;
+    float borderBottom = 0.f;
+    float borderLeft = 0.f;
+
+    if(m_borderTopStyle > LineStyle::Hidden)
+        borderTop = borderTopWidth();
+    if(m_borderRightStyle > LineStyle::Hidden)
+        borderRight = borderRightWidth();
+    if(m_borderBottomStyle > LineStyle::Hidden)
+        borderBottom = borderBottomWidth();
+    if(m_borderLeftStyle > LineStyle::Hidden) {
+        borderLeft = borderLeftWidth();
+    }
+
+    return RectOutsets(borderTop, borderRight, borderBottom, borderLeft);
+}
+
 Color BoxStyle::borderLeftColor() const
 {
     auto value = get(CSSPropertyID::BorderLeftColor);

@@ -727,20 +727,11 @@ void BoxModel::updateMarginAndPaddingWidths(float containerWidth)
 void BoxModel::computeBorderWidths(float& borderTop, float& borderBottom, float& borderLeft, float& borderRight) const
 {
     assert(!isBorderCollapsed());
-    borderTop = 0.f;
-    borderBottom = 0.f;
-    borderLeft = 0.f;
-    borderRight = 0.f;
-
-    if(style()->borderTopStyle() > LineStyle::Hidden)
-        borderTop = style()->borderTopWidth();
-    if(style()->borderBottomStyle() > LineStyle::Hidden)
-        borderBottom = style()->borderBottomWidth();
-    if(style()->borderLeftStyle() > LineStyle::Hidden)
-        borderLeft = style()->borderLeftWidth();
-    if(style()->borderRightStyle() > LineStyle::Hidden) {
-        borderRight = style()->borderRightWidth();
-    }
+    auto [top, right, bottom, left] = style()->getBorderWidths();
+    borderTop = top;
+    borderRight = right;
+    borderBottom = bottom;
+    borderLeft = left;
 }
 
 float BoxModel::borderTop() const

@@ -443,7 +443,7 @@ void PageBox::paintContents(const PaintInfo& info, const Point& offset, PaintPha
     auto contentRect = document()->pageContentRectAt(m_pageIndex);
     if(phase == PaintPhase::Contents && !contentRect.isEmpty()) {
         info->save();
-        info->translate(offset.x + paddingLeft(), offset.y + paddingTop());
+        info->translate(offset.x + borderAndPaddingLeft(), offset.y + borderAndPaddingTop());
         info->scale(m_pageScale, m_pageScale);
         info->translate(-contentRect.x, -contentRect.y);
         info->clipRect(contentRect);
@@ -637,8 +637,8 @@ void PageLayout::layout()
     auto& pages = m_document->pages();
     if(!pages.empty()) {
         const auto& pageBox = pages.front();
-        auto contentWidth = pageBox->width() - pageBox->paddingLeft() - pageBox->paddingRight();
-        auto contentHeight = pageBox->height() - pageBox->paddingTop() - pageBox->paddingBottom();
+        auto contentWidth = pageBox->width() - pageBox->borderAndPaddingWidth();
+        auto contentHeight = pageBox->height() - pageBox->borderAndPaddingHeight();
         layoutPageContent(contentWidth, contentHeight, pageBox->pageScale());
         return;
     }
@@ -666,11 +666,13 @@ void PageLayout::layout()
     auto paddingBottom = pageStyle->paddingBottom().calcMin(pageHeight);
     auto paddingLeft = pageStyle->paddingLeft().calcMin(pageWidth);
 
+    auto [borderTop, borderRight, borderBottom, borderLeft] = pageStyle->getBorderWidths();
+
     auto width = std::max(0.f, pageWidth - marginLeft - marginRight);
     auto height = std::max(0.f, pageHeight - marginTop - marginBottom);
 
-    auto contentWidth = std::max(0.f, width - paddingLeft - paddingRight);
-    auto contentHeight = std::max(0.f, height - paddingTop - paddingBottom);
+    auto contentWidth = std::max(0.f, width - borderLeft - borderRight - paddingLeft - paddingRight);
+    auto contentHeight = std::max(0.f, height - borderTop - borderBottom - paddingTop - paddingBottom);
 
     auto pageScaleFactor = std::max(kMinPageScaleFactor, pageStyle->pageScale());
     layoutPageContent(contentWidth, contentHeight, pageScaleFactor);
@@ -701,6 +703,11 @@ void PageLayout::layout()
             pageBox->setPaddingRight(paddingRight);
             pageBox->setPaddingBottom(paddingBottom);
             pageBox->setPaddingLeft(paddingLeft);
+
+            pageBox->setBorderTop(borderTop);
+            pageBox->setBorderRight(borderRight);
+            pageBox->setBorderBottom(borderBottom);
+            pageBox->setBorderLeft(borderLeft);
 
             counters.update(pageBox.get());
             buildPageMargins(counters, pageBox.get());

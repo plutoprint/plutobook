@@ -368,6 +368,11 @@ public:
     float borderWidth() const { return borderLeft() + borderRight(); }
     float borderHeight() const { return borderTop() + borderBottom(); }
 
+    void setBorderTop(float value) { m_borderTop = value; }
+    void setBorderBottom(float value) { m_borderBottom = value; }
+    void setBorderLeft(float value) { m_borderLeft = value; }
+    void setBorderRight(float value) { m_borderRight = value; }
+
     virtual void computeBorderWidths(float& borderTop, float& borderBottom, float& borderLeft, float& borderRight) const;
 
     float borderAndPaddingTop() const { return borderTop() + paddingTop(); }

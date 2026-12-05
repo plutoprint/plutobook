@@ -638,6 +638,7 @@ class PageSize;
 class Point;
 class RoundedRect;
 class Rect;
+class RectOutsets;
 class Transform;
 class GlobalString;
 class LocaleData;
@@ -757,6 +758,13 @@ public:
     Length paddingRight() const;
     Length paddingTop() const;
     Length paddingBottom() const;
+
+    float borderLeftWidth() const;
+    float borderRightWidth() const;
+    float borderTopWidth() const;
+    float borderBottomWidth() const;
+
+    RectOutsets getBorderWidths() const;
 
     LineStyle borderLeftStyle() const { return m_borderLeftStyle; }
     LineStyle borderRightStyle() const { return m_borderRightStyle; }
