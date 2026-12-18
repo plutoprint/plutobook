@@ -467,8 +467,6 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
         auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
         if(first == last)
             continue;
-        glyphs.reserve(last - first);
-
         const auto& runGlyphs = run->glyphs();
         auto textEnd = run->offset() + run->length();
         if(direction == Direction::Ltr && last < runGlyphs.size())
@@ -476,6 +474,9 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
         if(direction == Direction::Rtl && first > 0) {
             textEnd = runGlyphs[first - 1].characterIndex + run->offset();
         }
+
+        glyphs.clear();
+        glyphs.reserve(last - first);
 
         for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
             const auto& glyph = runGlyphs[glyphIndex];
