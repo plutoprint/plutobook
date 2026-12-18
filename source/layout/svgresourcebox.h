@@ -55,7 +55,7 @@ public:
     SVGClipPathElement* element() const;
     Rect clipBoundingBox(const Box* box) const;
     void applyClipPath(const SVGRenderState& state) const;
-    plutogfx_picture_t* recordClipMask(const SVGRenderState& state) const;
+    plutogfx_picture_t* getClipMask(const SVGRenderState& state) const;
 
     const char* name() const final { return "SVGResourceClipperBox"; }
 };
@@ -78,7 +78,7 @@ public:
 
     SVGMaskElement* element() const;
     Rect maskBoundingBox(const Box* box) const;
-    plutogfx_picture_t* recordMask(const SVGRenderState& state) const;
+    plutogfx_picture_t* getMask(const SVGRenderState& state) const;
 
     const char* name() const final { return "SVGResourceMaskerBox"; }
 };

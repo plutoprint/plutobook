@@ -52,7 +52,7 @@ SVGRenderState::~SVGRenderState()
     if(m_parent && (element.isLinkSource() || element.isLinkDestination()))
         m_box->paintAnnotation(m_context, m_box->paintBoundingBox());
     if(m_requiresClipMask) {
-        auto clipMask = m_info.clipper()->recordClipMask(*this);
+        auto clipMask = m_info.clipper()->getClipMask(*this);
         m_context.popLayer(1.f, BlendMode::Normal, clipMask, MaskType::Alpha);
         plutogfx_picture_destroy(clipMask);
     }
@@ -61,7 +61,7 @@ SVGRenderState::~SVGRenderState()
         const auto opacity = m_info.opacity();
         const auto blendMode = m_info.blendMode();
         if(auto masker = m_info.masker()) {
-            auto mask = masker->recordMask(*this);
+            auto mask = masker->getMask(*this);
             m_context.popLayer(opacity, blendMode, mask, masker->style()->maskType());
             plutogfx_picture_destroy(mask);
         } else {

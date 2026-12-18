@@ -83,32 +83,39 @@ SVGResourceClipperBox::SVGResourceClipperBox(SVGClipPathElement* element, const 
 {
 }
 
+static const Box* toClipContent(const Box* child)
+{
+    if(child->style()->isVisibilityHidden())
+        return nullptr;
+    if(auto container = to<SVGTransformableContainerBox>(child)) {
+        if(container->element()->tagName() != useTag)
+            return nullptr;
+        return container->firstChild();
+    }
+
+    return child;
+}
+
 bool SVGResourceClipperBox::requiresMasking() const
 {
-    if(m_clipper != nullptr)
+    if(m_clipper)
         return true;
-    const SVGGeometryBox* prevClipShape = nullptr;
+    bool hasClipShape = false;
     for(auto child = firstChild(); child; child = child->nextSibling()) {
-        if(child->style()->isVisibilityHidden())
+        auto content = toClipContent(child);
+        if(content == nullptr)
             continue;
-        const SVGGeometryBox* clipShape = nullptr;
-        if(auto container = to<SVGTransformableContainerBox>(child)) {
-            if(container->element()->tagName() != useTag)
-                continue;
-            if(container->clipper())
-                return true;
-            clipShape = to<SVGGeometryBox>(container->firstChild());
-        } else {
-            if(child->isSVGTextBox())
-                return true;
-            clipShape = to<SVGGeometryBox>(child);
-        }
-
+        if(content->isSVGTextBox())
+            return true;
+        auto clipShape = to<SVGGeometryBox>(content);
         if(clipShape == nullptr)
             continue;
-        if(prevClipShape || clipShape->clipper())
+        if(hasClipShape || clipShape->clipper())
             return true;
-        prevClipShape = clipShape;
+        auto container = to<SVGTransformableContainerBox>(child);
+        if(container && container->clipper())
+            return true;
+        hasClipShape = true;
     }
 
     return false;
@@ -135,48 +142,36 @@ static Transform makeObjectBoundingBoxTransform(const Rect& rect)
 
 void SVGResourceClipperBox::applyClipPath(const SVGRenderState& state) const
 {
-    auto transform = element()->transform();
-    if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox) {
-        transform.multiply(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-    }
-
     for(auto child = firstChild(); child; child = child->nextSibling()) {
-        if(child->style()->isVisibilityHidden())
-            continue;
-        Transform clipTransform(transform);
-        const SVGGeometryBox* clipShape = nullptr;
-        if(auto container = to<SVGTransformableContainerBox>(child)) {
-            if(container->element()->tagName() != useTag)
-                continue;
-            clipTransform.multiply(container->localTransform());
-            clipShape = to<SVGGeometryBox>(container->firstChild());
-        } else {
-            clipShape = to<SVGGeometryBox>(child);
+        if(auto clipShape = to<SVGGeometryBox>(toClipContent(child))) {
+            state->addTransform(element()->transform());
+            if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox)
+                state->addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
+            if(auto container = to<SVGTransformableContainerBox>(child))
+                state->addTransform(container->localTransform());
+            state->addTransform(clipShape->localTransform());
+            state->clipPath(clipShape->path(), clipShape->style()->clipRule());
+            state->setTransform(state.currentTransform());
+            return;
         }
-
-        if(clipShape == nullptr)
-            continue;
-        auto path = clipShape->path().transformed(clipTransform * clipShape->localTransform());
-        state->clipPath(path, clipShape->style()->clipRule());
-        return;
     }
 
     state->clipRect(Rect(0, 0, 0, 0));
 }
 
-plutogfx_picture_t* SVGResourceClipperBox::recordClipMask(const SVGRenderState& state) const
+plutogfx_picture_t* SVGResourceClipperBox::getClipMask(const SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
         return nullptr;
     const auto bounds = state.paintBoundingBox();
     auto canvas = plutogfx_recording_canvas_create(&bounds);
-    {
-        GraphicsContext context(canvas);
-        context.addTransform(element()->transform());
-        if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox) {
-            context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-        }
 
+    GraphicsContext context(canvas);
+    context.addTransform(element()->transform());
+    if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox) {
+        context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
+    }
+    {
         SVGBlendInfo blendInfo(m_clipper, nullptr, 1.f, BlendMode::Normal);
         SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Clipping, context);
         renderChildren(newState);
@@ -222,7 +217,7 @@ Rect SVGResourceMaskerBox::maskBoundingBox(const Box* box) const
     return maskBoundingBox.intersected(maskRect);
 }
 
-plutogfx_picture_t* SVGResourceMaskerBox::recordMask(const SVGRenderState& state) const
+plutogfx_picture_t* SVGResourceMaskerBox::getMask(const SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
         return nullptr;
@@ -244,13 +239,13 @@ plutogfx_picture_t* SVGResourceMaskerBox::recordMask(const SVGRenderState& state
 
     const auto bounds = state.paintBoundingBox();
     auto canvas = plutogfx_recording_canvas_create(&bounds);
-    if(!maskRect.isEmpty()) {
-        GraphicsContext context(canvas);
-        context.clipRect(maskRect);
-        if(element()->maskContentUnits() == SVGUnitsTypeObjectBoundingBox) {
-            context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-        }
 
+    GraphicsContext context(canvas);
+    context.clipRect(maskRect);
+    if(element()->maskContentUnits() == SVGUnitsTypeObjectBoundingBox) {
+        context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
+    }
+    {
         SVGBlendInfo blendInfo(m_clipper, m_masker, 1.f, BlendMode::Normal);
         SVGRenderState newState(blendInfo, this, state, state.mode(), context);
         renderChildren(newState);
@@ -308,10 +303,11 @@ plutogfx_shader_t* SVGResourcePatternBox::getShader(const SVGRenderState& state)
         const auto bbox = state.fillBoundingBox();
         context.scale(bbox.w, bbox.h);
     }
-
-    SVGBlendInfo blendInfo(m_clipper, m_masker, 1.f, BlendMode::Normal);
-    SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Painting, context);
-    patternContentBox->renderChildren(newState);
+    {
+        SVGBlendInfo blendInfo(m_clipper, m_masker, 1.f, BlendMode::Normal);
+        SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Painting, context);
+        patternContentBox->renderChildren(newState);
+    }
 
     Transform patternTransform(m_attributes.patternTransform());
     patternTransform.translate(patternRect.origin());
