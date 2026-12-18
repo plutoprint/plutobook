@@ -136,7 +136,9 @@ void plutogfx_path_arc_to(plutogfx_path_t* path, float rx, float ry, float angle
 {
     float current_x, current_y;
     plutogfx_path_get_current_point(path, &current_x, &current_y);
-    if(rx == 0.f || ry == 0.f || (current_x == x && current_y == y)) {
+    if(current_x == x && current_y == y)
+        return;
+    if(rx == 0.f || ry == 0.f) {
         plutogfx_path_line_to(path, x, y);
         return;
     }
@@ -756,8 +758,10 @@ bool plutogfx_path_parse(plutogfx_path_t* path, const char* data, int length)
     char last_command = 0;
     plutogfx_skip_ws(&it, end);
     while(it < end) {
+        bool has_command = false;
         if(PLUTOGFX_IS_ALPHA(*it)) {
             command = *it++;
+            has_command = true;
             plutogfx_skip_ws(&it, end);
         }
 
@@ -902,7 +906,7 @@ bool plutogfx_path_parse(plutogfx_path_t* path, const char* data, int length)
             current_x = values[3];
             current_y = values[4];
         } else if(command == 'Z' || command == 'z') {
-            if(last_command == 'Z' || last_command == 'z')
+            if(!has_command)
                 return false;
             plutogfx_path_close(path);
             current_x = start_x;
