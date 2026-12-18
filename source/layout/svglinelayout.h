@@ -113,8 +113,7 @@ private:
     const LineItemsData& m_data;
     const SVGCharacterPositions& m_positions;
 
-    std::unique_ptr<plutogfx_path_measure_t, decltype(&plutogfx_path_measure_destroy)>
-        m_textPathMeasure{nullptr, plutogfx_path_measure_destroy};
+    PathMeasure m_textPathMeasure;
     float m_textPathLength = 0;
     float m_textPathStartOffset = 0;
     float m_textPathCurrentOffset = 0;

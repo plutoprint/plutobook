@@ -247,11 +247,14 @@ float plutogfx_path_length(const plutogfx_path_t* path, const plutogfx_matrix_t*
 
 typedef struct _plutogfx_path_measure plutogfx_path_measure_t;
 
-plutogfx_path_measure_t* plutogfx_path_measure_create(const plutogfx_path_t* path, const plutogfx_matrix_t* matrix);
-void plutogfx_path_measure_destroy(plutogfx_path_measure_t* measure);
+plutogfx_path_measure_t* plutogfx_path_measure_create(void);
+void plutogfx_path_measure_add_path(plutogfx_path_measure_t* measure,
+    const plutogfx_path_t* path, const plutogfx_matrix_t* matrix);
 float plutogfx_path_measure_get_length(const plutogfx_path_measure_t* measure);
 bool plutogfx_path_measure_get_point(const plutogfx_path_measure_t* measure, float distance,
     plutogfx_point_t* point, float* angle);
+void plutogfx_path_measure_reset(plutogfx_path_measure_t* measure);
+void plutogfx_path_measure_destroy(plutogfx_path_measure_t* measure);
 
 bool plutogfx_path_parse(plutogfx_path_t* path, const char* data, int length);
 

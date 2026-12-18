@@ -253,8 +253,8 @@ void SVGTextFragmentsBuilder::handleInlineStart(const LineItem& item)
     auto box = to<SVGTextPathBox>(item.box());
     if(box == nullptr)
         return;
-    m_textPathMeasure.reset(plutogfx_path_measure_create(box->textPath().get(), nullptr));
-    m_textPathLength = plutogfx_path_measure_get_length(m_textPathMeasure.get());
+    m_textPathMeasure.addPath(box->textPath());
+    m_textPathLength = m_textPathMeasure.length();
 
     const auto& startOffset = box->element()->startOffset();
     if(startOffset.type() == SVGLengthType::Percentage) {
@@ -557,11 +557,11 @@ void SVGTextFragmentsBuilder::placeTextFragmentOnPath(SVGTextFragment& fragment,
 
     Point point;
     float angle = 0.f;
-    if(!plutogfx_path_measure_get_point(m_textPathMeasure.get(), m_textPathCurrentOffset, &point, &angle))
+    if(!m_textPathMeasure.pointAtLength(m_textPathCurrentOffset, point, angle))
         return;
     fragment.x = m_x = point.x;
     fragment.y = m_y = point.y;
-    fragment.angle += rad2deg(angle);
+    fragment.angle += angle;
 }
 
 void SVGTextFragmentsBuilder::placeTextFragment(SVGTextFragment& fragment, const SVGCharacterPosition& position, float baselineOffset)

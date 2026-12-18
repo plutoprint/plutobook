@@ -609,12 +609,17 @@ static void measure_add_cubic(plutogfx_path_measure_t* measure, const bezier_t* 
     measure_add_cubic(measure, &second, depth + 1);
 }
 
-plutogfx_path_measure_t* plutogfx_path_measure_create(const plutogfx_path_t* path, const plutogfx_matrix_t* matrix)
+plutogfx_path_measure_t* plutogfx_path_measure_create(void)
 {
     plutogfx_path_measure_t* measure = malloc(sizeof(plutogfx_path_measure_t));
     plutogfx_array_init(&measure->segments);
     measure->length = 0.f;
+    return measure;
+}
 
+void plutogfx_path_measure_add_path(plutogfx_path_measure_t* measure,
+    const plutogfx_path_t* path, const plutogfx_matrix_t* matrix)
+{
     plutogfx_path_iterator_t it;
     plutogfx_path_iterator_init(&it, path, matrix);
 
@@ -641,16 +646,6 @@ plutogfx_path_measure_t* plutogfx_path_measure_create(const plutogfx_path_t* pat
             }
         }
     }
-
-    return measure;
-}
-
-void plutogfx_path_measure_destroy(plutogfx_path_measure_t* measure)
-{
-    if(measure == NULL)
-        return;
-    plutogfx_array_destroy(&measure->segments);
-    free(measure);
 }
 
 float plutogfx_path_measure_get_length(const plutogfx_path_measure_t* measure)
@@ -699,6 +694,20 @@ bool plutogfx_path_measure_get_point(const plutogfx_path_measure_t* measure, flo
     if(angle)
         *angle = atan2f(dy, dx);
     return true;
+}
+
+void plutogfx_path_measure_reset(plutogfx_path_measure_t* measure)
+{
+    plutogfx_array_clear(&measure->segments);
+    measure->length = 0.f;
+}
+
+void plutogfx_path_measure_destroy(plutogfx_path_measure_t* measure)
+{
+    if(measure == NULL)
+        return;
+    plutogfx_array_destroy(&measure->segments);
+    free(measure);
 }
 
 static inline bool parse_arc_flag(const char** begin, const char* end, bool* flag)

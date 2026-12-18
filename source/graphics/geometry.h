@@ -518,6 +518,24 @@ private:
     plutogfx_path_iterator_t m_iterator;
 };
 
+class PathMeasure {
+public:
+    PathMeasure();
+    ~PathMeasure();
+
+    void addPath(const Path& path);
+
+    float length() const;
+    bool pointAtLength(float distance, Point& point, float& angle) const;
+
+    void reset();
+
+private:
+    PathMeasure(const PathMeasure&) = delete;
+    PathMeasure& operator=(const PathMeasure&) = delete;
+    plutogfx_path_measure_t* m_measure;
+};
+
 } // namespace plutobook
 
 #endif // PLUTOBOOK_GEOMETRY_H

@@ -370,4 +370,37 @@ PathCommand PathIterator::next(std::array<Point, 3>& points)
     return static_cast<PathCommand>(command);
 }
 
+PathMeasure::PathMeasure()
+    : m_measure(plutogfx_path_measure_create())
+{
+}
+
+PathMeasure::~PathMeasure()
+{
+    plutogfx_path_measure_destroy(m_measure);
+}
+
+void PathMeasure::addPath(const Path& path)
+{
+    plutogfx_path_measure_add_path(m_measure, path.get(), nullptr);
+}
+
+float PathMeasure::length() const
+{
+    return plutogfx_path_measure_get_length(m_measure);
+}
+
+bool PathMeasure::pointAtLength(float distance, Point& point, float& angle) const
+{
+    if(!plutogfx_path_measure_get_point(m_measure, distance, &point, &angle))
+        return false;
+    angle = rad2deg(angle);
+    return true;
+}
+
+void PathMeasure::reset()
+{
+    plutogfx_path_measure_reset(m_measure);
+}
+
 } // namespace plutobook
