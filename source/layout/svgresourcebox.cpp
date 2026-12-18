@@ -9,8 +9,6 @@
 #include "svgresourcebox.h"
 #include "svggeometrybox.h"
 
-#include <cairo.h>
-
 namespace plutobook {
 
 SVGResourceMarkerBox::SVGResourceMarkerBox(SVGMarkerElement* element, const RefPtr<BoxStyle>& style)

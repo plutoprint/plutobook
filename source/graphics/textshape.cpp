@@ -19,8 +19,6 @@
 
 #include <unicode/uchar.h>
 #include <unicode/uscript.h>
-#include <hb-cplusplus.hh>
-#include <cairo-ft.h>
 
 namespace plutobook {
 
@@ -182,18 +180,6 @@ static UScriptCode resolveScriptCode(UChar32 cc)
 
 constexpr uint32_t kMaxGlyphs = 1 << 16;
 constexpr uint32_t kMaxCharacters = kMaxGlyphs;
-
-#define HB_TO_FLT(v) (static_cast<float>(v) / (1 << 16))
-
-static hb_feature_t toHbFeature(const FontFeature& feature)
-{
-    hb_feature_t hbFeature;
-    hbFeature.tag = feature.first.value();
-    hbFeature.value = feature.second;
-    hbFeature.start = 0;
-    hbFeature.end = static_cast<unsigned>(-1);
-    return hbFeature;
-}
 
 RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direction, bool disableSpacing, const BoxStyle* style)
 {
