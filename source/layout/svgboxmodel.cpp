@@ -37,11 +37,11 @@ SVGRenderState::SVGRenderState(const SVGBlendInfo& info, const Box* box, const S
 {
     m_context.save();
     m_context.setTransform(m_currentTransform);
-    if(m_info.clipper() && !m_requiresClipMask)
+    if(!m_requiresClipMask && m_info.clipper())
         m_info.clipper()->applyClipPath(*this);
-    if(m_requiresClipMask || m_requiresCompositing)
+    if(m_requiresCompositing)
         m_context.pushLayer();
-    if(m_requiresClipMask && m_requiresCompositing && m_info.masker()) {
+    if(m_requiresClipMask) {
         m_context.pushLayer();
     }
 }
@@ -51,27 +51,22 @@ SVGRenderState::~SVGRenderState()
     const auto& element = to<SVGElement>(*m_box->node());
     if(m_parent && (element.isLinkSource() || element.isLinkDestination()))
         m_box->paintAnnotation(m_context, m_box->paintBoundingBox());
-    if(m_requiresClipMask || m_requiresCompositing) {
-        const auto* masker = m_requiresCompositing ? m_info.masker() : nullptr;
-        if(m_requiresClipMask && masker) {
-            auto clipMask = m_info.clipper()->recordClipMask(*this);
-            m_context.popLayer(1.f, BlendMode::Normal, clipMask);
-            plutogfx_picture_destroy(clipMask);
-        }
+    if(m_requiresClipMask) {
+        auto clipMask = m_info.clipper()->recordClipMask(*this);
+        m_context.popLayer(1.f, BlendMode::Normal, clipMask, MaskType::Alpha);
+        plutogfx_picture_destroy(clipMask);
+    }
 
-        plutogfx_picture_t* mask = nullptr;
-        auto maskType = MaskType::Alpha;
-        if(masker) {
-            mask = masker->recordMask(*this);
-            maskType = masker->style()->maskType();
-        } else if(m_requiresClipMask) {
-            mask = m_info.clipper()->recordClipMask(*this);
+    if(m_requiresCompositing) {
+        const auto opacity = m_info.opacity();
+        const auto blendMode = m_info.blendMode();
+        if(auto masker = m_info.masker()) {
+            auto mask = masker->recordMask(*this);
+            m_context.popLayer(opacity, blendMode, mask, masker->style()->maskType());
+            plutogfx_picture_destroy(mask);
+        } else {
+            m_context.popLayer(opacity, blendMode);
         }
-
-        auto opacity = m_requiresCompositing ? m_info.opacity() : 1.f;
-        auto blendMode = m_requiresCompositing ? m_info.blendMode() : BlendMode::Normal;
-        m_context.popLayer(opacity, blendMode, mask, maskType);
-        plutogfx_picture_destroy(mask);
     }
 
     m_context.restore();
@@ -79,12 +74,12 @@ SVGRenderState::~SVGRenderState()
 
 bool SVGRenderState::hasCycleReference(const Box* box) const
 {
-    auto current = this;
-    do {
-        if(box == current->box())
+    for(auto current = this; current; current = current->parent()) {
+        if(box == current->box()) {
             return true;
-        current = current->parent();
-    } while(current);
+        }
+    }
+
     return false;
 }
 
