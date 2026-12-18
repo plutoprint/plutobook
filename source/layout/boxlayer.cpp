@@ -169,7 +169,7 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
 
     auto compositing = m_opacity < 1.f || m_box->style()->hasBlendMode();
     if(compositing && !m_box->isSVGRootBox()) {
-        context.pushGroup();
+        context.pushLayer();
     }
 
     Point adjustedOffset(offset);
@@ -197,7 +197,7 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
     }
 
     if(compositing && !m_box->isSVGRootBox())
-        context.popGroup(m_opacity, m_box->style()->blendMode());
+        context.popLayer(m_opacity, m_box->style()->blendMode());
     if(clipping) {
         context.restore();
     }

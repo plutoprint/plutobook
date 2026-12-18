@@ -14,6 +14,8 @@
 #include "writingmode.h"
 #include "color.h"
 
+#include "graphicscontext.h"
+
 #include <memory>
 #include <optional>
 #include <forward_list>
@@ -317,48 +319,7 @@ enum class QuoteType : uint8_t {
     NoClose
 };
 
-enum class BlendMode : uint8_t {
-    Normal,
-    Multiply,
-    Screen,
-    Overlay,
-    Darken,
-    Lighten,
-    ColorDodge,
-    ColorBurn,
-    HardLight,
-    SoftLight,
-    Difference,
-    Exclusion,
-    Hue,
-    Saturation,
-    Color,
-    Luminosity
-};
-
-enum class MaskType : uint8_t {
-    Luminance,
-    Alpha
-};
-
-enum class FillRule : uint8_t {
-    NonZero,
-    EvenOdd
-};
-
-enum class LineCap : uint8_t {
-    Butt,
-    Round,
-    Square
-};
-
-enum class LineJoin : uint8_t {
-    Miter,
-    Round,
-    Bevel
-};
-
-class Paint {
+class SVGPaint {
 public:
     enum class Type {
         None,
@@ -367,16 +328,16 @@ public:
         UriColor
     };
 
-    Paint() = default;
-    explicit Paint(const Color& color)
+    SVGPaint() = default;
+    explicit SVGPaint(const Color& color)
         : m_type(Type::Color), m_color(color)
     {}
 
-    explicit Paint(const HeapString& uri)
+    explicit SVGPaint(const HeapString& uri)
         : m_type(Type::UriNone), m_uri(uri)
     {}
 
-    Paint(const HeapString& uri, const Color& color)
+    SVGPaint(const HeapString& uri, const Color& color)
         : m_type(Type::UriColor), m_color(color), m_uri(uri)
     {}
 
@@ -892,8 +853,8 @@ public:
 
     PageSize getPageSize(const PageSize& deviceSize) const;
 
-    Paint fill() const;
-    Paint stroke() const;
+    SVGPaint fill() const;
+    SVGPaint stroke() const;
     Color stopColor() const;
 
     float opacity() const;
@@ -1003,7 +964,7 @@ public:
     LengthPoint convertPositionCoordinate(const CSSValue& value) const;
     LengthSize convertBorderRadius(const CSSValue& value) const;
     Color convertColor(const CSSValue& value) const;
-    Paint convertPaint(const CSSValue& value) const;
+    SVGPaint convertPaint(const CSSValue& value) const;
     RefPtr<Image> convertImage(const CSSValue& value) const;
     RefPtr<Image> convertImageOrNone(const CSSValue& value) const;
     Float convertFloat(const CSSValue& value) const;

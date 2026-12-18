@@ -40,6 +40,9 @@ void SVGMarker::updatePositions(const Path& path)
 {
     m_positions.clear();
 
+    PathIterator it(path);
+    if(!it.hasNext())
+        return;
     Point origin;
     Point startPoint;
     Point inslopePoints[2];
@@ -47,10 +50,11 @@ void SVGMarker::updatePositions(const Path& path)
 
     int index = 0;
     std::array<Point, 3> points;
-    PathIterator it(path);
+    std::array<Point, 3> nextPoints;
 
-    while(!it.isDone()) {
-        switch(it.currentSegment(points)) {
+    auto command = it.next(points);
+    while(true) {
+        switch(command) {
         case PathCommand::MoveTo:
             startPoint = points[0];
             inslopePoints[0] = origin;
@@ -75,12 +79,12 @@ void SVGMarker::updatePositions(const Path& path)
             break;
         }
 
-        it.next();
-
-        if(!it.isDone() && (m_start || m_mid)) {
-            it.currentSegment(points);
+        if(!it.hasNext())
+            break;
+        auto nextCommand = it.next(nextPoints);
+        if(m_start || m_mid) {
             outslopePoints[0] = origin;
-            outslopePoints[1] = points[0];
+            outslopePoints[1] = nextPoints[0];
             if(index == 0 && m_start) {
                 auto slope = outslopePoints[1] - outslopePoints[0];
                 auto angle = rad2deg(std::atan2(slope.y, slope.x));
@@ -102,13 +106,15 @@ void SVGMarker::updatePositions(const Path& path)
             }
         }
 
-        if(m_end && it.isDone()) {
-            auto slope = inslopePoints[1] - inslopePoints[0];
-            auto angle = rad2deg(std::atan2(slope.y, slope.x));
-            m_positions.emplace_back(m_end, origin, angle);
-        }
-
+        command = nextCommand;
+        points = nextPoints;
         index += 1;
+    }
+
+    if(m_end) {
+        auto slope = inslopePoints[1] - inslopePoints[0];
+        auto angle = rad2deg(std::atan2(slope.y, slope.x));
+        m_positions.emplace_back(m_end, origin, angle);
     }
 }
 
@@ -160,15 +166,14 @@ void SVGGeometryBox::render(const SVGRenderState& state) const
     SVGBlendInfo blendInfo(m_clipper, m_masker, style());
     SVGRenderState newState(blendInfo, this, state, element()->transform());
     if(newState.mode() == SVGRenderMode::Clipping) {
-        newState->setColor(Color::White);
-        newState->fillPath(path(), style()->clipRule());
+        newState->fillPath(path(), style()->clipRule(), Color::White);
     } else {
-        if(m_fill.applyPaint(newState)) {
-            newState->fillPath(path(), style()->fillRule());
+        if(auto paint = m_fill.getPaint(newState)) {
+            newState->fillPath(path(), style()->fillRule(), paint.value());
         }
 
-        if(m_stroke.applyPaint(newState)) {
-            newState->strokePath(path(), element()->getStrokeData(style()));
+        if(auto paint = m_stroke.getPaint(newState)) {
+            newState->strokePath(path(), element()->getStrokeData(style()), paint.value());
         }
 
         if(m_marker) {
@@ -210,7 +215,7 @@ SVGShapeBox::SVGShapeBox(SVGShapeElement* element, const RefPtr<BoxStyle>& style
 
 void SVGShapeBox::layout()
 {
-    m_path.clear();
+    m_path.reset();
     m_fillBoundingBox = element()->getPath(m_path);
     SVGGeometryBox::layout();
 }

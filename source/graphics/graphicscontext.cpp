@@ -8,351 +8,223 @@
 
 #include "graphicscontext.h"
 #include "geometry.h"
-
-#include <cairo.h>
+#include "color.h"
 
 #include <cmath>
-#include <sstream>
+#include <string>
 
 namespace plutobook {
 
-static void set_cairo_stroke_data(cairo_t* canvas, const StrokeData& strokeData)
+StrokeData::StrokeData(float lineWidth)
 {
-    const auto& dashes = strokeData.dashArray();
-    if(std::all_of(dashes.begin(), dashes.end(), [](double dash) { return !dash; })) {
-        cairo_set_dash(canvas, 0, 0, 0);
-    } else {
-        cairo_set_dash(canvas, dashes.data(), dashes.size(), strokeData.dashOffset());
-    }
-
-    cairo_set_line_width(canvas, strokeData.lineWidth());
-    cairo_set_miter_limit(canvas, strokeData.miterLimit());
-    switch(strokeData.lineCap()) {
-    case LineCap::Butt:
-        cairo_set_line_cap(canvas, CAIRO_LINE_CAP_BUTT);
-        break;
-    case LineCap::Round:
-        cairo_set_line_cap(canvas, CAIRO_LINE_CAP_ROUND);
-        break;
-    case LineCap::Square:
-        cairo_set_line_cap(canvas, CAIRO_LINE_CAP_SQUARE);
-        break;
-    }
-
-    switch(strokeData.lineJoin()) {
-    case LineJoin::Miter:
-        cairo_set_line_join(canvas, CAIRO_LINE_JOIN_MITER);
-        break;
-    case LineJoin::Round:
-        cairo_set_line_join(canvas, CAIRO_LINE_JOIN_ROUND);
-        break;
-    case LineJoin::Bevel:
-        cairo_set_line_join(canvas, CAIRO_LINE_JOIN_BEVEL);
-        break;
-    }
+    m_data.line_width = lineWidth;
+    m_data.line_cap = PLUTOGFX_LINE_CAP_BUTT;
+    m_data.line_join = PLUTOGFX_LINE_JOIN_MITER;
+    m_data.miter_limit = 10.f;
+    m_data.dash_array = nullptr;
+    m_data.dash_count = 0;
+    m_data.dash_offset = 0.f;
 }
 
-void StrokeData::apply(GraphicsContext& context) const
+StrokeData::StrokeData(const StrokeData& strokeData)
+    : m_data(strokeData.m_data)
+    , m_dashArray(strokeData.m_dashArray)
 {
-    auto canvas = context.canvas();
-    set_cairo_stroke_data(canvas, *this);
+    m_data.dash_array = m_dashArray.data();
 }
 
-constexpr cairo_fill_rule_t to_cairo_fill_rule(FillRule fillRule)
+StrokeData& StrokeData::operator=(const StrokeData& strokeData)
 {
-    return fillRule == FillRule::NonZero ? CAIRO_FILL_RULE_WINDING : CAIRO_FILL_RULE_EVEN_ODD;
+    m_data = strokeData.m_data;
+    m_dashArray = strokeData.m_dashArray;
+    m_data.dash_array = m_dashArray.data();
+    return *this;
 }
 
-constexpr cairo_operator_t to_cairo_operator(BlendMode blendMode)
+void StrokeData::setDashArray(DashArray dashArray)
 {
-    switch(blendMode) {
-    case BlendMode::Normal:
-        return CAIRO_OPERATOR_OVER;
-    case BlendMode::Multiply:
-        return CAIRO_OPERATOR_MULTIPLY;
-    case BlendMode::Screen:
-        return CAIRO_OPERATOR_SCREEN;
-    case BlendMode::Overlay:
-        return CAIRO_OPERATOR_OVERLAY;
-    case BlendMode::Darken:
-        return CAIRO_OPERATOR_DARKEN;
-    case BlendMode::Lighten:
-        return CAIRO_OPERATOR_LIGHTEN;
-    case BlendMode::ColorDodge:
-        return CAIRO_OPERATOR_COLOR_DODGE;
-    case BlendMode::ColorBurn:
-        return CAIRO_OPERATOR_COLOR_BURN;
-    case BlendMode::HardLight:
-        return CAIRO_OPERATOR_HARD_LIGHT;
-    case BlendMode::SoftLight:
-        return CAIRO_OPERATOR_SOFT_LIGHT;
-    case BlendMode::Difference:
-        return CAIRO_OPERATOR_DIFFERENCE;
-    case BlendMode::Exclusion:
-        return CAIRO_OPERATOR_EXCLUSION;
-    case BlendMode::Hue:
-        return CAIRO_OPERATOR_HSL_HUE;
-    case BlendMode::Saturation:
-        return CAIRO_OPERATOR_HSL_SATURATION;
-    case BlendMode::Color:
-        return CAIRO_OPERATOR_HSL_COLOR;
-    case BlendMode::Luminosity:
-        return CAIRO_OPERATOR_HSL_LUMINOSITY;
-    }
-
-    return CAIRO_OPERATOR_OVER;
+    m_dashArray = std::move(dashArray);
+    m_data.dash_array = m_dashArray.data();
+    m_data.dash_count = static_cast<int>(m_dashArray.size());
 }
 
-static cairo_matrix_t to_cairo_matrix(const Transform& transform)
+Paint::Paint()
 {
-    cairo_matrix_t matrix;
-    if(transform.isInvertible()) {
-        cairo_matrix_init(&matrix, transform.a, transform.b, transform.c, transform.d, transform.e, transform.f);
-    } else {
-        cairo_matrix_init_identity(&matrix);
-    }
-
-    return matrix;
+    m_paint.color = PLUTOGFX_BLACK_COLOR;
+    m_paint.shader = NULL;
+    m_paint.opacity = 1.f;
+    m_paint.blend_mode = PLUTOGFX_BLEND_MODE_NORMAL;
 }
 
-static void set_cairo_path(cairo_t* canvas, const Path& path)
+Paint::Paint(const Color& color, float opacity, BlendMode blendMode)
 {
-    PathIterator it(path);
-    std::array<Point, 3> p;
-    while(!it.isDone()) {
-        switch(it.currentSegment(p)) {
-        case PathCommand::MoveTo:
-            cairo_move_to(canvas, p[0].x, p[0].y);
-            break;
-        case PathCommand::LineTo:
-            cairo_line_to(canvas, p[0].x, p[0].y);
-            break;
-        case PathCommand::CubicTo:
-            cairo_curve_to(canvas, p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y);
-            break;
-        case PathCommand::Close:
-            cairo_close_path(canvas);
-            break;
-        }
-
-        it.next();
-    }
+    m_paint.color = color.value();
+    m_paint.shader = nullptr;
+    m_paint.opacity = opacity;
+    m_paint.blend_mode = static_cast<plutogfx_blend_mode_t>(blendMode);
 }
 
-static void set_cairo_gradient(cairo_pattern_t* pattern, const GradientStops& stops, const Transform& transform, SpreadMethod method, float opacity)
+Paint::Paint(plutogfx_shader_t* shader, float opacity, BlendMode blendMode)
 {
-    for(const auto& stop : stops) {
-        auto red = stop.second.red() / 255.0;
-        auto green = stop.second.green() / 255.0;
-        auto blue = stop.second.blue() / 255.0;
-        auto alpha = stop.second.alpha() / 255.0;
-        cairo_pattern_add_color_stop_rgba(pattern, stop.first, red, green, blue, alpha * opacity);
-    }
-
-    switch(method) {
-    case SpreadMethod::Pad:
-        cairo_pattern_set_extend(pattern, CAIRO_EXTEND_PAD);
-        break;
-    case SpreadMethod::Reflect:
-        cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REFLECT);
-        break;
-    case SpreadMethod::Repeat:
-        cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REPEAT);
-        break;
-    }
-
-    auto matrix = to_cairo_matrix(transform);
-    cairo_matrix_invert(&matrix);
-    cairo_pattern_set_matrix(pattern, &matrix);
+    m_paint.color = PLUTOGFX_BLACK_COLOR;
+    m_paint.shader = shader;
+    m_paint.opacity = opacity;
+    m_paint.blend_mode = static_cast<plutogfx_blend_mode_t>(blendMode);
 }
 
-GraphicsContext::GraphicsContext(cairo_t* canvas)
-    : m_canvas(cairo_reference(canvas))
+Paint::Paint(const Paint& paint)
+    : m_paint(paint.m_paint)
+{
+    plutogfx_shader_reference(m_paint.shader);
+}
+
+Paint::Paint(Paint&& paint)
+    : m_paint(paint.m_paint)
+{
+    paint.m_paint.shader = nullptr;
+}
+
+Paint::~Paint()
+{
+    plutogfx_shader_destroy(m_paint.shader);
+}
+
+Paint& Paint::operator=(const Paint& paint)
+{
+    plutogfx_shader_reference(paint.m_paint.shader);
+    plutogfx_shader_destroy(m_paint.shader);
+    m_paint = paint.m_paint;
+    return *this;
+}
+
+Paint& Paint::operator=(Paint&& paint)
+{
+    std::swap(m_paint, paint.m_paint);
+    return *this;
+}
+
+GraphicsContext::GraphicsContext(plutogfx_canvas_t* canvas)
+    : m_canvas(plutogfx_canvas_reference(canvas))
 {
 }
 
 GraphicsContext::~GraphicsContext()
 {
-    cairo_destroy(m_canvas);
-}
-
-void GraphicsContext::setColor(const Color& color)
-{
-    auto red = color.red() / 255.0;
-    auto green = color.green() / 255.0;
-    auto blue = color.blue() / 255.0;
-    auto alpha = color.alpha() / 255.0;
-    cairo_set_source_rgba(m_canvas, red, green, blue, alpha);
-}
-
-void GraphicsContext::setLinearGradient(const LinearGradientValues& values, const GradientStops& stops, const Transform& transform, SpreadMethod method, float opacity)
-{
-    auto pattern = cairo_pattern_create_linear(values.x1, values.y1, values.x2, values.y2);
-    set_cairo_gradient(pattern, stops, transform, method, opacity);
-    cairo_set_source(m_canvas, pattern);
-    cairo_pattern_destroy(pattern);
-}
-
-void GraphicsContext::setRadialGradient(const RadialGradientValues& values, const GradientStops& stops, const Transform& transform, SpreadMethod method, float opacity)
-{
-    auto pattern = cairo_pattern_create_radial(values.fx, values.fy, 0, values.cx, values.cy, values.r);
-    set_cairo_gradient(pattern, stops, transform, method, opacity);
-    cairo_set_source(m_canvas, pattern);
-    cairo_pattern_destroy(pattern);
-}
-
-void GraphicsContext::setPattern(cairo_surface_t* surface, const Transform& transform)
-{
-    auto pattern = cairo_pattern_create_for_surface(surface);
-    auto matrix = to_cairo_matrix(transform);
-    cairo_matrix_invert(&matrix);
-    cairo_pattern_set_matrix(pattern, &matrix);
-    cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REPEAT);
-    cairo_set_source(m_canvas, pattern);
-    cairo_pattern_destroy(pattern);
+    plutogfx_canvas_destroy(m_canvas);
 }
 
 void GraphicsContext::translate(float tx, float ty)
 {
-    cairo_translate(m_canvas, tx, ty);
+    plutogfx_canvas_translate(m_canvas, tx, ty);
 }
 
 void GraphicsContext::scale(float sx, float sy)
 {
-    cairo_scale(m_canvas, sx, sy);
+    plutogfx_canvas_scale(m_canvas, sx, sy);
 }
 
 void GraphicsContext::rotate(float angle)
 {
-    cairo_rotate(m_canvas, deg2rad(angle));
+    plutogfx_canvas_rotate(m_canvas, deg2rad(angle));
 }
 
 Transform GraphicsContext::getTransform() const
 {
-    cairo_matrix_t matrix;
-    cairo_get_matrix(m_canvas, &matrix);
-    return Transform(matrix.xx, matrix.yx, matrix.xy, matrix.yy, matrix.x0, matrix.y0);
+    Transform transform;
+    plutogfx_canvas_get_matrix(m_canvas, &transform);
+    return transform;
 }
 
 void GraphicsContext::addTransform(const Transform& transform)
 {
-    cairo_matrix_t matrix = to_cairo_matrix(transform);
-    cairo_transform(m_canvas, &matrix);
+    plutogfx_canvas_transform(m_canvas, &transform);
 }
 
 void GraphicsContext::setTransform(const Transform& transform)
 {
-    cairo_matrix_t matrix = to_cairo_matrix(transform);
-    cairo_set_matrix(m_canvas, &matrix);
+    plutogfx_canvas_set_matrix(m_canvas, &transform);
 }
 
 void GraphicsContext::resetTransform()
 {
-    cairo_identity_matrix(m_canvas);
+    plutogfx_canvas_reset_matrix(m_canvas);
 }
 
-void GraphicsContext::fillRect(const Rect& rect, FillRule fillRule)
+void GraphicsContext::fillRect(const Rect& rect, const Paint& paint)
 {
-    cairo_new_path(m_canvas);
-    cairo_rectangle(m_canvas, rect.x, rect.y, rect.w, rect.h);
-    cairo_set_fill_rule(m_canvas, to_cairo_fill_rule(fillRule));
-    cairo_fill(m_canvas);
+    plutogfx_canvas_draw_rect(m_canvas, &rect, nullptr, paint.get());
 }
 
-void GraphicsContext::fillRoundedRect(const RoundedRect& rrect, FillRule fillRule)
+void GraphicsContext::fillRoundedRect(const RoundedRect& rrect, const Paint& paint)
 {
     if(!rrect.isRounded()) {
-        fillRect(rrect.rect(), fillRule);
+        fillRect(rrect.rect(), paint);
         return;
     }
 
     Path path;
     path.addRoundedRect(rrect);
-    fillPath(path, fillRule);
+    fillPath(path, FillRule::NonZero, paint);
 }
 
-void GraphicsContext::fillPath(const Path& path, FillRule fillRule)
+void GraphicsContext::fillPath(const Path& path, FillRule fillRule, const Paint& paint)
 {
-    cairo_new_path(m_canvas);
-    set_cairo_path(m_canvas, path);
-    cairo_set_fill_rule(m_canvas, to_cairo_fill_rule(fillRule));
-    cairo_fill(m_canvas);
+    plutogfx_canvas_draw_path(m_canvas, path.get(), static_cast<plutogfx_fill_rule_t>(fillRule), nullptr, paint.get());
 }
 
-void GraphicsContext::strokeRect(const Rect& rect, const StrokeData& strokeData)
+void GraphicsContext::strokeRect(const Rect& rect, const StrokeData& strokeData, const Paint& paint)
 {
-    cairo_new_path(m_canvas);
-    cairo_rectangle(m_canvas, rect.x, rect.y, rect.w, rect.h);
-    set_cairo_stroke_data(m_canvas, strokeData);
-    cairo_stroke(m_canvas);
+    plutogfx_canvas_draw_rect(m_canvas, &rect, strokeData.get(), paint.get());
 }
 
-void GraphicsContext::strokeRoundedRect(const RoundedRect& rrect, const StrokeData& strokeData)
+void GraphicsContext::strokeRoundedRect(const RoundedRect& rrect, const StrokeData& strokeData, const Paint& paint)
 {
     if(!rrect.isRounded()) {
-        strokeRect(rrect.rect(), strokeData);
+        strokeRect(rrect.rect(), strokeData, paint);
         return;
     }
 
     Path path;
     path.addRoundedRect(rrect);
-    strokePath(path, strokeData);
+    strokePath(path, strokeData, paint);
 }
 
-void GraphicsContext::strokePath(const Path& path, const StrokeData& strokeData)
+void GraphicsContext::strokePath(const Path& path, const StrokeData& strokeData, const Paint& paint)
 {
-    cairo_new_path(m_canvas);
-    set_cairo_path(m_canvas, path);
-    set_cairo_stroke_data(m_canvas, strokeData);
-    cairo_stroke(m_canvas);
+    plutogfx_canvas_draw_path(m_canvas, path.get(), PLUTOGFX_FILL_RULE_NON_ZERO, strokeData.get(), paint.get());
 }
 
-void GraphicsContext::clipRect(const Rect& rect, FillRule clipRule)
+void GraphicsContext::clipRect(const Rect& rect)
 {
-    cairo_new_path(m_canvas);
-    cairo_rectangle(m_canvas, rect.x, rect.y, rect.w, rect.h);
-    cairo_set_fill_rule(m_canvas, to_cairo_fill_rule(clipRule));
-    cairo_clip(m_canvas);
+    plutogfx_canvas_clip_rect(m_canvas, &rect);
 }
 
-void GraphicsContext::clipRoundedRect(const RoundedRect& rrect, FillRule clipRule)
+void GraphicsContext::clipRoundedRect(const RoundedRect& rrect)
 {
     if(!rrect.isRounded()) {
-        clipRect(rrect.rect(), clipRule);
+        clipRect(rrect.rect());
         return;
     }
 
     Path path;
     path.addRoundedRect(rrect);
-    clipPath(path, clipRule);
+    clipPath(path, FillRule::NonZero);
 }
 
 void GraphicsContext::clipPath(const Path& path, FillRule clipRule)
 {
-    cairo_new_path(m_canvas);
-    set_cairo_path(m_canvas, path);
-    cairo_set_fill_rule(m_canvas, to_cairo_fill_rule(clipRule));
-    cairo_clip(m_canvas);
+    plutogfx_canvas_clip_path(m_canvas, path.get(), static_cast<plutogfx_fill_rule_t>(clipRule));
 }
 
 void GraphicsContext::clipOutRect(const Rect& rect)
 {
-    double x1, y1, x2, y2;
-    cairo_clip_extents(m_canvas, &x1, &y1, &x2, &y2);
-    cairo_new_path(m_canvas);
-    cairo_rectangle(m_canvas, x1, y1, x2 - x1, y2 - y1);
-    cairo_rectangle(m_canvas, rect.x, rect.y, rect.w, rect.h);
-    cairo_set_fill_rule(m_canvas, CAIRO_FILL_RULE_EVEN_ODD);
-    cairo_clip(m_canvas);
+    Path path;
+    path.addRect(rect);
+    clipOutPath(path);
 }
 
 void GraphicsContext::clipOutRoundedRect(const RoundedRect& rrect)
 {
-    if(!rrect.isRounded()) {
-        clipOutRect(rrect.rect());
-        return;
-    }
-
     Path path;
     path.addRoundedRect(rrect);
     clipOutPath(path);
@@ -360,163 +232,59 @@ void GraphicsContext::clipOutRoundedRect(const RoundedRect& rrect)
 
 void GraphicsContext::clipOutPath(const Path& path)
 {
-    double x1, y1, x2, y2;
-    cairo_clip_extents(m_canvas, &x1, &y1, &x2, &y2);
-    cairo_new_path(m_canvas);
-    cairo_rectangle(m_canvas, x1, y1, x2 - x1, y2 - y1);
-    set_cairo_path(m_canvas, path);
-    cairo_set_fill_rule(m_canvas, CAIRO_FILL_RULE_EVEN_ODD);
-    cairo_clip(m_canvas);
+    plutogfx_rect_t extents;
+    plutogfx_canvas_get_clip_extents(m_canvas, &extents);
+
+    plutogfx_matrix_t matrix;
+    plutogfx_canvas_get_matrix(m_canvas, &matrix);
+    plutogfx_matrix_invert(&matrix, &matrix);
+    plutogfx_matrix_map_rect(&matrix, &extents, &extents);
+
+    auto clip = plutogfx_path_create();
+    plutogfx_path_add_rect(clip, extents.x, extents.y, extents.w, extents.h);
+    plutogfx_path_add_path(clip, path.get(), nullptr);
+    plutogfx_canvas_clip_path(m_canvas, clip, PLUTOGFX_FILL_RULE_EVEN_ODD);
+    plutogfx_path_destroy(clip);
 }
 
 void GraphicsContext::save()
 {
-    cairo_save(m_canvas);
+    plutogfx_canvas_save(m_canvas);
 }
 
 void GraphicsContext::restore()
 {
-    cairo_restore(m_canvas);
+    plutogfx_canvas_restore(m_canvas);
 }
 
-void GraphicsContext::pushGroup()
+void GraphicsContext::pushLayer()
 {
-    cairo_push_group(m_canvas);
+    plutogfx_canvas_push_layer(m_canvas, nullptr);
 }
 
-void GraphicsContext::popGroup(float opacity, BlendMode blendMode)
+void GraphicsContext::popLayer(float opacity, BlendMode blendMode, plutogfx_picture_t* mask, MaskType maskType)
 {
-    cairo_pop_group_to_source(m_canvas);
-    cairo_set_operator(m_canvas, to_cairo_operator(blendMode));
-    cairo_paint_with_alpha(m_canvas, opacity);
-    cairo_set_operator(m_canvas, CAIRO_OPERATOR_OVER);
+    plutogfx_composite_t composite;
+    composite.opacity = opacity;
+    composite.blend_mode = static_cast<plutogfx_blend_mode_t>(blendMode);
+    composite.mask = mask;
+    composite.mask_type = static_cast<plutogfx_mask_type_t>(maskType);
+    composite.op = PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER;
+    plutogfx_canvas_pop_layer(m_canvas, &composite);
 }
 
-void GraphicsContext::applyMask(const ImageBuffer& maskImage)
+void GraphicsContext::addLink(std::string_view url, const Rect& rect)
 {
-    cairo_matrix_t matrix;
-    cairo_get_matrix(m_canvas, &matrix);
-    cairo_identity_matrix(m_canvas);
-    cairo_set_source_surface(m_canvas, maskImage.surface(), maskImage.x(), maskImage.y());
-    cairo_set_operator(m_canvas, CAIRO_OPERATOR_DEST_IN);
-    cairo_paint(m_canvas);
-    cairo_set_operator(m_canvas, CAIRO_OPERATOR_OVER);
-    cairo_set_matrix(m_canvas, &matrix);
-}
-
-static void append_attribute(std::ostream& output, std::string_view name, std::string_view value)
-{
-    output << name << "='";
-    for(auto cc : value) {
-        if(cc == '\\' || cc == '\'')
-            output << '\\';
-        output << cc;
-    }
-
-    output << '\'';
-}
-
-void GraphicsContext::addLinkAnnotation(std::string_view dest, std::string_view uri, const Rect& rect)
-{
-    if(dest.empty() && uri.empty())
-        return;
-    double x = rect.x, y = rect.y;
-    double w = rect.w, h = rect.h;
-    cairo_user_to_device(m_canvas, &x, &y);
-    cairo_user_to_device_distance(m_canvas, &w, &h);
-
-    std::ostringstream ss;
-    ss << "rect=[" << x << ' '  << y << ' '  << w << ' '  << h << ']';
-    if(!dest.empty()) {
-        append_attribute(ss, "dest", dest);
-    } else if(!uri.empty()) {
-        append_attribute(ss, "uri", uri);
-    }
-
-    cairo_tag_begin(m_canvas, CAIRO_TAG_LINK, ss.str().data());
-    cairo_tag_end(m_canvas, CAIRO_TAG_LINK);
-}
-
-void GraphicsContext::addLinkDestination(std::string_view name, const Point& location)
-{
-    if(name.empty())
-        return;
-    double x = location.x;
-    double y = location.y;
-    cairo_user_to_device(m_canvas, &x, &y);
-
-    std::ostringstream ss;
-    append_attribute(ss, "name", name);
-    ss << " x=" << x << " y=" << y;
-
-    cairo_tag_begin(m_canvas, CAIRO_TAG_DEST, ss.str().data());
-    cairo_tag_end(m_canvas, CAIRO_TAG_DEST);
-}
-
-std::unique_ptr<ImageBuffer> ImageBuffer::create(const Rect& rect)
-{
-    return create(rect.x, rect.y, rect.w, rect.h);
-}
-
-std::unique_ptr<ImageBuffer> ImageBuffer::create(float x, float y, float width, float height)
-{
-    if(width <= 0.f || height <= 0.f)
-        return std::unique_ptr<ImageBuffer>(new ImageBuffer(0, 0, 1, 1));
-    auto l = static_cast<int>(std::floor(x));
-    auto t = static_cast<int>(std::floor(y));
-    auto r = static_cast<int>(std::ceil(x + width));
-    auto b = static_cast<int>(std::ceil(y + height));
-    return std::unique_ptr<ImageBuffer>(new ImageBuffer(l, t, r - l, b - t));
-}
-
-const int ImageBuffer::width() const
-{
-    return cairo_image_surface_get_width(m_surface);
-}
-
-const int ImageBuffer::height() const
-{
-    return cairo_image_surface_get_height(m_surface);
-}
-
-void ImageBuffer::convertToLuminanceMask()
-{
-    auto width = cairo_image_surface_get_width(m_surface);
-    auto height = cairo_image_surface_get_height(m_surface);
-    auto stride = cairo_image_surface_get_stride(m_surface);
-    auto data = cairo_image_surface_get_data(m_surface);
-    for(int y = 0; y < height; y++) {
-        auto pixels = reinterpret_cast<uint32_t*>(data + stride * y);
-        for(int x = 0; x < width; x++) {
-            auto pixel = pixels[x];
-            auto a = (pixel >> 24) & 0xFF;
-            auto r = (pixel >> 16) & 0xFF;
-            auto g = (pixel >> 8) & 0xFF;
-            auto b = (pixel >> 0) & 0xFF;
-            if(a) {
-                r = (r * 255) / a;
-                g = (g * 255) / a;
-                b = (b * 255) / a;
-            }
-
-            auto l = (r * 0.2125 + g * 0.7154 + b * 0.0721);
-            pixels[x] = static_cast<uint32_t>(l * (a / 255.0)) << 24;
-        }
+    if(!url.empty()) {
+        plutogfx_canvas_add_link(m_canvas, std::string(url).data(), &rect);
     }
 }
 
-ImageBuffer::~ImageBuffer()
+void GraphicsContext::addDest(std::string_view name, const Point& location)
 {
-    cairo_destroy(m_canvas);
-    cairo_surface_destroy(m_surface);
-}
-
-ImageBuffer::ImageBuffer(int x, int y, int width, int height)
-    : m_surface(cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height))
-    , m_canvas(cairo_create(m_surface))
-    , m_x(x), m_y(y)
-{
-    cairo_translate(m_canvas, -x, -y);
+    if(!name.empty()) {
+        plutogfx_canvas_add_dest(m_canvas, std::string(name).data(), &location);
+    }
 }
 
 } // namespace plutobook

@@ -259,7 +259,7 @@ void Box::paintLinkDestination(GraphicsContext& context, const Rect& rect) const
 {
     const auto* element = to<Element>(m_node);
     if(element && element->isLinkDestination()) {
-        context.addLinkDestination(element->id(), rect.origin());
+        context.addDest(element->id(), rect.origin());
     }
 }
 
@@ -271,9 +271,9 @@ void Box::paintLinkSource(GraphicsContext& context, const Rect& rect) const
         auto completeUrl = element->getUrlAttribute(hrefAttr);
         auto fragmentName = completeUrl.fragment();
         if(!fragmentName.empty() && baseUrl == completeUrl.base()) {
-            context.addLinkAnnotation(fragmentName.substr(1), emptyGlo, rect);
+            context.addLink(fragmentName, rect);
         } else {
-            context.addLinkAnnotation(emptyGlo, completeUrl.value(), rect);
+            context.addLink(completeUrl.value(), rect);
         }
     }
 }
@@ -583,8 +583,7 @@ void BoxModel::paintBackgroundStyle(const PaintInfo& info, const Rect& borderRec
         info->clipRoundedRect(clipRect);
     }
 
-    info->setColor(backgroundColor);
-    info->fillRect(borderRect);
+    info->fillRect(borderRect, backgroundColor);
     if(backgroundImage) {
         paintBackgroundImage(info, borderRect, backgroundStyle, backgroundImage);
     }

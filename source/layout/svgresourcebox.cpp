@@ -166,24 +166,27 @@ void SVGResourceClipperBox::applyClipPath(const SVGRenderState& state) const
     state->clipRect(Rect(0, 0, 0, 0));
 }
 
-void SVGResourceClipperBox::applyClipMask(const SVGRenderState& state) const
+plutogfx_picture_t* SVGResourceClipperBox::recordClipMask(const SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
-        return;
-    auto maskImage = ImageBuffer::create(state.currentTransform().mapRect(state.paintBoundingBox()));
-    GraphicsContext context(maskImage->canvas());
-    context.addTransform(state.currentTransform());
-    context.addTransform(element()->transform());
-    if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox) {
-        context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-    }
+        return nullptr;
+    const auto bounds = state.paintBoundingBox();
+    auto canvas = plutogfx_recording_canvas_create(&bounds);
     {
+        GraphicsContext context(canvas);
+        context.addTransform(element()->transform());
+        if(element()->clipPathUnits() == SVGUnitsTypeObjectBoundingBox) {
+            context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
+        }
+
         SVGBlendInfo blendInfo(m_clipper, nullptr, 1.f, BlendMode::Normal);
         SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Clipping, context);
         renderChildren(newState);
     }
 
-    state->applyMask(*maskImage);
+    auto picture = plutogfx_recording_canvas_finish(canvas);
+    plutogfx_canvas_destroy(canvas);
+    return picture;
 }
 
 SVGResourceMaskerBox::SVGResourceMaskerBox(SVGMaskElement* element, const RefPtr<BoxStyle>& style)
@@ -221,12 +224,12 @@ Rect SVGResourceMaskerBox::maskBoundingBox(const Box* box) const
     return maskBoundingBox.intersected(maskRect);
 }
 
-void SVGResourceMaskerBox::applyMask(const SVGRenderState& state) const
+plutogfx_picture_t* SVGResourceMaskerBox::recordMask(const SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
-        return;
+        return nullptr;
     SVGLengthContext lengthContext(element(), element()->maskUnits());
-    Rect maskRect = {
+    Rect maskRect {
         lengthContext.valueForLength(element()->x()),
         lengthContext.valueForLength(element()->y()),
         lengthContext.valueForLength(element()->width()),
@@ -241,10 +244,10 @@ void SVGResourceMaskerBox::applyMask(const SVGRenderState& state) const
         maskRect.h = maskRect.h * bbox.h;
     }
 
-    auto maskImage = ImageBuffer::create(state.currentTransform().mapRect(state.paintBoundingBox()));
+    const auto bounds = state.paintBoundingBox();
+    auto canvas = plutogfx_recording_canvas_create(&bounds);
     if(!maskRect.isEmpty()) {
-        GraphicsContext context(maskImage->canvas());
-        context.addTransform(state.currentTransform());
+        GraphicsContext context(canvas);
         context.clipRect(maskRect);
         if(element()->maskContentUnits() == SVGUnitsTypeObjectBoundingBox) {
             context.addTransform(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
@@ -255,9 +258,9 @@ void SVGResourceMaskerBox::applyMask(const SVGRenderState& state) const
         renderChildren(newState);
     }
 
-    if(style()->maskType() == MaskType::Luminance)
-        maskImage->convertToLuminanceMask();
-    state->applyMask(*maskImage);
+    auto picture = plutogfx_recording_canvas_finish(canvas);
+    plutogfx_canvas_destroy(canvas);
+    return picture;
 }
 
 SVGResourcePaintServerBox::SVGResourcePaintServerBox(SVGElement* element, const RefPtr<BoxStyle>& style)
@@ -270,23 +273,17 @@ SVGResourcePatternBox::SVGResourcePatternBox(SVGPatternElement* element, const R
 {
 }
 
-void SVGResourcePatternBox::build()
-{
-    m_attributes = element()->collectPatternAttributes();
-    SVGResourcePaintServerBox::build();
-}
-
-bool SVGResourcePatternBox::applyPaint(const SVGRenderState& state, float opacity) const
+plutogfx_shader_t* SVGResourcePatternBox::getShader(const SVGRenderState& state) const
 {
     if(state.hasCycleReference(this))
-        return false;
+        return nullptr;
     if(m_attributes.viewBox().isValid() && m_attributes.viewBox().isEmpty())
-        return false;
+        return nullptr;
     auto patternContentBox = to<SVGResourcePatternBox>(m_attributes.patternContentElement()->box());
     if(patternContentBox == nullptr || !patternContentBox->firstChild())
-        return false;
+        return nullptr;
     SVGLengthContext lengthContext(element(), m_attributes.patternUnits());
-    Rect patternRect = {
+    Rect patternRect {
         lengthContext.valueForLength(m_attributes.x()),
         lengthContext.valueForLength(m_attributes.y()),
         lengthContext.valueForLength(m_attributes.width()),
@@ -301,31 +298,37 @@ bool SVGResourcePatternBox::applyPaint(const SVGRenderState& state, float opacit
         patternRect.h = patternRect.h * bbox.h;
     }
 
-    cairo_rectangle_t rectangle = {0, 0, patternRect.w, patternRect.h};
-    auto surface = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &rectangle);
-    auto canvas = cairo_create(surface);
+    if(patternRect.isEmpty())
+        return nullptr;
+    const Rect tileRect(patternRect.size());
+    auto canvas = plutogfx_recording_canvas_create(&tileRect);
 
-    if(!patternRect.isEmpty()) {
-        GraphicsContext context(canvas);
-        if(m_attributes.viewBox().isValid()) {
-            context.addTransform(m_attributes.preserveAspectRatio().getTransform(m_attributes.viewBox(), patternRect.size()));
-        } else if(m_attributes.patternContentUnits() == SVGUnitsTypeObjectBoundingBox) {
-            const auto bbox = state.fillBoundingBox();
-            context.scale(bbox.w, bbox.h);
-        }
-
-        SVGBlendInfo blendInfo(m_clipper, m_masker, opacity, BlendMode::Normal);
-        SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Painting, context);
-        patternContentBox->renderChildren(newState);
+    GraphicsContext context(canvas);
+    if(m_attributes.viewBox().isValid()) {
+        context.addTransform(m_attributes.preserveAspectRatio().getTransform(m_attributes.viewBox(), patternRect.size()));
+    } else if(m_attributes.patternContentUnits() == SVGUnitsTypeObjectBoundingBox) {
+        const auto bbox = state.fillBoundingBox();
+        context.scale(bbox.w, bbox.h);
     }
+
+    SVGBlendInfo blendInfo(m_clipper, m_masker, 1.f, BlendMode::Normal);
+    SVGRenderState newState(blendInfo, this, state, SVGRenderMode::Painting, context);
+    patternContentBox->renderChildren(newState);
 
     Transform patternTransform(m_attributes.patternTransform());
     patternTransform.translate(patternRect.origin());
-    state->setPattern(surface, patternTransform);
 
-    cairo_destroy(canvas);
-    cairo_surface_destroy(surface);
-    return true;
+    auto picture = plutogfx_recording_canvas_finish(canvas);
+    auto shader = plutogfx_shader_create_for_picture(picture, PLUTOGFX_TILE_MODE_REPEAT, &patternTransform);
+    plutogfx_picture_destroy(picture);
+    plutogfx_canvas_destroy(canvas);
+    return shader;
+}
+
+void SVGResourcePatternBox::build()
+{
+    m_attributes = element()->collectPatternAttributes();
+    SVGResourcePaintServerBox::build();
 }
 
 SVGGradientStopBox::SVGGradientStopBox(SVGStopElement* element, const RefPtr<BoxStyle>& style)
@@ -343,17 +346,18 @@ SVGResourceLinearGradientBox::SVGResourceLinearGradientBox(SVGLinearGradientElem
 {
 }
 
-static GradientStops buildGradientStops(const SVGGradientElement* element)
+static std::vector<plutogfx_gradient_stop_t> buildGradientStops(const SVGGradientElement* element)
 {
-    GradientStops gradientStops;
+    std::vector<plutogfx_gradient_stop_t> gradientStops;
     gradientStops.reserve(2);
 
     float previousOffset = 0.f;
     for(auto child = element->firstChild(); child; child = child->nextSibling()) {
         if(child->isOfType(svgNs, stopTag)) {
             auto stopElement = static_cast<const SVGStopElement*>(child);
+            auto stopColor = stopElement->stopColorIncludingOpacity();
             auto offset = std::max(previousOffset, stopElement->offset());
-            gradientStops.emplace_back(offset, stopElement->stopColorIncludingOpacity());
+            gradientStops.push_back({offset, stopColor.value()});
             previousOffset = offset;
         }
     }
@@ -361,20 +365,21 @@ static GradientStops buildGradientStops(const SVGGradientElement* element)
     return gradientStops;
 }
 
-constexpr SpreadMethod toSpreadMethod(SVGSpreadMethodType spreadMethodType)
+plutogfx_shader_t* SVGResourceLinearGradientBox::getShader(const SVGRenderState& state) const
 {
-    switch(spreadMethodType) {
-    case SVGSpreadMethodTypePad:
-        return SpreadMethod::Pad;
-    case SVGSpreadMethodTypeReflect:
-        return SpreadMethod::Reflect;
-    case SVGSpreadMethodTypeRepeat:
-        return SpreadMethod::Repeat;
-    default:
-        assert(false);
-    }
+    auto gradientStops = buildGradientStops(m_attributes.gradientContentElement());
 
-    return SpreadMethod::Pad;
+    SVGLengthContext lengthContext(element(), m_attributes.gradientUnits());
+    auto x1 = lengthContext.valueForLength(m_attributes.x1());
+    auto y1 = lengthContext.valueForLength(m_attributes.y1());
+    auto x2 = lengthContext.valueForLength(m_attributes.x2());
+    auto y2 = lengthContext.valueForLength(m_attributes.y2());
+
+    auto gradientTransform = m_attributes.gradientTransform();
+    if(m_attributes.gradientUnits() == SVGUnitsTypeObjectBoundingBox)
+        gradientTransform.postMultiply(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
+    return plutogfx_shader_create_linear_gradient(x1, y1, x2, y2, gradientStops.data(), gradientStops.size(),
+        static_cast<plutogfx_spread_method_t>(m_attributes.spreadMethod()), &gradientTransform);
 }
 
 void SVGResourceLinearGradientBox::build()
@@ -383,74 +388,33 @@ void SVGResourceLinearGradientBox::build()
     SVGResourceGradientBox::build();
 }
 
-bool SVGResourceLinearGradientBox::applyPaint(const SVGRenderState& state, float opacity) const
+SVGResourceRadialGradientBox::SVGResourceRadialGradientBox(SVGRadialGradientElement* element, const RefPtr<BoxStyle>& style)
+    : SVGResourceGradientBox(element, style)
+{
+}
+
+plutogfx_shader_t* SVGResourceRadialGradientBox::getShader(const SVGRenderState& state) const
 {
     auto gradientStops = buildGradientStops(m_attributes.gradientContentElement());
-    if(gradientStops.empty()) {
-        return false;
-    }
 
     SVGLengthContext lengthContext(element(), m_attributes.gradientUnits());
-    LinearGradientValues values = {
-        lengthContext.valueForLength(m_attributes.x1()),
-        lengthContext.valueForLength(m_attributes.y1()),
-        lengthContext.valueForLength(m_attributes.x2()),
-        lengthContext.valueForLength(m_attributes.y2())
-    };
-
-    auto spreadMethod = toSpreadMethod(m_attributes.spreadMethod());
-    if((gradientStops.size() == 1 || (values.x1 == values.x2 && values.y1 == values.y2))) {
-        const auto& lastStop = gradientStops.back();
-        state->setColor(lastStop.second.colorWithAlpha(opacity));
-        return true;
-    }
+    auto cx = lengthContext.valueForLength(m_attributes.cx());
+    auto cy = lengthContext.valueForLength(m_attributes.cy());
+    auto r = lengthContext.valueForLength(m_attributes.r());
+    auto fx = lengthContext.valueForLength(m_attributes.fx());
+    auto fy = lengthContext.valueForLength(m_attributes.fy());
 
     auto gradientTransform = m_attributes.gradientTransform();
     if(m_attributes.gradientUnits() == SVGUnitsTypeObjectBoundingBox)
         gradientTransform.postMultiply(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-    state->setLinearGradient(values, gradientStops, gradientTransform, spreadMethod, opacity);
-    return true;
-}
-
-SVGResourceRadialGradientBox::SVGResourceRadialGradientBox(SVGRadialGradientElement* element, const RefPtr<BoxStyle>& style)
-    : SVGResourceGradientBox(element, style)
-{
+    return plutogfx_shader_create_radial_gradient(cx, cy, r, fx, fy, gradientStops.data(), gradientStops.size(),
+        static_cast<plutogfx_spread_method_t>(m_attributes.spreadMethod()), &gradientTransform);
 }
 
 void SVGResourceRadialGradientBox::build()
 {
     m_attributes = element()->collectGradientAttributes();
     SVGResourceGradientBox::build();
-}
-
-bool SVGResourceRadialGradientBox::applyPaint(const SVGRenderState& state, float opacity) const
-{
-    auto gradientStops = buildGradientStops(m_attributes.gradientContentElement());
-    if(gradientStops.empty()) {
-        return false;
-    }
-
-    SVGLengthContext lengthContext(element(), m_attributes.gradientUnits());
-    RadialGradientValues values = {
-        lengthContext.valueForLength(m_attributes.fx()),
-        lengthContext.valueForLength(m_attributes.fy()),
-        lengthContext.valueForLength(m_attributes.cx()),
-        lengthContext.valueForLength(m_attributes.cy()),
-        lengthContext.valueForLength(m_attributes.r())
-    };
-
-    auto spreadMethod = toSpreadMethod(m_attributes.spreadMethod());
-    if(values.r == 0.f || gradientStops.size() == 1) {
-        const auto& lastStop = gradientStops.back();
-        state->setColor(lastStop.second.colorWithAlpha(opacity));
-        return true;
-    }
-
-    auto gradientTransform = m_attributes.gradientTransform();
-    if(m_attributes.gradientUnits() == SVGUnitsTypeObjectBoundingBox)
-        gradientTransform.postMultiply(makeObjectBoundingBoxTransform(state.fillBoundingBox()));
-    state->setRadialGradient(values, gradientStops, gradientTransform, spreadMethod, opacity);
-    return true;
 }
 
 } // namespace plutobook

@@ -7,23 +7,33 @@
  */
 
 #include "localedata.h"
+#include "stringutils.h"
 
-#include <cassert>
 #include <algorithm>
-
-#include <hb.h>
 
 namespace plutobook {
 
-std::unique_ptr<LocaleData> LocaleData::create(const GlobalString& lang)
+static std::string canonicalizeLanguage(std::string_view lang)
 {
-    auto language = hb_language_from_string(lang.data(), lang.size());
-    if(language == nullptr) {
-        const char* name = icu::Locale::getDefault().getName();
-        language = hb_language_from_string(name, std::strlen(name));
+    std::string result;
+    result.reserve(lang.size());
+    for(auto ch : lang) {
+        if(ch == '_')
+            ch = '-';
+        if(ch != '-' && !isAlnum(ch))
+            break;
+        result += toLower(ch);
     }
 
-    return std::unique_ptr<LocaleData>(new LocaleData(language));
+    return result;
+}
+
+std::unique_ptr<LocaleData> LocaleData::create(const GlobalString& lang)
+{
+    auto language = canonicalizeLanguage(lang);
+    if(language.empty())
+        language = canonicalizeLanguage(icu::Locale::getDefault().getName());
+    return std::unique_ptr<LocaleData>(new LocaleData(std::move(language)));
 }
 
 int LocaleData::nextCharacterBreak(uint64_t id, const UString& text, int offset) const
@@ -93,11 +103,6 @@ const GlobalString& LocaleData::getQuote(bool open, size_t depth) const
     if(m_quotes == nullptr)
         m_quotes = Quotes::create(lang());
     return m_quotes->getQuote(open, depth);
-}
-
-const char* LocaleData::lang() const
-{
-    return hb_language_to_string(m_language);
 }
 
 const icu::Locale& LocaleData::locale() const

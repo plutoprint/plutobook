@@ -152,7 +152,7 @@ if curl_dep.found()
 endif
 
 jpeg_dep = dependency('libturbojpeg',
-    required: get_option('turbojpeg'),
+    required: true,
     default_options: ['default_library=static', 'tests=disabled', 'turbojpeg=enabled'],
     fallback: ['libjpeg-turbo', 'turbojpeg_dep']
 )
@@ -163,7 +163,7 @@ if jpeg_dep.found()
 endif
 
 webp_dep = dependency('libwebp',
-    required: get_option('webp'),
+    required: true,
     default_options: ['default_library=static'],
     fallback: ['libwebp', 'webp_dep']
 )
@@ -172,6 +172,73 @@ if webp_dep.found()
     plutobook_deps += [webp_dep]
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_WEBP']
 endif
+
+libpng_dep = dependency('libpng',
+    required: true,
+    default_options: ['default_library=static'],
+    fallback: ['libpng', 'libpng_dep']
+)
+
+zlib_dep = dependency('zlib',
+    required: true,
+    default_options: ['default_library=static'],
+    fallback: ['zlib', 'zlib_dep']
+)
+
+c = meson.get_compiler('c')
+
+plutogfx_deps = [
+    harfbuzz_dep,
+    cairo_dep,
+    jpeg_dep,
+    webp_dep,
+    libpng_dep,
+    zlib_dep
+]
+
+math_dep = c.find_library('m', required: false)
+if math_dep.found()
+    plutogfx_deps += [math_dep]
+endif
+
+plutogfx_c_args = []
+if host_machine.endian() == 'big'
+    plutogfx_c_args += ['-DPLUTOGFX_BIG_ENDIAN']
+endif
+
+plutogfx_sources = [
+    'plutogfx/plutogfx-canvas.c',
+    'plutogfx/plutogfx-color.c',
+    'plutogfx/plutogfx-color-glyph.c',
+    'plutogfx/plutogfx-error.c',
+    'plutogfx/plutogfx-font.c',
+    'plutogfx/plutogfx-font-subset.c',
+    'plutogfx/plutogfx-image.c',
+    'plutogfx/plutogfx-image-canvas.c',
+    'plutogfx/plutogfx-matrix.c',
+    'plutogfx/plutogfx-otsvg.c',
+    'plutogfx/plutogfx-path.c',
+    'plutogfx/plutogfx-pdf-canvas.c',
+    'plutogfx/plutogfx-picture.c',
+    'plutogfx/plutogfx-rect.c',
+    'plutogfx/plutogfx-shader.c',
+    'plutogfx/plutogfx-stream.c',
+    'plutogfx/plutogfx-text.c'
+]
+
+plutogfx_lib = static_library('plutogfx', plutogfx_sources,
+    dependencies: plutogfx_deps,
+    c_args: plutogfx_c_args,
+    override_options: ['c_std=gnu11'],
+    gnu_symbol_visibility: 'hidden'
+)
+
+plutogfx_dep = declare_dependency(
+    link_with: plutogfx_lib,
+    include_directories: include_directories('plutogfx')
+)
+
+plutobook_deps += [plutogfx_dep]
 
 plutobook_sources = [
     'source/graphics/color.cpp',

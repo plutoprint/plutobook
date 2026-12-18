@@ -47,7 +47,7 @@ int main(int argc, char* argv[])
     PageSize size(viewport_width, viewport_height);
     Book book(size, PageMargins::None, MediaType::Screen);
     if(book.loadUrl(input, user_style, user_script)
-        && book.writeToPng(output, width / units::px, height / units::px)) {
+        && book.writeToImage(output, width / units::px, height / units::px)) {
         return 0;
     }
 

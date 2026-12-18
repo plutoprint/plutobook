@@ -17,13 +17,13 @@
 
 #include <memory>
 
-typedef const struct hb_language_impl_t* hb_language_t;
-
 namespace plutobook {
 
 class LocaleData {
 public:
     static std::unique_ptr<LocaleData> create(const GlobalString& lang);
+
+    const char* lang() const { return m_lang.data(); }
 
     uint64_t nextIteratorId() const { return ++m_iteratorIdCounter; }
     int nextCharacterBreak(uint64_t id, const UString& text, int offset) const;
@@ -33,14 +33,12 @@ public:
     UString toLower(UString text) const;
     UString toTitle(UString text, UChar32 previousCharacter) const;
 
-    hb_language_t language() const { return m_language; }
     const GlobalString& getQuote(bool open, size_t depth) const;
-    const char* lang() const;
 
 private:
-    LocaleData(hb_language_t language) : m_language(language) {}
+    LocaleData(std::string lang) : m_lang(std::move(lang)) {}
 
-    hb_language_t m_language;
+    std::string m_lang;
 
     mutable std::unique_ptr<icu::BreakIterator> m_characterIterator;
     mutable std::unique_ptr<icu::BreakIterator> m_wordIterator;

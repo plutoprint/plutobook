@@ -7,8 +7,7 @@
  */
 
 #include "plutobook.hpp"
-
-#include <cairo-pdf.h>
+#include "plutogfx.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -91,295 +90,246 @@ const char* plutobook_build_info(void)
            "Compiler  : " PLUTOBOOK_COMPILER       "\n"
            "System    : " PLUTOBOOK_SYSTEM         "\n"
            "Machine   : " PLUTOBOOK_MACHINE        "\n"
-           "Features  : " PLUTOBOOK_FEATURES       "\n"
-           "Cairo     : " CAIRO_VERSION_STRING     "\n";
-}
-
-struct _plutobook_canvas {
-    cairo_surface_t* surface;
-    cairo_t* context;
-};
-
-static plutobook_canvas_t* plutobook_canvas_create(cairo_surface_t* surface)
-{
-    if(auto status = cairo_surface_status(surface)) {
-        plutobook_set_error_message("canvas surface error: %s", cairo_status_to_string(status));
-        cairo_surface_destroy(surface);
-        return nullptr;
-    }
-
-    auto context = cairo_create(surface);
-    if(auto status = cairo_status(context)) {
-        plutobook_set_error_message("canvas context error: %s", cairo_status_to_string(status));
-        cairo_destroy(context);
-        cairo_surface_destroy(surface);
-        return nullptr;
-    }
-
-    auto canvas = (plutobook_canvas_t*)(std::malloc(sizeof(plutobook_canvas_t)));
-    if(canvas == nullptr) {
-        plutobook_set_error_message("canvas allocation failed");
-        cairo_destroy(context);
-        cairo_surface_destroy(surface);
-        return nullptr;
-    }
-
-    canvas->surface = surface;
-    canvas->context = context;
-    return canvas;
+           "Features  : " PLUTOBOOK_FEATURES       "\n";
 }
 
 void plutobook_canvas_destroy(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_destroy(canvas->context);
-    cairo_surface_destroy(canvas->surface);
-    std::free(canvas);
-}
-
-void plutobook_canvas_flush(plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr)
-        return;
-    cairo_surface_flush(canvas->surface);
-}
-
-bool plutobook_canvas_finish(plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr) {
-        plutobook_set_error_message("canvas error: canvas is null");
-        return false;
-    }
-
-    if(auto status = cairo_status(canvas->context)) {
-        plutobook_set_error_message("canvas context error: %s", cairo_status_to_string(status));
-        return false;
-    }
-
-    cairo_surface_finish(canvas->surface);
-
-    if(auto status = cairo_surface_status(canvas->surface)) {
-        plutobook_set_error_message("canvas surface error: %s", cairo_status_to_string(status));
-        return false;
-    }
-
-    return true;
+    plutogfx_canvas_destroy(canvas);
 }
 
 void plutobook_canvas_translate(plutobook_canvas_t* canvas, float tx, float ty)
 {
     if(canvas == nullptr)
         return;
-    cairo_translate(canvas->context, tx, ty);
+    plutogfx_canvas_translate(canvas, tx, ty);
 }
 
 void plutobook_canvas_scale(plutobook_canvas_t* canvas, float sx, float sy)
 {
     if(canvas == nullptr)
         return;
-    cairo_scale(canvas->context, sx, sy);
+    plutogfx_canvas_scale(canvas, sx, sy);
 }
 
 void plutobook_canvas_rotate(plutobook_canvas_t* canvas, float angle)
 {
     if(canvas == nullptr)
         return;
-    cairo_rotate(canvas->context, angle);
+    plutogfx_canvas_rotate(canvas, angle);
 }
 
 void plutobook_canvas_transform(plutobook_canvas_t* canvas, float a, float b, float c, float d, float e, float f)
 {
     if(canvas == nullptr)
         return;
-    cairo_matrix_t matrix = {a, b, c, d, e, f};
-    cairo_transform(canvas->context, &matrix);
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_init(&matrix, a, b, c, d, e, f);
+    plutogfx_canvas_transform(canvas, &matrix);
 }
 
 void plutobook_canvas_set_matrix(plutobook_canvas_t* canvas, float a, float b, float c, float d, float e, float f)
 {
     if(canvas == nullptr)
         return;
-    cairo_matrix_t matrix = {a, b, c, d, e, f};
-    cairo_set_matrix(canvas->context, &matrix);
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_init(&matrix, a, b, c, d, e, f);
+    plutogfx_canvas_set_matrix(canvas, &matrix);
 }
 
 void plutobook_canvas_reset_matrix(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_identity_matrix(canvas->context);
+    plutogfx_canvas_reset_matrix(canvas);
 }
 
 void plutobook_canvas_clip_rect(plutobook_canvas_t* canvas, float x, float y, float width, float height)
 {
     if(canvas == nullptr)
         return;
-    cairo_rectangle(canvas->context, x, y, width, height);
-    cairo_clip(canvas->context);
+    plutogfx_rect_t rect;
+    plutogfx_rect_init(&rect, x, y, width, height);
+    plutogfx_canvas_clip_rect(canvas, &rect);
 }
 
 void plutobook_canvas_clear_surface(plutobook_canvas_t* canvas, float red, float green, float blue, float alpha)
 {
     if(canvas == nullptr)
         return;
-    cairo_save(canvas->context);
-    cairo_set_operator(canvas->context, CAIRO_OPERATOR_SOURCE);
-    cairo_set_source_rgba(canvas->context, red, green, blue, alpha);
-    cairo_paint(canvas->context);
-    cairo_restore(canvas->context);
+    plutogfx_canvas_save(canvas);
+    plutogfx_canvas_reset_matrix(canvas);
+
+    plutogfx_rect_t extents;
+    plutogfx_canvas_get_clip_extents(canvas, &extents);
+    plutogfx_canvas_push_layer(canvas, &extents);
+
+    plutogfx_paint_t paint = {};
+    paint.color = plutogfx_color_from_rgbaf(red, green, blue, alpha);
+    paint.opacity = 1.f;
+    paint.blend_mode = PLUTOGFX_BLEND_MODE_NORMAL;
+    plutogfx_canvas_draw_rect(canvas, &extents, nullptr, &paint);
+
+    plutogfx_composite_t composite = {};
+    composite.opacity = 1.f;
+    composite.blend_mode = PLUTOGFX_BLEND_MODE_NORMAL;
+    composite.mask = nullptr;
+    composite.op = PLUTOGFX_COMPOSITE_OPERATOR_SRC;
+    plutogfx_canvas_pop_layer(canvas, &composite);
+
+    plutogfx_canvas_restore(canvas);
 }
 
 void plutobook_canvas_save_state(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_save(canvas->context);
+    plutogfx_canvas_save(canvas);
 }
 
 void plutobook_canvas_restore_state(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_restore(canvas->context);
+    plutogfx_canvas_restore(canvas);
 }
 
-cairo_surface_t* plutobook_canvas_get_surface(const plutobook_canvas_t* canvas)
+plutobook_canvas_t* plutobook_image_canvas_create(int width, int height)
+{
+    return plutogfx_image_canvas_create(width, height);
+}
+
+const unsigned char* plutobook_image_canvas_get_data(const plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return nullptr;
-    return canvas->surface;
-}
-
-cairo_t* plutobook_canvas_get_context(const plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr)
-        return nullptr;
-    return canvas->context;
-}
-
-static_assert(PLUTOBOOK_IMAGE_FORMAT_INVALID == static_cast<plutobook_image_format_t>(CAIRO_FORMAT_INVALID), "unexpected plutobook_image_format_t value");
-static_assert(PLUTOBOOK_IMAGE_FORMAT_ARGB32 == static_cast<plutobook_image_format_t>(CAIRO_FORMAT_ARGB32), "unexpected plutobook_image_format_t value");
-static_assert(PLUTOBOOK_IMAGE_FORMAT_RGB24 == static_cast<plutobook_image_format_t>(CAIRO_FORMAT_RGB24), "unexpected plutobook_image_format_t value");
-static_assert(PLUTOBOOK_IMAGE_FORMAT_A8 == static_cast<plutobook_image_format_t>(CAIRO_FORMAT_A8), "unexpected plutobook_image_format_t value");
-static_assert(PLUTOBOOK_IMAGE_FORMAT_A1 == static_cast<plutobook_image_format_t>(CAIRO_FORMAT_A1), "unexpected plutobook_image_format_t value");
-
-plutobook_canvas_t* plutobook_image_canvas_create(int width, int height, plutobook_image_format_t format)
-{
-    return plutobook_canvas_create(cairo_image_surface_create((cairo_format_t)(format), width, height));
-}
-
-plutobook_canvas_t* plutobook_image_canvas_create_for_data(unsigned char* data, int width, int height, int stride, plutobook_image_format_t format)
-{
-    return plutobook_canvas_create(cairo_image_surface_create_for_data(data, (cairo_format_t)(format), width, height, stride));
-}
-
-unsigned char* plutobook_image_canvas_get_data(const plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr)
-        return nullptr;
-    return cairo_image_surface_get_data(canvas->surface);
-}
-
-plutobook_image_format_t plutobook_image_canvas_get_format(const plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr)
-        return PLUTOBOOK_IMAGE_FORMAT_INVALID;
-    return (plutobook_image_format_t)(cairo_image_surface_get_format(canvas->surface));
+    return plutogfx_image_canvas_get_pixels(canvas);
 }
 
 int plutobook_image_canvas_get_width(const plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return 0;
-    return cairo_image_surface_get_width(canvas->surface);
+    return plutogfx_image_canvas_get_width(canvas);
 }
 
 int plutobook_image_canvas_get_height(const plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return 0;
-    return cairo_image_surface_get_height(canvas->surface);
+    return plutogfx_image_canvas_get_height(canvas);
 }
 
 int plutobook_image_canvas_get_stride(const plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return 0;
-    return cairo_image_surface_get_stride(canvas->surface);
+    return plutogfx_image_canvas_get_stride(canvas);
 }
 
-bool plutobook_image_canvas_write_to_png(const plutobook_canvas_t* canvas, const char* filename)
+bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
+    const char* filename, plutobook_image_format_t format, int quality)
+{
+    if(canvas == nullptr)
+        return false;
+    return plutogfx_image_canvas_write_to_file(canvas, filename, (plutogfx_image_format_t)(format), quality);
+}
+
+bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
+    plutobook_stream_write_func_t write_func, void* closure,
+    plutobook_image_format_t format, int quality)
+{
+    if(canvas == nullptr)
+        return false;
+    return plutogfx_image_canvas_write_to_stream(canvas, write_func, closure, (plutogfx_image_format_t)(format), quality);
+}
+
+static plutobook_canvas_t* plutobook_init_pdf_canvas(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr) {
-        plutobook_set_error_message("image encode error '%s': canvas is null", filename);
-        return false;
+        plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+        return nullptr;
     }
 
-    if(auto status = cairo_surface_write_to_png(canvas->surface, filename)) {
-        plutobook_set_error_message("image encode error '%s': %s", filename, cairo_status_to_string(status));
-        return false;
-    }
-
-    return true;
+    plutogfx_pdf_canvas_set_producer(canvas, "PlutoBook " PLUTOBOOK_VERSION_STRING " (https://github.com/plutoprint)");
+    return canvas;
 }
 
-static_assert(PLUTOBOOK_STREAM_STATUS_SUCCESS == static_cast<plutobook_stream_status_t>(CAIRO_STATUS_SUCCESS), "unexpected plutobook_stream_status_t value");
-static_assert(PLUTOBOOK_STREAM_STATUS_READ_ERROR == static_cast<plutobook_stream_status_t>(CAIRO_STATUS_READ_ERROR), "unexpected plutobook_stream_status_t value");
-static_assert(PLUTOBOOK_STREAM_STATUS_WRITE_ERROR == static_cast<plutobook_stream_status_t>(CAIRO_STATUS_WRITE_ERROR), "unexpected plutobook_stream_status_t value");
-
-bool plutobook_image_canvas_write_to_png_stream(const plutobook_canvas_t* canvas, plutobook_stream_write_callback_t callback, void* closure)
+plutobook_canvas_t* plutobook_pdf_canvas_create(const char* filename, plutobook_pdf_profile_t profile)
 {
-    if(canvas == nullptr) {
-        plutobook_set_error_message("image encode error: canvas is null");
-        return false;
-    }
-
-    if(auto status = cairo_surface_write_to_png_stream(canvas->surface, (cairo_write_func_t)(callback), closure)) {
-        plutobook_set_error_message("image encode error: %s", cairo_status_to_string(status));
-        return false;
-    }
-
-    return true;
+    return plutobook_init_pdf_canvas(plutogfx_pdf_canvas_create(filename, (plutogfx_pdf_profile_t)(profile)));
 }
 
-plutobook_canvas_t* plutobook_pdf_canvas_create(const char* filename, plutobook_page_size_t size)
+plutobook_canvas_t* plutobook_pdf_canvas_create_for_stream(plutobook_stream_write_func_t write_func,
+    plutobook_stream_close_func_t close_func, void* closure, plutobook_pdf_profile_t profile)
 {
-    return plutobook_canvas_create(cairo_pdf_surface_create(filename, size.width, size.height));
+    return plutobook_init_pdf_canvas(plutogfx_pdf_canvas_create_for_stream(write_func, close_func, closure, (plutogfx_pdf_profile_t)(profile)));
 }
 
-plutobook_canvas_t* plutobook_pdf_canvas_create_for_stream(plutobook_stream_write_callback_t callback, void* closure, plutobook_page_size_t size)
-{
-    return plutobook_canvas_create(cairo_pdf_surface_create_for_stream((cairo_write_func_t)(callback), closure, size.width, size.height));
-}
-
-static_assert(PLUTOBOOK_PDF_METADATA_TITLE == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_TITLE), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_AUTHOR == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_AUTHOR), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_SUBJECT == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_SUBJECT), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_KEYWORDS == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_KEYWORDS), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_CREATOR == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_CREATOR), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_CREATION_DATE == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_CREATE_DATE), "unexpected plutobook_pdf_metadata_t value");
-static_assert(PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE == static_cast<plutobook_pdf_metadata_t>(CAIRO_PDF_METADATA_MOD_DATE), "unexpected plutobook_pdf_metadata_t value");
-
-void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas, plutobook_pdf_metadata_t metadata, const char* value)
+void plutobook_pdf_canvas_begin_page(plutobook_canvas_t* canvas, plutobook_page_size_t size, int resolution)
 {
     if(canvas == nullptr)
         return;
-    cairo_pdf_surface_set_metadata(canvas->surface, (cairo_pdf_metadata_t)(metadata), value);
+    plutogfx_pdf_canvas_begin_page(canvas, size.width, size.height, resolution);
 }
 
-void plutobook_pdf_canvas_set_size(plutobook_canvas_t* canvas, plutobook_page_size_t size)
+void plutobook_pdf_canvas_end_page(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_pdf_surface_set_size(canvas->surface, size.width, size.height);
+    plutogfx_pdf_canvas_end_page(canvas);
 }
 
-void plutobook_pdf_canvas_show_page(plutobook_canvas_t* canvas)
+void plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr)
         return;
-    cairo_show_page(canvas->context);
+    plutogfx_pdf_canvas_finish(canvas);
+}
+
+void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas, plutobook_pdf_metadata_t meta, const char* value)
+{
+    if(canvas == nullptr)
+        return;
+    switch(meta) {
+    case PLUTOBOOK_PDF_METADATA_TITLE:
+        plutogfx_pdf_canvas_set_title(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_AUTHOR:
+        plutogfx_pdf_canvas_set_author(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_SUBJECT:
+        plutogfx_pdf_canvas_set_subject(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_KEYWORDS:
+        plutogfx_pdf_canvas_set_keywords(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_CREATOR:
+        plutogfx_pdf_canvas_set_creator(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_CREATION_DATE:
+        plutogfx_pdf_canvas_set_creator(canvas, value);
+        break;
+    case PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE:
+        plutogfx_pdf_canvas_set_modified(canvas, value);
+        break;
+    }
+}
+
+void plutobook_pdf_canvas_set_compression_level(plutobook_canvas_t* canvas, int level)
+{
+    if(canvas == nullptr)
+        return;
+    plutogfx_pdf_canvas_set_compression_level(canvas, level);
+}
+
+void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int quality)
+{
+    if(canvas == nullptr)
+        return;
+    plutogfx_pdf_canvas_set_image_quality(canvas, quality);
 }
 
 struct _plutobook_resource_data {
@@ -388,7 +338,7 @@ struct _plutobook_resource_data {
     char* mime_type;
     char* text_encoding;
     char* content;
-    plutobook_resource_destroy_callback_t destroy_callback;
+    plutobook_resource_destroy_func_t destroy_func;
     void* closure;
 };
 
@@ -421,19 +371,19 @@ plutobook_resource_data_t* plutobook_resource_data_create(const char* content, u
         return nullptr;
     std::memcpy(resource->content, content, content_length);
     resource->content_length = content_length;
-    resource->destroy_callback = nullptr;
+    resource->destroy_func = nullptr;
     resource->closure = nullptr;
     return resource;
 }
 
-plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const char* content, unsigned int content_length, const char* mime_type, const char* text_encoding, plutobook_resource_destroy_callback_t destroy_callback, void* closure)
+plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const char* content, unsigned int content_length, const char* mime_type, const char* text_encoding, plutobook_resource_destroy_func_t destroy_func, void* closure)
 {
     auto resource = plutobook_resource_data_create_uninitialized(0, mime_type, text_encoding);
     if(resource == nullptr)
         return nullptr;
     resource->content = (char*)(content);
     resource->content_length = content_length;
-    resource->destroy_callback = destroy_callback;
+    resource->destroy_func = destroy_func;
     resource->closure = closure;
     return resource;
 }
@@ -451,8 +401,8 @@ void plutobook_resource_data_destroy(plutobook_resource_data_t* resource)
     if(resource == nullptr)
         return;
     if(--resource->ref_count == 0) {
-        if(resource->destroy_callback)
-            resource->destroy_callback(resource->closure);
+        if(resource->destroy_func)
+            resource->destroy_func(resource->closure);
         std::free(resource);
     }
 }
@@ -535,8 +485,8 @@ void plutobook_set_http_timeout(int timeout)
 struct _plutobook final : public plutobook::Book, public plutobook::ResourceFetcher {
     _plutobook(plutobook_page_size_t size, plutobook_page_margins_t margins, plutobook_media_type_t media);
     plutobook::ResourceData fetchUrl(const std::string& url) final;
-    plutobook_resource_fetch_callback_t custom_resource_fetcher_callback{nullptr};
-    void* custom_resource_fetcher_closure{nullptr};
+    plutobook_resource_fetch_func_t custom_resource_fetch_func{nullptr};
+    void* custom_resource_fetch_closure{nullptr};
 };
 
 _plutobook::_plutobook(plutobook_page_size_t size, plutobook_page_margins_t margins, plutobook_media_type_t media)
@@ -546,9 +496,9 @@ _plutobook::_plutobook(plutobook_page_size_t size, plutobook_page_margins_t marg
 
 plutobook::ResourceData _plutobook::fetchUrl(const std::string& url)
 {
-    if(custom_resource_fetcher_callback == nullptr)
+    if(custom_resource_fetch_func == nullptr)
         return plutobook::defaultResourceFetcher()->fetchUrl(url);
-    return plutobook::ResourceData(custom_resource_fetcher_callback(custom_resource_fetcher_closure, url.data()));
+    return plutobook::ResourceData(custom_resource_fetch_func(custom_resource_fetch_closure, url.data()));
 }
 
 plutobook_t* plutobook_create(plutobook_page_size_t size, plutobook_page_margins_t margins, plutobook_media_type_t media)
@@ -693,32 +643,17 @@ bool plutobook_load_html(plutobook_t* book, const char* data, int length, const 
 
 void plutobook_render_page(const plutobook_t* book, plutobook_canvas_t* canvas, unsigned int page_index)
 {
-    plutobook_render_page_cairo(book, canvas->context, page_index);
-}
-
-void plutobook_render_page_cairo(const plutobook_t* book, cairo_t* context, unsigned int page_index)
-{
-    book->renderPage(context, page_index);
+    book->renderPage(canvas, page_index);
 }
 
 void plutobook_render_document(const plutobook_t* book, plutobook_canvas_t* canvas)
 {
-    plutobook_render_document_cairo(book, canvas->context);
-}
-
-void plutobook_render_document_cairo(const plutobook_t* book, cairo_t* context)
-{
-    book->renderDocument(context);
+    book->renderDocument(canvas);
 }
 
 void plutobook_render_document_rect(const plutobook_t* book, plutobook_canvas_t* canvas, float x, float y, float width, float height)
 {
-    plutobook_render_document_rect_cairo(book, canvas->context, x, y, width, height);
-}
-
-void plutobook_render_document_rect_cairo(const plutobook_t* book, cairo_t* context, float x, float y, float width, float height)
-{
-    book->renderDocument(context, x, y, width, height);
+    book->renderDocument(canvas, x, y, width, height);
 }
 
 bool plutobook_write_to_pdf(const plutobook_t* book, const char* filename)
@@ -731,41 +666,44 @@ bool plutobook_write_to_pdf_range(const plutobook_t* book, const char* filename,
     return book->writeToPdf(filename, page_start, page_end, page_step);
 }
 
-bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutobook_stream_write_callback_t callback, void* closure)
+bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutobook_stream_write_func_t write_func, void* closure)
 {
-    return plutobook_write_to_pdf_stream_range(book, callback, closure, PLUTOBOOK_MIN_PAGE_COUNT, PLUTOBOOK_MAX_PAGE_COUNT, 1);
+    return plutobook_write_to_pdf_stream_range(book, write_func, closure, PLUTOBOOK_MIN_PAGE_COUNT, PLUTOBOOK_MAX_PAGE_COUNT, 1);
 }
 
-bool plutobook_write_to_pdf_stream_range(const plutobook_t* book, plutobook_stream_write_callback_t callback, void* closure, unsigned int page_start, unsigned int page_end, int page_step)
+bool plutobook_write_to_pdf_stream_range(const plutobook_t* book, plutobook_stream_write_func_t write_func, void* closure, unsigned int page_start, unsigned int page_end, int page_step)
 {
-    return book->writeToPdf(callback, closure, page_start, page_end, page_step);
+    return book->writeToPdf(write_func, closure, page_start, page_end, page_step);
 }
 
-bool plutobook_write_to_png(const plutobook_t* book, const char* filename, int width, int height)
+bool plutobook_write_to_image(const plutobook_t* book, const char* filename,
+    int width, int height, plutobook_image_format_t format, int quality)
 {
-    return book->writeToPng(filename, width, height);
+    return book->writeToImage(filename, width, height, (plutobook::ImageFormat)(format), quality);
 }
 
-bool plutobook_write_to_png_stream(const plutobook_t* book, plutobook_stream_write_callback_t callback, void* closure, int width, int height)
+bool plutobook_write_to_image_stream(const plutobook_t* book,
+    plutobook_stream_write_func_t write_func, void* closure,
+    int width, int height, plutobook_image_format_t format, int quality)
 {
-    return book->writeToPng(callback, closure, width, height);
+    return book->writeToImage(write_func, closure, width, height, (plutobook::ImageFormat)(format), quality);
 }
 
-void plutobook_set_custom_resource_fetcher(plutobook_t* book, plutobook_resource_fetch_callback_t callback, void* closure)
+void plutobook_set_custom_resource_fetcher(plutobook_t* book, plutobook_resource_fetch_func_t fetch_func, void* closure)
 {
     book->setCustomResourceFetcher(book);
-    book->custom_resource_fetcher_callback = callback;
-    book->custom_resource_fetcher_closure = closure;
+    book->custom_resource_fetch_func = fetch_func;
+    book->custom_resource_fetch_closure = closure;
 }
 
-plutobook_resource_fetch_callback_t plutobook_get_custom_resource_fetcher_callback(const plutobook_t* book)
+plutobook_resource_fetch_func_t plutobook_get_custom_resource_fetch_func(const plutobook_t* book)
 {
-    return book->custom_resource_fetcher_callback;
+    return book->custom_resource_fetch_func;
 }
 
-void* plutobook_get_custom_resource_fetcher_closure(const plutobook_t* book)
+void* plutobook_get_custom_resource_fetch_closure(const plutobook_t* book)
 {
-    return book->custom_resource_fetcher_closure;
+    return book->custom_resource_fetch_closure;
 }
 
 struct plutobook_error_info {

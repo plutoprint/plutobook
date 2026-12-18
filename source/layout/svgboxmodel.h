@@ -35,6 +35,7 @@ public:
     const float opacity() const { return m_opacity; }
     const BlendMode blendMode() const { return m_blendMode; }
 
+    bool requiresClipMask() const;
     bool requiresCompositing(SVGRenderMode mode) const;
 
 private:
@@ -74,6 +75,7 @@ private:
     GraphicsContext& m_context;
     const Transform m_currentTransform;
     const SVGRenderMode m_mode;
+    const bool m_requiresClipMask;
     const bool m_requiresCompositing;
 };
 
@@ -90,7 +92,7 @@ public:
     const Color& color() const { return  m_color; }
     float opacity() const { return m_opacity; }
 
-    bool applyPaint(const SVGRenderState& state) const;
+    std::optional<Paint> getPaint(const SVGRenderState& state) const;
 
 private:
     const SVGResourcePaintServerBox* m_painter{nullptr};

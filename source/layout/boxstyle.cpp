@@ -888,19 +888,19 @@ PageSize BoxStyle::getPageSize(const PageSize& deviceSize) const
     return PageSize(width * units::px, height * units::px);
 }
 
-Paint BoxStyle::fill() const
+SVGPaint BoxStyle::fill() const
 {
     auto value = get(CSSPropertyID::Fill);
     if(value == nullptr)
-        return Paint(Color::Black);
+        return SVGPaint(Color::Black);
     return convertPaint(*value);
 }
 
-Paint BoxStyle::stroke() const
+SVGPaint BoxStyle::stroke() const
 {
     auto value = get(CSSPropertyID::Stroke);
     if(value == nullptr)
-        return Paint();
+        return SVGPaint();
     return convertPaint(*value);
 }
 
@@ -2272,13 +2272,13 @@ Color BoxStyle::convertColor(const CSSValue& value) const
     return to<CSSColorValue>(value).value();
 }
 
-Paint BoxStyle::convertPaint(const CSSValue& value) const
+SVGPaint BoxStyle::convertPaint(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::None)
-        return Paint();
+        return SVGPaint();
     if(is<CSSLocalUrlValue>(value)) {
         const auto& url = to<CSSLocalUrlValue>(value);
-        return Paint(url.value());
+        return SVGPaint(url.value());
     }
 
     if(is<CSSPairValue>(value)) {
@@ -2286,14 +2286,14 @@ Paint BoxStyle::convertPaint(const CSSValue& value) const
         const auto& url = to<CSSLocalUrlValue>(*pair.first());
         if(auto ident = to<CSSIdentValue>(pair.second())) {
             if(ident->value() == CSSValueID::None) {
-                return Paint(url.value());
+                return SVGPaint(url.value());
             }
         }
 
-        return Paint(url.value(), convertColor(*pair.second()));
+        return SVGPaint(url.value(), convertColor(*pair.second()));
     }
 
-    return Paint(convertColor(value));
+    return SVGPaint(convertColor(value));
 }
 
 RefPtr<Image> BoxStyle::convertImage(const CSSValue& value) const

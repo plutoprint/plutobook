@@ -55,7 +55,7 @@ public:
     SVGClipPathElement* element() const;
     Rect clipBoundingBox(const Box* box) const;
     void applyClipPath(const SVGRenderState& state) const;
-    void applyClipMask(const SVGRenderState& state) const;
+    plutogfx_picture_t* recordClipMask(const SVGRenderState& state) const;
 
     const char* name() const final { return "SVGResourceClipperBox"; }
 };
@@ -78,7 +78,7 @@ public:
 
     SVGMaskElement* element() const;
     Rect maskBoundingBox(const Box* box) const;
-    void applyMask(const SVGRenderState& state) const;
+    plutogfx_picture_t* recordMask(const SVGRenderState& state) const;
 
     const char* name() const final { return "SVGResourceMaskerBox"; }
 };
@@ -99,7 +99,7 @@ public:
 
     bool isSVGResourcePaintServerBox() const final { return true; }
 
-    virtual bool applyPaint(const SVGRenderState& state, float opacity) const = 0;
+    virtual plutogfx_shader_t* getShader(const SVGRenderState& state) const = 0;
 
     const char* name() const override { return "SVGResourcePaintServerBox"; }
 };
@@ -116,7 +116,7 @@ public:
     bool isSVGResourcePatternBox() const final { return true; }
 
     SVGPatternElement* element() const;
-    bool applyPaint(const SVGRenderState& state, float opacity) const final;
+    plutogfx_shader_t* getShader(const SVGRenderState& state) const final;
     void build() final;
 
     const char* name() const final { return "SVGResourcePatternBox"; }
@@ -181,7 +181,7 @@ public:
 
     bool isSVGResourceLinearGradientBox() const final { return true; }
     SVGLinearGradientElement* element() const;
-    bool applyPaint(const SVGRenderState& state, float opacity) const final;
+    plutogfx_shader_t* getShader(const SVGRenderState& state) const final;
     void build() final;
 
     const char* name() const final { return "SVGResourceLinearGradientBox"; }
@@ -207,7 +207,7 @@ public:
     bool isSVGResourceRadialGradientBox() const final { return true; }
 
     SVGRadialGradientElement* element() const;
-    bool applyPaint(const SVGRenderState& state, float opacity) const final;
+    plutogfx_shader_t* getShader(const SVGRenderState& state) const final;
     void build() final;
 
     const char* name() const final { return "SVGResourceRadialGradientBox"; }

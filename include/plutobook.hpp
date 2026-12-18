@@ -403,7 +403,7 @@ public:
      * @param closure A pointer to user-defined data that is passed to the destroy callback.
      */
     ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding,
-        plutobook_resource_destroy_callback_t destroyCallback, void* closure);
+        plutobook_resource_destroy_func_t destroyFunc, void* closure);
 
     /**
      * @brief Constructs a ResourceData object by transferring ownership from another
@@ -668,17 +668,6 @@ public:
     virtual ~Canvas();
 
     /**
-     * @brief Flushes any pending drawing operations.
-     */
-    void flush();
-
-    /**
-     * @brief Finishes all drawing operations and cleans up the canvas.
-     * @return true if the canvas was finished without errors, false otherwise.
-     */
-    bool finish();
-
-    /**
      * @brief Translates the origin of the coordinate system.
      * @param tx The horizontal translation distance.
      * @param ty The vertical translation distance.
@@ -754,18 +743,6 @@ public:
     void restoreState();
 
     /**
-     * @brief Gets the underlying cairo surface associated with the canvas.
-     * @return A pointer to the underlying `cairo_surface_t` object.
-     */
-    cairo_surface_t* surface() const;
-
-    /**
-     * @brief Gets the underlying cairo context associated with the canvas.
-     * @return A pointer to the underlying `cairo_t` object.
-     */
-    cairo_t* context() const;
-
-    /**
      * @brief Gets the underlying canvas.
      * @return A pointer to the underlying `plutobook_canvas_t` object.
      */
@@ -784,15 +761,10 @@ protected:
     plutobook_canvas_t* m_canvas;
 };
 
-/**
- * @brief Defines different memory formats for image data.
- */
 enum class ImageFormat {
-    Invalid = PLUTOBOOK_IMAGE_FORMAT_INVALID,
-    ARGB32 = PLUTOBOOK_IMAGE_FORMAT_ARGB32,
-    RGB24 = PLUTOBOOK_IMAGE_FORMAT_RGB24,
-    A8 = PLUTOBOOK_IMAGE_FORMAT_A8,
-    A1 = PLUTOBOOK_IMAGE_FORMAT_A1
+    Png = PLUTOBOOK_IMAGE_FORMAT_PNG,
+    Jpeg = PLUTOBOOK_IMAGE_FORMAT_JPEG,
+    Webp = PLUTOBOOK_IMAGE_FORMAT_WEBP
 };
 
 /**
@@ -800,29 +772,13 @@ enum class ImageFormat {
  */
 class PLUTOBOOK_API ImageCanvas final : public Canvas {
 public:
-    /**
-     * @brief Constructs an ImageCanvas with the specified width, height, and optional image format.
-     * @param width The width of the canvas.
-     * @param height The height of the canvas.
-     * @param format The format of the image data.
-     */
-    ImageCanvas(int width, int height, ImageFormat format = ImageFormat::ARGB32);
-
-    /**
-     * @brief Constructs an ImageCanvas with the provided image data, width, height, stride, and optional image format.
-     * @param data A pointer to the image data.
-     * @param width The width of the image data.
-     * @param height The height of the image data.
-     * @param stride The stride of the image data.
-     * @param format The format of the image data.
-     */
-    ImageCanvas(uint8_t* data, int width, int height, int stride, ImageFormat format = ImageFormat::ARGB32);
+    ImageCanvas(int width, int height);
 
     /**
      * @brief Retrieves a pointer to the image data.
      * @return A pointer to the image data.
      */
-    uint8_t* data() const;
+    const uint8_t* data() const;
 
     /**
      * @brief Retrieves the width of the canvas.
@@ -842,33 +798,9 @@ public:
      */
     int stride() const;
 
-    /**
-     * @brief Retrieves the format of the image data.
-     * @return The format of the image data.
-     */
-    ImageFormat format() const;
-
-    /**
-     * @brief Writes the image data to a PNG file.
-     * @param filename The name of the PNG file to write to.
-     * @return true if the image was successfully written to the file, false otherwise.
-     */
-    bool writeToPng(const std::string& filename) const;
-
-    /**
-     * @brief Writes the image data to an output stream in PNG format.
-     * @param output The output stream to write to.
-     * @return true if the image was successfully written to the output stream, false otherwise.
-     */
-    bool writeToPng(OutputStream& output) const;
-
-    /**
-     * @brief Writes the image data to a PNG file using a custom write callback.
-     * @param callback The callback function for writing data.
-     * @param closure A pointer to user-defined data to be passed to the callback.
-     * @return true if the image was successfully written using the callback, false otherwise.
-     */
-    bool writeToPng(plutobook_stream_write_callback_t callback, void* closure) const;
+    bool writeToFile(const std::string& filename, ImageFormat format = ImageFormat::Png, int quality = 100) const;
+    bool writeToStream(OutputStream& output, ImageFormat format = ImageFormat::Png, int quality = 100) const;
+    bool writeToStream(plutobook_stream_write_func_t write_func, void* closure, ImageFormat format = ImageFormat::Png, int quality = 100) const;
 };
 
 /**
@@ -991,31 +923,40 @@ inline PDFString::operator std::string_view() const
 }
 
 /**
+ * @brief Defines the PDF/A conformance profiles.
+ */
+enum class PdfProfile {
+    None = PLUTOBOOK_PDF_PROFILE_NONE,
+    A2B = PLUTOBOOK_PDF_PROFILE_A_2B,
+    A3B = PLUTOBOOK_PDF_PROFILE_A_3B
+};
+
+/**
  * @brief The PDFCanvas class represents a canvas for creating PDF documents.
  */
 class PLUTOBOOK_API PDFCanvas final : public Canvas {
 public:
-    /**
-     * @brief Constructs a PDFCanvas that writes to a PDF file with the specified filename and page size.
-     * @param filename The name of the PDF file to create.
-     * @param pageSize The size of the pages in the PDF.
-     */
-    PDFCanvas(const std::string& filename, const PageSize& pageSize);
+    PDFCanvas(const std::string& filename, PdfProfile profile = PdfProfile::None);
+    PDFCanvas(OutputStream& output, PdfProfile profile = PdfProfile::None);
+    PDFCanvas(plutobook_stream_write_func_t write_func,
+        plutobook_stream_close_func_t close_func, void* closure, PdfProfile profile = PdfProfile::None);
 
     /**
-     * @brief Constructs a PDFCanvas that writes to an output stream with the specified page size.
-     * @param output The output stream to write the PDF to.
-     * @param pageSize The size of the pages in the PDF.
+     * @brief Begins a new page.
+     * @param pageSize The size of the page.
+     * @param resolution The resolution of the page.
      */
-    PDFCanvas(OutputStream& output, const PageSize& pageSize);
+    void beginPage(const PageSize& pageSize, int resolution = 96);
 
     /**
-     * @brief Constructs a PDFCanvas that uses a custom write callback and closure with the specified page size.
-     * @param callback The callback function for writing PDF data.
-     * @param closure A pointer to user-defined data to be passed to the callback.
-     * @param pageSize The size of the pages in the PDF.
+     * @brief Ends the current page.
      */
-    PDFCanvas(plutobook_stream_write_callback_t callback, void* closure, const PageSize& pageSize);
+    void endPage();
+
+    /**
+     * @brief Finishes the document and writes it to the output.
+     */
+    void finish();
 
     /**
      * @brief Sets the title of the PDF document.
@@ -1066,15 +1007,16 @@ public:
     void setModificationDate(const PDFString& modificationDate);
 
     /**
-     * @brief Sets the page size of the PDF document.
-     * @param pageSize The page size of the PDF document.
+     * @brief Sets the compression level.
+     * @param level The compression level.
      */
-    void setPageSize(const PageSize& pageSize);
+    void setCompressionLevel(int level);
 
     /**
-     * @brief Signals the end of a page and starts a new page.
+     * @brief Sets the image quality.
+     * @param quality The image quality.
      */
-    void showPage();
+    void setImageQuality(int quality);
 };
 
 class Heap;
@@ -1331,13 +1273,6 @@ public:
     void renderPage(plutobook_canvas_t* canvas, uint32_t pageIndex) const;
 
     /**
-     * @brief Renders the specified page to the given cairo context.
-     * @param context The cairo context to render the page on.
-     * @param pageIndex The index of the page to render.
-     */
-    void renderPage(cairo_t* context, uint32_t pageIndex) const;
-
-    /**
      * @brief Renders the entire document to the given canvas.
      * @param canvas The canvas to render the entire document on.
      */
@@ -1370,22 +1305,6 @@ public:
     void renderDocument(plutobook_canvas_t* canvas, float x, float y, float width, float height) const;
 
     /**
-     * @brief Renders the entire document to the given cairo context.
-     * @param context The cairo context to render the entire document on.
-     */
-    void renderDocument(cairo_t* context) const;
-
-    /**
-     * @brief Renders a specific rectangular portion of the document to the given cairo context.
-     * @param context The cairo context to render the document portion on.
-     * @param x The x-coordinate of the top-left corner of the rectangle.
-     * @param y The y-coordinate of the top-left corner of the rectangle.
-     * @param width The width of the rectangle to render.
-     * @param height The height of the rectangle to render.
-     */
-    void renderDocument(cairo_t* context, float x, float y, float width, float height) const;
-
-    /**
      * @brief Writes a range of pages from the document to a PDF file.
      * @param filename The file path where the PDF document will be written.
      * @param pageStart The first page in the range to be written (inclusive).
@@ -1416,36 +1335,17 @@ public:
      * @param pageStep The increment used to advance through pages in the range.
      * @return `true` on success, or `false` on failure.
      */
-    bool writeToPdf(plutobook_stream_write_callback_t callback, void* closure,
+    bool writeToPdf(plutobook_stream_write_func_t write_func, void* closure,
         uint32_t pageStart = kMinPageCount, uint32_t pageEnd = kMaxPageCount, int pageStep = 1) const;
 
-    /**
-     * @brief Writes the entire document to a PNG image file.
-     * @param filename The file path where the PNG image will be written.
-     * @param width The desired width in pixels, or -1 to auto-scale based on the document size.
-     * @param height The desired height in pixels, or -1 to auto-scale based on the document size.
-     * @return `true` on success, or `false` on failure.
-     */
-    bool writeToPng(const std::string& filename, int width = -1, int height = -1) const;
+    bool writeToImage(const std::string& filename, int width = -1, int height = -1,
+        ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
-    /**
-     * @brief Writes the entire document to a PNG image stream.
-     * @param output The output stream where the PNG image will be written.
-     * @param width The desired width in pixels, or -1 to auto-scale based on the document size.
-     * @param height The desired height in pixels, or -1 to auto-scale based on the document size.
-     * @return `true` on success, or `false` on failure.
-     */
-    bool writeToPng(OutputStream& output, int width = -1, int height = -1) const;
+    bool writeToImage(OutputStream& output, int width = -1, int height = -1,
+        ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
-    /**
-     * @brief Writes the entire document to a PNG image stream using a callback function.
-     * @param callback A callback function to handle the image data stream.
-     * @param closure A pointer to user-defined data to pass to the callback function.
-     * @param width The desired width in pixels, or -1 to auto-scale based on the document size.
-     * @param height The desired height in pixels, or -1 to auto-scale based on the document size.
-     * @return `true` on success, or `false` on failure.
-     */
-    bool writeToPng(plutobook_stream_write_callback_t callback, void* closure, int width = -1, int height = -1) const;
+    bool writeToImage(plutobook_stream_write_func_t write_func, void* closure,
+        int width = -1, int height = -1, ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
     /**
      * @brief Sets a custom resource fetcher to be used for fetching external resources.

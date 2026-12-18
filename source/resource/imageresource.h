@@ -14,8 +14,6 @@
 
 #include <memory>
 
-typedef struct _cairo_surface cairo_surface_t;
-
 namespace plutobook {
 
 class Image;
@@ -80,8 +78,8 @@ public:
     ~BitmapImage() final;
 
 private:
-    BitmapImage(cairo_surface_t* surface);
-    cairo_surface_t* m_surface;
+    BitmapImage(plutogfx_image_t* image);
+    plutogfx_image_t* m_image;
 };
 
 template<>

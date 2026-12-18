@@ -7,11 +7,13 @@
  */
 
 #include "textshape.h"
+#include "boxstyle.h"
 #include "fontresource.h"
-#include "localedata.h"
 #include "graphicscontext.h"
 #include "geometry.h"
+#include "localedata.h"
 #include "textbreakiterator.h"
+#include "writingmode.h"
 
 #include <algorithm>
 
@@ -203,15 +205,17 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     auto wordSpacing = disableSpacing ? 0 : style->wordSpacing();
     auto heap = style->heap();
 
-    thread_local hb::unique_ptr<hb_buffer_t> hbBuffer(hb_buffer_create());
+    thread_local std::unique_ptr<plutogfx_text_shaper_t, decltype(&plutogfx_text_shaper_destroy)>
+        shaper(plutogfx_text_shaper_create(), plutogfx_text_shaper_destroy);
 
-    auto hbDirection = direction == Direction::Ltr ? HB_DIRECTION_LTR : HB_DIRECTION_RTL;
-    auto hbLanguage = locale->language();
-
-    std::vector<hb_feature_t> hbFeatures;
+    std::vector<plutogfx_font_feature_t> features;
     for(const auto& feature : style->fontFeatures())
-        hbFeatures.push_back(toHbFeature(feature));
-    const auto numStyleFeatures = hbFeatures.size();
+        features.push_back({feature.first.value(), feature.second});
+    const auto numStyleFeatures = features.size();
+
+    plutogfx_text_shape_options_t options;
+    options.direction = direction == Direction::Ltr ? PLUTOGFX_TEXT_DIRECTION_LTR : PLUTOGFX_TEXT_DIRECTION_RTL;
+    options.language = locale->lang();
 
     auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());
     auto textLength = static_cast<uint32_t>(text.length());
@@ -254,13 +258,14 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
         }
 
         assert(itemLength > 0);
-        auto scriptName = uscript_getShortName(scriptCode);
-        auto hbScript = hb_script_from_string(scriptName, -1);
-
-        hbFeatures.resize(numStyleFeatures);
+        features.resize(numStyleFeatures);
         for(const auto& feature : fontData->features()) {
-            hbFeatures.push_back(toHbFeature(feature));
+            features.push_back({feature.first.value(), feature.second});
         }
+
+        options.script = uscript_getShortName(scriptCode);
+        options.features = features.data();
+        options.num_features = features.size();
 
         while(itemLength > 0) {
             auto runLength = std::min(itemLength, kMaxCharacters);
@@ -270,32 +275,24 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
                 runLength = runEnd - runOffset;
             }
 
-            hb_buffer_reset(hbBuffer);
-            hb_buffer_add_utf16(hbBuffer, textBuffer, textLength, runOffset, runLength);
-            hb_buffer_set_direction(hbBuffer, hbDirection);
-            hb_buffer_set_language(hbBuffer, hbLanguage);
-            hb_buffer_set_script(hbBuffer, hbScript);
-            hb_shape(fontData->hbFont(), hbBuffer, hbFeatures.data(), hbFeatures.size());
-
-            auto glyphInfos = hb_buffer_get_glyph_infos(hbBuffer, nullptr);
-            auto glyphPositions = hb_buffer_get_glyph_positions(hbBuffer, nullptr);
-            auto numGlyphs = hb_buffer_get_length(hbBuffer);
+            int numGlyphs = 0;
+            auto shapeGlyphs = plutogfx_shape_text(shaper.get(), &options, fontData->font(),
+                textBuffer, textLength, runOffset, runLength, &numGlyphs);
 
             float runWidth = 0.f;
             TextShapeRunGlyphDataList glyphs(heap, numGlyphs);
-            for(size_t index = 0; index < numGlyphs; ++index) {
-                const auto& glyphInfo = glyphInfos[index];
-                const auto& glyphPosition = glyphPositions[index];
+            for(int index = 0; index < numGlyphs; ++index) {
+                const auto& shapeGlyph = shapeGlyphs[index];
 
                 auto& glyphData = glyphs[index];
-                glyphData.glyphIndex = glyphInfo.codepoint;
-                glyphData.characterIndex = glyphInfo.cluster - runOffset;
-                glyphData.xOffset = HB_TO_FLT(glyphPosition.x_offset);
-                glyphData.yOffset = -HB_TO_FLT(glyphPosition.y_offset);
-                glyphData.advance = HB_TO_FLT(glyphPosition.x_advance);
+                glyphData.glyphIndex = shapeGlyph.index;
+                glyphData.characterIndex = shapeGlyph.cluster - runOffset;
+                glyphData.xOffset = shapeGlyph.x_offset;
+                glyphData.yOffset = shapeGlyph.y_offset;
+                glyphData.advance = shapeGlyph.advance;
 
-                if((letterSpacing || wordSpacing) && (index + 1 == numGlyphs || glyphInfos[index + 1].cluster != glyphInfo.cluster)) {
-                    auto clusterCharacter = text.charAt(glyphInfo.cluster);
+                if((letterSpacing || wordSpacing) && (index + 1 == numGlyphs || shapeGlyphs[index + 1].cluster != shapeGlyph.cluster)) {
+                    auto clusterCharacter = text.charAt(shapeGlyph.cluster);
                     if(letterSpacing && !treatAsZeroWidthSpace(clusterCharacter))
                         glyphData.advance += letterSpacing;
                     if(wordSpacing && treatAsSpace(clusterCharacter)) {
@@ -469,79 +466,35 @@ float TextShapeView::width(float expansion) const
     return width;
 }
 
-float TextShapeView::draw(GraphicsContext& context, const Point& origin, float expansion, bool stroke) const
+float TextShapeView::draw(GraphicsContext& context, const Point& origin, float expansion,
+    const plutogfx_stroke_data_t* stroke, const plutogfx_paint_t* paint) const
 {
     if(m_startOffset == m_endOffset)
         return 0.f;
-    auto canvas = context.canvas();
     auto direction = m_shape->direction();
     auto offset = origin;
 
-    auto canShowText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_group_target(canvas));
-
-    std::string utf8;
-    std::vector<cairo_glyph_t> glyphs;
-    std::vector<cairo_text_cluster_t> clusters;
-
-    glyphs.reserve(length());
-    if(canShowText) {
-        utf8.reserve(length());
-        clusters.reserve(length());
-    }
-
     const auto& text = m_shape->text();
-    auto appendText = [&](uint32_t start, uint32_t end) {
-        const auto size = utf8.size();
-        while(start < end) {
-            UChar32 ch;
-            char buffer[U8_MAX_LENGTH];
-            int length = 0;
-            U16_NEXT(text, start, end, ch);
-            U8_APPEND_UNSAFE(buffer, length, ch);
-            utf8.append(buffer, length);
-        }
 
-        return static_cast<int>(utf8.size() - size);
-    };
-
+    std::vector<plutogfx_glyph_t> glyphs;
     for(const auto& run : m_shape->runs()) {
         auto [first, last] = run->findGlyphDataRange(m_startOffset, m_endOffset, direction);
         if(first == last)
             continue;
-        utf8.clear();
-        glyphs.clear();
-        clusters.clear();
-
-        auto endOffset = run->offset() + run->length();
-        auto clusterOffset = endOffset;
+        glyphs.reserve(last - first);
 
         const auto& runGlyphs = run->glyphs();
+        auto textEnd = run->offset() + run->length();
         if(direction == Direction::Ltr && last < runGlyphs.size())
-            endOffset = runGlyphs[last].characterIndex + run->offset();
+            textEnd = runGlyphs[last].characterIndex + run->offset();
         if(direction == Direction::Rtl && first > 0) {
-            clusterOffset = runGlyphs[first - 1].characterIndex + run->offset();
+            textEnd = runGlyphs[first - 1].characterIndex + run->offset();
         }
 
-        auto showText = canShowText && !run->fontData()->hasColor();
         for(auto glyphIndex = first; glyphIndex < last; ++glyphIndex) {
             const auto& glyph = runGlyphs[glyphIndex];
             auto characterIndex = glyph.characterIndex + run->offset();
-            glyphs.push_back({glyph.glyphIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
-            if(showText) {
-                if(characterIndex != clusterOffset) {
-                    if(direction == Direction::Ltr) {
-                        if(!clusters.empty())
-                            clusters.back().num_bytes = appendText(clusterOffset, characterIndex);
-                        clusters.push_back({0, 0});
-                    } else {
-                        clusters.push_back({appendText(characterIndex, clusterOffset), 0});
-                    }
-
-                    clusterOffset = characterIndex;
-                }
-
-                clusters.back().num_glyphs++;
-            }
+            glyphs.push_back({glyph.glyphIndex, characterIndex, offset.x + glyph.xOffset, offset.y + glyph.yOffset});
 
             offset.x += glyph.advance;
             if(expansion && treatAsSpace(text.charAt(characterIndex))) {
@@ -551,21 +504,26 @@ float TextShapeView::draw(GraphicsContext& context, const Point& origin, float e
             }
         }
 
-        cairo_set_scaled_font(canvas, run->fontData()->font());
-        if(stroke) {
-            cairo_glyph_path(canvas, glyphs.data(), glyphs.size());
-            cairo_stroke(canvas);
-        } else if(showText) {
-            cairo_text_cluster_flags_t cluster_flags{};
-            if(direction == Direction::Ltr && !clusters.empty())
-                clusters.back().num_bytes = appendText(clusterOffset, endOffset);
-            cairo_show_text_glyphs(canvas, utf8.data(), utf8.size(), glyphs.data(), glyphs.size(), clusters.data(), clusters.size(), cluster_flags);
-        } else {
-            cairo_show_glyphs(canvas, glyphs.data(), glyphs.size());
-        }
+        plutogfx_glyph_run_t glyphRun;
+        glyphRun.font = run->fontData()->font();
+        glyphRun.text = reinterpret_cast<const uint16_t*>(text.getBuffer());
+        glyphRun.text_length = textEnd;
+        glyphRun.glyphs = glyphs.data();
+        glyphRun.num_glyphs = glyphs.size();
+        plutogfx_canvas_draw_glyphs(context.canvas(), &glyphRun, stroke, paint);
     }
 
     return offset.x - origin.x;
+}
+
+float TextShapeView::fill(GraphicsContext& context, const Point& origin, float expansion, const Paint& paint) const
+{
+    return draw(context, origin, expansion, nullptr, paint.get());
+}
+
+float TextShapeView::stroke(GraphicsContext& context, const Point& origin, float expansion, const StrokeData& strokeData, const Paint& paint) const
+{
+    return draw(context, origin, expansion, strokeData.get(), paint.get());
 }
 
 void TextShapeView::serialize(std::ostream& o) const
