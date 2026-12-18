@@ -17,6 +17,7 @@
 #include <unicode/uchar.h>
 
 #include <cmath>
+#include <numbers>
 
 namespace plutobook {
 
