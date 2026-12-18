@@ -10,7 +10,17 @@ typedef struct {
     plutogfx_matrix_t matrix;
 } plutogfx_canvas_state_t;
 
-PLUTOGFX_ARRAY_TYPEDEF(plutogfx_canvas_state_t, plutogfx_canvas_state_array_t);
+typedef enum {
+    PLUTOGFX_CANVAS_LEVEL_SAVE,
+    PLUTOGFX_CANVAS_LEVEL_LAYER
+} plutogfx_canvas_level_t;
+
+typedef struct {
+    plutogfx_canvas_state_t state;
+    plutogfx_canvas_level_t level;
+} plutogfx_canvas_saved_state_t;
+
+PLUTOGFX_ARRAY_TYPEDEF(plutogfx_canvas_saved_state_t, plutogfx_canvas_state_array_t);
 
 typedef struct {
     void (*destroy)(void* closure);
@@ -52,7 +62,7 @@ struct _plutogfx_canvas {
 
 void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type, const plutogfx_canvas_backend_t* backend);
 
-void plutogfx_canvas_save_state(plutogfx_canvas_t* canvas);
+void plutogfx_canvas_save_state(plutogfx_canvas_t* canvas, plutogfx_canvas_level_t level);
 void plutogfx_canvas_restore_state(plutogfx_canvas_t* canvas);
 
 void plutogfx_canvas_set_state(plutogfx_canvas_t* canvas, const plutogfx_matrix_t* matrix, const plutogfx_rect_t* extents);

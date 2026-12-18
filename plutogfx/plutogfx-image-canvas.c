@@ -155,7 +155,7 @@ static void image_canvas_render_picture(plutogfx_image_canvas_t* canvas, cairo_s
     cairo_set_font_options(canvas->cairo, font_options);
     cairo_font_options_destroy(font_options);
 
-    plutogfx_canvas_save_state(&canvas->base);
+    plutogfx_canvas_save_state(&canvas->base, PLUTOGFX_CANVAS_LEVEL_SAVE);
     plutogfx_canvas_set_state(&canvas->base, matrix, extents);
     plutogfx_canvas_draw_picture(&canvas->base, picture, opacity, PLUTOGFX_BLEND_MODE_NORMAL);
     plutogfx_canvas_restore_state(&canvas->base);

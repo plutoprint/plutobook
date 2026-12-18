@@ -1334,7 +1334,7 @@ static int pdf_canvas_write_picture_form(plutogfx_pdf_canvas_t* canvas, plutogfx
     pdf_target_t* form = pdf_target_create(canvas->target, &extents);
     canvas->target = form;
 
-    plutogfx_canvas_save_state(&canvas->base);
+    plutogfx_canvas_save_state(&canvas->base, PLUTOGFX_CANVAS_LEVEL_SAVE);
     plutogfx_canvas_set_state(&canvas->base, &PLUTOGFX_IDENTITY_MATRIX, &extents);
     plutogfx_canvas_draw_picture(&canvas->base, picture, 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
     plutogfx_canvas_restore_state(&canvas->base);
@@ -2231,7 +2231,7 @@ void plutogfx_pdf_canvas_begin_page(plutogfx_canvas_t* canvas, float width, floa
 
 void plutogfx_pdf_canvas_end_page(plutogfx_canvas_t* canvas)
 {
-    plutogfx_canvas_restore_to_count(canvas, 1);
+    plutogfx_canvas_restore_to_count(canvas, 0);
 
     plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
     if(pdf_canvas->target == NULL) {

@@ -36,16 +36,16 @@ void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type
     canvas->state.matrix = PLUTOGFX_IDENTITY_MATRIX;
 }
 
-void plutogfx_canvas_save_state(plutogfx_canvas_t* canvas)
+void plutogfx_canvas_save_state(plutogfx_canvas_t* canvas, plutogfx_canvas_level_t level)
 {
-    plutogfx_array_push(&canvas->states, canvas->state);
+    plutogfx_canvas_saved_state_t saved = {canvas->state, level};
+    plutogfx_array_push(&canvas->states, saved);
 }
 
 void plutogfx_canvas_restore_state(plutogfx_canvas_t* canvas)
 {
     assert(canvas->states.size > 0);
-    canvas->states.size -= 1;
-    canvas->state = canvas->states.data[canvas->states.size];
+    canvas->state = canvas->states.data[--canvas->states.size].state;
 }
 
 void plutogfx_canvas_set_state(plutogfx_canvas_t* canvas, const plutogfx_matrix_t* matrix, const plutogfx_rect_t* extents)
@@ -97,9 +97,22 @@ void plutogfx_canvas_reset_matrix(plutogfx_canvas_t* canvas)
     canvas->state.matrix = PLUTOGFX_IDENTITY_MATRIX;
 }
 
+static const plutogfx_composite_t default_composite = {
+    1.f,
+    PLUTOGFX_BLEND_MODE_NORMAL,
+    NULL,
+    PLUTOGFX_MASK_TYPE_ALPHA,
+    PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER
+};
+
+static bool plutogfx_canvas_top_is_layer(const plutogfx_canvas_t* canvas)
+{
+    return plutogfx_array_back(&canvas->states).level == PLUTOGFX_CANVAS_LEVEL_LAYER;
+}
+
 void plutogfx_canvas_save(plutogfx_canvas_t* canvas)
 {
-    plutogfx_canvas_save_state(canvas);
+    plutogfx_canvas_save_state(canvas, PLUTOGFX_CANVAS_LEVEL_SAVE);
     canvas->backend->save(canvas);
 }
 
@@ -107,27 +120,32 @@ void plutogfx_canvas_restore(plutogfx_canvas_t* canvas)
 {
     if(canvas->states.size == 0)
         return;
-    canvas->backend->restore(canvas);
-    plutogfx_canvas_restore_state(canvas);
+    if(plutogfx_canvas_top_is_layer(canvas)) {
+        plutogfx_canvas_restore_state(canvas);
+        canvas->backend->pop_layer(canvas, &canvas->state, &default_composite);
+    } else {
+        canvas->backend->restore(canvas);
+        plutogfx_canvas_restore_state(canvas);
+    }
 }
 
 int plutogfx_canvas_get_save_count(const plutogfx_canvas_t* canvas)
 {
-    return canvas->states.size + 1;
+    return canvas->states.size;
 }
 
 void plutogfx_canvas_restore_to_count(plutogfx_canvas_t* canvas, int count)
 {
-    if(count < 1)
-        count = 1;
-    while(canvas->states.size + 1 > count) {
+    if(count < 0)
+        count = 0;
+    while(canvas->states.size > count) {
         plutogfx_canvas_restore(canvas);
     }
 }
 
 void plutogfx_canvas_push_layer(plutogfx_canvas_t* canvas, const plutogfx_rect_t* bounds)
 {
-    plutogfx_canvas_save_state(canvas);
+    plutogfx_canvas_save_state(canvas, PLUTOGFX_CANVAS_LEVEL_LAYER);
     if(bounds) {
         plutogfx_rect_t device_bounds;
         plutogfx_matrix_map_rect(&canvas->state.matrix, bounds, &device_bounds);
@@ -139,7 +157,7 @@ void plutogfx_canvas_push_layer(plutogfx_canvas_t* canvas, const plutogfx_rect_t
 
 void plutogfx_canvas_pop_layer(plutogfx_canvas_t* canvas, const plutogfx_composite_t* composite)
 {
-    if(canvas->states.size == 0)
+    if(canvas->states.size == 0 || !plutogfx_canvas_top_is_layer(canvas))
         return;
     plutogfx_canvas_restore_state(canvas);
     canvas->backend->pop_layer(canvas, &canvas->state, composite);
@@ -179,9 +197,7 @@ void plutogfx_canvas_draw_path(plutogfx_canvas_t* canvas,
 void plutogfx_canvas_draw_glyphs(plutogfx_canvas_t* canvas, const plutogfx_glyph_run_t* glyph_run,
     const plutogfx_stroke_data_t* stroke_data, const plutogfx_paint_t* paint)
 {
-    if(canvas->backend->draw_glyphs) {
-        canvas->backend->draw_glyphs(canvas, &canvas->state, glyph_run, stroke_data, paint);
-    }
+    canvas->backend->draw_glyphs(canvas, &canvas->state, glyph_run, stroke_data, paint);
 }
 
 void plutogfx_canvas_draw_image(plutogfx_canvas_t* canvas, plutogfx_image_t* image,
