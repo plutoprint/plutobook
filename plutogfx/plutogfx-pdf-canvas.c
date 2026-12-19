@@ -1001,11 +1001,13 @@ typedef struct {
     int last;
 } pdf_gradient_domain_t;
 
-static pdf_gradient_domain_t gradient_shading_domain(const plutogfx_gradient_shader_t* gradient,
-    const plutogfx_rect_t* extents, const plutogfx_matrix_t* matrix)
+static void compute_gradient_domain(const plutogfx_gradient_shader_t* gradient,
+    const plutogfx_rect_t* extents, const plutogfx_matrix_t* matrix, pdf_gradient_domain_t* domain)
 {
     if(gradient->spread_method == PLUTOGFX_SPREAD_METHOD_PAD) {
-        return (pdf_gradient_domain_t){0, 1};
+        domain->first = 0;
+        domain->last = 1;
+        return;
     }
 
     plutogfx_matrix_t inverse;
@@ -1031,9 +1033,8 @@ static pdf_gradient_domain_t gradient_shading_domain(const plutogfx_gradient_sha
 
     if(radial)
         t0 = 0;
-    int first = plutogfx_clampf(floorf(t0), -MAX_GRADIENT_PERIODS, MAX_GRADIENT_PERIODS);
-    int last = first + plutogfx_clampf(ceilf(t1) - first, 1, MAX_GRADIENT_PERIODS);
-    return (pdf_gradient_domain_t){first, last};
+    domain->first = plutogfx_clampf(floorf(t0), -MAX_GRADIENT_PERIODS, MAX_GRADIENT_PERIODS);
+    domain->last = domain->first + plutogfx_clampf(ceilf(t1) - domain->first, 1, MAX_GRADIENT_PERIODS);
 }
 
 static int pdf_canvas_write_gradient_pattern(plutogfx_pdf_canvas_t* canvas, const plutogfx_gradient_shader_t* gradient,
@@ -1138,7 +1139,8 @@ static void pdf_canvas_set_gradient_paint(plutogfx_pdf_canvas_t* canvas, const p
     plutogfx_matrix_t device_matrix, pattern_matrix;
     pdf_canvas_compute_pattern_matrices(canvas, state, &gradient->matrix, &device_matrix, &pattern_matrix);
 
-    const pdf_gradient_domain_t domain = gradient_shading_domain(gradient, &state->extents, &device_matrix);
+    pdf_gradient_domain_t domain;
+    compute_gradient_domain(gradient, &state->extents, &device_matrix, &domain);
 
     const int pattern = pdf_canvas_write_gradient_pattern(canvas, gradient, &domain, &pattern_matrix, false);
     plutogfx_array_push(&canvas->target->resources.patterns, pattern);
@@ -1278,8 +1280,13 @@ static int pdf_canvas_get_image_object(plutogfx_pdf_canvas_t* canvas, plutogfx_i
     return object;
 }
 
-static void pattern_tile_steps(const plutogfx_rect_t* extents, const plutogfx_matrix_t* matrix,
-    const plutogfx_rect_t* tile, float* xstep, float* ystep)
+typedef struct {
+    float x;
+    float y;
+} pdf_pattern_step_t;
+
+static void compute_pattern_step(const plutogfx_rect_t* extents, const plutogfx_matrix_t* matrix,
+    const plutogfx_rect_t* tile, pdf_pattern_step_t* step)
 {
     plutogfx_matrix_t inverse;
     plutogfx_matrix_invert(matrix, &inverse);
@@ -1300,8 +1307,8 @@ static void pattern_tile_steps(const plutogfx_rect_t* extents, const plutogfx_ma
         y2 = plutogfx_maxf(y2, point.y);
     }
 
-    *xstep = ceilf(x2 - x1) + 1.f;
-    *ystep = ceilf(y2 - y1) + 1.f;
+    step->x = ceilf(x2 - x1) + 1.f;
+    step->y = ceilf(y2 - y1) + 1.f;
 }
 
 static void pdf_canvas_set_image_paint(plutogfx_pdf_canvas_t* canvas, const plutogfx_canvas_state_t* state,
@@ -1313,11 +1320,10 @@ static void pdf_canvas_set_image_paint(plutogfx_pdf_canvas_t* canvas, const plut
     const int width = plutogfx_image_get_width(shader->image);
     const int height = plutogfx_image_get_height(shader->image);
 
-    float xstep = width;
-    float ystep = height;
+    pdf_pattern_step_t step = {width, height};
     if(shader->tile_mode == PLUTOGFX_TILE_MODE_NONE) {
         const plutogfx_rect_t tile = PLUTOGFX_MAKE_RECT(0, 0, width, height);
-        pattern_tile_steps(&state->extents, &device_matrix, &tile, &xstep, &ystep);
+        compute_pattern_step(&state->extents, &device_matrix, &tile, &step);
     }
 
     const int image = pdf_canvas_get_image_object(canvas, shader->image);
@@ -1333,7 +1339,7 @@ static void pdf_canvas_set_image_paint(plutogfx_pdf_canvas_t* canvas, const plut
                             "/YStep %g\n"
                             "/Matrix [%g %g %g %g %g %g]\n"
                             "/Resources << /XObject << /I%d %d 0 R >> >>\n",
-                            width, height, xstep, ystep,
+                            width, height, step.x, step.y,
                             pattern_matrix.a, pattern_matrix.b, pattern_matrix.c,
                             pattern_matrix.d, pattern_matrix.e, pattern_matrix.f,
                             image, image);
@@ -1400,10 +1406,9 @@ static void pdf_canvas_set_picture_paint(plutogfx_pdf_canvas_t* canvas, const pl
     plutogfx_matrix_t device_matrix, pattern_matrix;
     pdf_canvas_compute_pattern_matrices(canvas, state, &shader->matrix, &device_matrix, &pattern_matrix);
 
-    float xstep = extents.w;
-    float ystep = extents.h;
+    pdf_pattern_step_t step = {extents.w, extents.h};
     if(shader->tile_mode == PLUTOGFX_TILE_MODE_NONE) {
-        pattern_tile_steps(&state->extents, &device_matrix, &extents, &xstep, &ystep);
+        compute_pattern_step(&state->extents, &device_matrix, &extents, &step);
     }
 
     const int form = pdf_canvas_get_picture_form(canvas, shader->picture);
@@ -1420,7 +1425,7 @@ static void pdf_canvas_set_picture_paint(plutogfx_pdf_canvas_t* canvas, const pl
                             "/Matrix [%g %g %g %g %g %g]\n"
                             "/Resources << /XObject << /X%d %d 0 R >> >>\n",
                             extents.x, extents.y, extents.x + extents.w, extents.y + extents.h,
-                            xstep, ystep,
+                            step.x, step.y,
                             pattern_matrix.a, pattern_matrix.b, pattern_matrix.c,
                             pattern_matrix.d, pattern_matrix.e, pattern_matrix.f,
                             form, form);
