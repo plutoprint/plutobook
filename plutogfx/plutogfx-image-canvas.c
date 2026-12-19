@@ -53,10 +53,15 @@ static void image_canvas_restore(void* closure)
 
 static void image_canvas_push_layer(void* closure, const plutogfx_canvas_state_t* state, const plutogfx_rect_t* bounds)
 {
+    double x1 = floor(state->extents.x);
+    double y1 = floor(state->extents.y);
+    double x2 = ceil(state->extents.x + state->extents.w);
+    double y2 = ceil(state->extents.y + state->extents.h);
+
     plutogfx_image_canvas_t* canvas = closure;
     cairo_save(canvas->cairo);
     cairo_identity_matrix(canvas->cairo);
-    cairo_rectangle(canvas->cairo, state->extents.x, state->extents.y, state->extents.w, state->extents.h);
+    cairo_rectangle(canvas->cairo, x1, y1, x2 - x1, y2 - y1);
     cairo_clip(canvas->cairo);
     cairo_push_group(canvas->cairo);
 }
@@ -149,11 +154,6 @@ static void image_canvas_render_picture(plutogfx_image_canvas_t* canvas, cairo_s
 {
     cairo_t* cairo = canvas->cairo;
     canvas->cairo = cairo_create(surface);
-
-    cairo_font_options_t* font_options = cairo_font_options_create();
-    cairo_get_font_options(cairo, font_options);
-    cairo_set_font_options(canvas->cairo, font_options);
-    cairo_font_options_destroy(font_options);
 
     plutogfx_canvas_save_state(&canvas->base, PLUTOGFX_CANVAS_LEVEL_SAVE);
     plutogfx_canvas_set_state(&canvas->base, matrix, extents);
@@ -667,20 +667,25 @@ static void image_canvas_paint_glyphs(plutogfx_image_canvas_t* canvas, image_can
 {
     if(!image_canvas_set_paint(canvas, paint))
         return;
+    int num_glyphs = 0;
     cairo_glyph_t* glyphs = cairo_glyph_allocate(glyph_run->num_glyphs);
     for(int i = 0; i < glyph_run->num_glyphs; i++) {
-        glyphs[i].index = glyph_run->glyphs[i].index;
-        glyphs[i].x = glyph_run->glyphs[i].x;
-        glyphs[i].y = glyph_run->glyphs[i].y;
+        const plutogfx_glyph_t* glyph = &glyph_run->glyphs[i];
+        if(stroke_data == NULL && plutogfx_unscaled_font_has_color_glyph(canvas_font->unscaled, glyph->index))
+            continue;
+        glyphs[num_glyphs].index = glyph->index;
+        glyphs[num_glyphs].x = glyph->x;
+        glyphs[num_glyphs].y = glyph->y;
+        num_glyphs++;
     }
 
     image_canvas_set_font(canvas, canvas_font, glyph_run->font);
     if(stroke_data) {
         image_canvas_set_stroke_data(canvas, stroke_data);
-        cairo_glyph_path(canvas->cairo, glyphs, glyph_run->num_glyphs);
+        cairo_glyph_path(canvas->cairo, glyphs, num_glyphs);
         cairo_stroke(canvas->cairo);
     } else {
-        cairo_show_glyphs(canvas->cairo, glyphs, glyph_run->num_glyphs);
+        cairo_show_glyphs(canvas->cairo, glyphs, num_glyphs);
     }
 
     cairo_glyph_free(glyphs);
@@ -786,16 +791,11 @@ plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height)
         return NULL;
     }
 
-    cairo_font_options_t* font_options = cairo_font_options_create();
-    cairo_font_options_set_hint_style(font_options, CAIRO_HINT_STYLE_NONE);
-    cairo_font_options_set_hint_metrics(font_options, CAIRO_HINT_METRICS_OFF);
-    cairo_set_font_options(cairo, font_options);
-    cairo_font_options_destroy(font_options);
-
     plutogfx_image_canvas_t* canvas = malloc(sizeof(plutogfx_image_canvas_t));
     plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_IMAGE, &image_canvas_backend);
     canvas->image = image;
     canvas->cairo = cairo;
+    plutogfx_array_init(&canvas->fonts);
 
     plutogfx_rect_t extents = PLUTOGFX_MAKE_RECT(0, 0, width, height);
     plutogfx_canvas_set_state(&canvas->base, &PLUTOGFX_IDENTITY_MATRIX, &extents);
