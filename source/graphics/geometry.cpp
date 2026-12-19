@@ -203,11 +203,6 @@ Path::Path()
 {
 }
 
-Path::Path(const Path& path)
-    : m_path(plutogfx_path_reference(path.m_path))
-{
-}
-
 Path::Path(Path&& path)
     : m_path(std::exchange(path.m_path, plutogfx_path_create()))
 {
@@ -216,14 +211,6 @@ Path::Path(Path&& path)
 Path::~Path()
 {
     plutogfx_path_destroy(m_path);
-}
-
-Path& Path::operator=(const Path& path)
-{
-    plutogfx_path_reference(path.m_path);
-    plutogfx_path_destroy(m_path);
-    m_path = path.m_path;
-    return *this;
 }
 
 Path Path::transformed(const Transform& transform) const
@@ -237,40 +224,29 @@ Path& Path::operator=(Path&& path)
     return *this;
 }
 
-plutogfx_path_t* Path::detach()
-{
-    if(plutogfx_path_get_reference_count(m_path) > 1) {
-        auto path = plutogfx_path_clone(m_path, nullptr);
-        plutogfx_path_destroy(m_path);
-        m_path = path;
-    }
-
-    return m_path;
-}
-
 void Path::moveTo(float x1, float y1)
 {
-    plutogfx_path_move_to(detach(), x1, y1);
+    plutogfx_path_move_to(m_path, x1, y1);
 }
 
 void Path::lineTo(float x1, float y1)
 {
-    plutogfx_path_line_to(detach(), x1, y1);
+    plutogfx_path_line_to(m_path, x1, y1);
 }
 
 void Path::cubicTo(float x1, float y1, float x2, float y2, float x3, float y3)
 {
-    plutogfx_path_cubic_to(detach(), x1, y1, x2, y2, x3, y3);
+    plutogfx_path_cubic_to(m_path, x1, y1, x2, y2, x3, y3);
 }
 
 void Path::close()
 {
-    plutogfx_path_close(detach());
+    plutogfx_path_close(m_path);
 }
 
 void Path::addEllipse(float cx, float cy, float rx, float ry)
 {
-    plutogfx_path_add_ellipse(detach(), cx, cy, rx, ry);
+    plutogfx_path_add_ellipse(m_path, cx, cy, rx, ry);
 }
 
 void Path::addRoundedRect(const RoundedRect& rrect)
@@ -292,7 +268,7 @@ void Path::addRoundedRect(const Rect& rect, const RectRadii& radii)
     auto y1 = rect.y;
     auto y2 = rect.y + rect.h;
 
-    plutogfx_path_reserve(detach(), 28);
+    plutogfx_path_reserve(m_path, 28);
 
     moveTo(x1 + radii.tl.w, y1);
     lineTo(x2 - radii.tr.w, y1);
@@ -320,12 +296,12 @@ void Path::addRoundedRect(const Rect& rect, const RectRadii& radii)
 
 void Path::addRect(const Rect& rect)
 {
-    plutogfx_path_add_rect(detach(), rect.x, rect.y, rect.w, rect.h);
+    plutogfx_path_add_rect(m_path, rect.x, rect.y, rect.w, rect.h);
 }
 
 void Path::reset()
 {
-    plutogfx_path_reset(detach());
+    plutogfx_path_reset(m_path);
 }
 
 Rect Path::boundingRect() const
@@ -337,7 +313,7 @@ Rect Path::boundingRect() const
 
 bool Path::parse(const char* data, size_t length)
 {
-    return plutogfx_path_parse(detach(), data, length);
+    return plutogfx_path_parse(m_path, data, length);
 }
 
 PathIterator::PathIterator(const Path& path)

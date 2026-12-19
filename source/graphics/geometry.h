@@ -476,11 +476,11 @@ enum class PathCommand : uint8_t {
 class Path {
 public:
     Path();
-    Path(const Path& path);
     Path(Path&& path);
     ~Path();
 
-    Path& operator=(const Path& path);
+    Path(const Path&) = delete;
+    Path& operator=(const Path&) = delete;
     Path& operator=(Path&& path);
 
     Path transformed(const Transform& transform) const;
@@ -499,11 +499,11 @@ public:
 
     Rect boundingRect() const;
     bool parse(const char* data, size_t length);
+
     plutogfx_path_t* get() const { return m_path; }
 
 private:
     explicit Path(plutogfx_path_t* path) : m_path(path) {}
-    plutogfx_path_t* detach();
     plutogfx_path_t* m_path;
 };
 

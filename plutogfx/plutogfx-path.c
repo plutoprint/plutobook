@@ -1,7 +1,15 @@
-#include "plutogfx-path.h"
+#include "plutogfx.h"
+#include "plutogfx-array.h"
 #include "plutogfx-parser-utils.h"
 
 #include <math.h>
+
+PLUTOGFX_ARRAY_TYPEDEF(plutogfx_path_element_t, plutogfx_path_element_array_t);
+
+struct _plutogfx_path {
+    plutogfx_path_element_array_t elements;
+    plutogfx_point_t start_point;
+};
 
 void plutogfx_path_iterator_init(plutogfx_path_iterator_t* it,
     const plutogfx_path_t* path, const plutogfx_matrix_t* matrix)
@@ -42,10 +50,8 @@ plutogfx_path_command_t plutogfx_path_iterator_next(plutogfx_path_iterator_t* it
 plutogfx_path_t* plutogfx_path_create(void)
 {
     plutogfx_path_t* path = malloc(sizeof(plutogfx_path_t));
-    plutogfx_init_reference(path);
-    path->num_points = 0;
-    path->start_point = PLUTOGFX_EMPTY_POINT;
     plutogfx_array_init(&path->elements);
+    path->start_point = PLUTOGFX_EMPTY_POINT;
     return path;
 }
 
@@ -56,23 +62,12 @@ plutogfx_path_t* plutogfx_path_clone(const plutogfx_path_t* path, const plutogfx
     return clone;
 }
 
-plutogfx_path_t* plutogfx_path_reference(plutogfx_path_t* path)
-{
-    plutogfx_increment_reference(path);
-    return path;
-}
-
-int plutogfx_path_get_reference_count(plutogfx_path_t* path)
-{
-    return plutogfx_get_reference_count(path);
-}
-
 void plutogfx_path_destroy(plutogfx_path_t* path)
 {
-    if(plutogfx_destroy_reference(path)) {
-        plutogfx_array_destroy(&path->elements);
-        free(path);
-    }
+    if(path == NULL)
+        return;
+    plutogfx_array_destroy(&path->elements);
+    free(path);
 }
 
 int plutogfx_path_get_elements(plutogfx_path_t* path, const plutogfx_path_element_t** elements)
@@ -91,7 +86,6 @@ static plutogfx_path_element_t* plutogfx_path_add_command(plutogfx_path_t* path,
     elements->header.command = command;
     elements->header.length = length;
     path->elements.size += length;
-    path->num_points += num_points;
     return elements + 1;
 }
 
@@ -232,7 +226,7 @@ void plutogfx_path_get_current_point(const plutogfx_path_t* path, float* x, floa
 {
     float xx = 0.f;
     float yy = 0.f;
-    if(path->num_points > 0) {
+    if(path->elements.size > 0) {
         xx = path->elements.data[path->elements.size - 1].point.x;
         yy = path->elements.data[path->elements.size - 1].point.y;
     }
@@ -250,7 +244,6 @@ void plutogfx_path_reset(plutogfx_path_t* path)
 {
     plutogfx_array_clear(&path->elements);
     path->start_point = PLUTOGFX_EMPTY_POINT;
-    path->num_points = 0;
 }
 
 void plutogfx_path_add_rect(plutogfx_path_t* path, float x, float y, float w, float h)
@@ -323,7 +316,6 @@ void plutogfx_path_add_path(plutogfx_path_t* path, const plutogfx_path_t* source
     if(matrix == NULL) {
         plutogfx_array_append(&path->elements, source->elements.data, source->elements.size);
         path->start_point = source->start_point;
-        path->num_points += source->num_points;
         return;
     }
 

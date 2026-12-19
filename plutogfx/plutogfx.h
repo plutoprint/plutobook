@@ -216,9 +216,6 @@ plutogfx_path_command_t plutogfx_path_iterator_next(plutogfx_path_iterator_t* it
 
 plutogfx_path_t* plutogfx_path_create(void);
 plutogfx_path_t* plutogfx_path_clone(const plutogfx_path_t* path, const plutogfx_matrix_t* matrix);
-
-plutogfx_path_t* plutogfx_path_reference(plutogfx_path_t* path);
-int plutogfx_path_get_reference_count(plutogfx_path_t* path);
 void plutogfx_path_destroy(plutogfx_path_t* path);
 
 int plutogfx_path_get_elements(plutogfx_path_t* path, const plutogfx_path_element_t** elements);
