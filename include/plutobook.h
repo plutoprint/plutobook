@@ -186,61 +186,289 @@ typedef struct _plutobook_page_margins {
 #define PLUTOBOOK_PAGE_MARGINS_MODERATE PLUTOBOOK_MAKE_PAGE_MARGINS(72, 54, 72, 54)
 #define PLUTOBOOK_PAGE_MARGINS_WIDE PLUTOBOOK_MAKE_PAGE_MARGINS(72, 144, 72, 144)
 
+/**
+ * @brief A callback that writes a block of output data.
+ *
+ * @param closure The user-defined pointer given with the callback.
+ * @param data The data to write.
+ * @param length The length of the data in bytes.
+ * @return `true` on success, or `false` to stop writing and report a failure.
+ */
 typedef bool (*plutobook_stream_write_func_t)(void* closure, const void* data, unsigned int length);
+
+/**
+ * @brief A callback that closes the output once everything has been written.
+ *
+ * @param closure The user-defined pointer given with the callback.
+ * @return `true` on success, or `false` to report a failure.
+ */
 typedef bool (*plutobook_stream_close_func_t)(void* closure);
 
+/**
+ * @brief A surface that pages and documents are rendered onto.
+ *
+ * Coordinates are in user units: the current transformation matrix maps them to the
+ * surface, with the y-axis pointing down.
+ */
 typedef struct _plutogfx_canvas plutogfx_canvas_t;
 typedef plutogfx_canvas_t plutobook_canvas_t;
 
+/**
+ * @brief Destroys a canvas. A PDF canvas is finished first if `plutobook_pdf_canvas_finish` has not been called.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object, or `NULL`.
+ */
 PLUTOBOOK_API void plutobook_canvas_destroy(plutobook_canvas_t* canvas);
+
+/**
+ * @brief Translates the coordinate system.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param tx The horizontal translation.
+ * @param ty The vertical translation.
+ */
 PLUTOBOOK_API void plutobook_canvas_translate(plutobook_canvas_t* canvas, float tx, float ty);
+
+/**
+ * @brief Scales the coordinate system.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param sx The horizontal scale factor.
+ * @param sy The vertical scale factor.
+ */
 PLUTOBOOK_API void plutobook_canvas_scale(plutobook_canvas_t* canvas, float sx, float sy);
+
+/**
+ * @brief Rotates the coordinate system.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param angle The rotation angle in radians. Positive angles rotate clockwise, since the y-axis points down.
+ */
 PLUTOBOOK_API void plutobook_canvas_rotate(plutobook_canvas_t* canvas, float angle);
+
+/**
+ * @brief Multiplies the current transformation matrix by the given matrix.
+ *
+ * The matrix maps a point (x, y) to (a * x + c * y + e, b * x + d * y + f).
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param a The horizontal scale.
+ * @param b The vertical skew.
+ * @param c The horizontal skew.
+ * @param d The vertical scale.
+ * @param e The horizontal translation.
+ * @param f The vertical translation.
+ */
 PLUTOBOOK_API void plutobook_canvas_transform(plutobook_canvas_t* canvas, float a, float b, float c, float d, float e, float f);
+
+/**
+ * @brief Replaces the current transformation matrix with the given matrix.
+ *
+ * The matrix maps a point (x, y) to (a * x + c * y + e, b * x + d * y + f).
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param a The horizontal scale.
+ * @param b The vertical skew.
+ * @param c The horizontal skew.
+ * @param d The vertical scale.
+ * @param e The horizontal translation.
+ * @param f The vertical translation.
+ */
 PLUTOBOOK_API void plutobook_canvas_set_matrix(plutobook_canvas_t* canvas, float a, float b, float c, float d, float e, float f);
+
+/**
+ * @brief Resets the current transformation matrix to the identity matrix.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ */
 PLUTOBOOK_API void plutobook_canvas_reset_matrix(plutobook_canvas_t* canvas);
+
+/**
+ * @brief Intersects the current clip with a rectangle, given in user units.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param x The x-coordinate of the top-left corner of the rectangle.
+ * @param y The y-coordinate of the top-left corner of the rectangle.
+ * @param width The width of the rectangle.
+ * @param height The height of the rectangle.
+ */
 PLUTOBOOK_API void plutobook_canvas_clip_rect(plutobook_canvas_t* canvas, float x, float y, float width, float height);
+
+/**
+ * @brief Replaces everything inside the current clip with a color.
+ *
+ * The existing content is replaced, not blended with the color, and the current
+ * transformation matrix is ignored. Components range from 0 to 1.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ * @param red The red component.
+ * @param green The green component.
+ * @param blue The blue component.
+ * @param alpha The alpha component.
+ */
 PLUTOBOOK_API void plutobook_canvas_clear_surface(plutobook_canvas_t* canvas, float red, float green, float blue, float alpha);
+
+/**
+ * @brief Saves the current transformation matrix and clip.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ */
 PLUTOBOOK_API void plutobook_canvas_save_state(plutobook_canvas_t* canvas);
+
+/**
+ * @brief Restores the most recently saved transformation matrix and clip.
+ *
+ * @param canvas A pointer to a `plutobook_canvas_t` object.
+ */
 PLUTOBOOK_API void plutobook_canvas_restore_state(plutobook_canvas_t* canvas);
 
+/**
+ * @brief Creates a canvas that renders into an in-memory image, cleared to transparent.
+ *
+ * @param width The width in pixels.
+ * @param height The height in pixels.
+ * @return A new canvas, or `NULL` if the size is invalid or the library was built without cairo.
+ */
 PLUTOBOOK_API plutobook_canvas_t* plutobook_image_canvas_create(int width, int height);
+
+/**
+ * @brief Gets the pixel data of an image canvas.
+ *
+ * Pixels are 32-bit premultiplied ARGB in native byte order (B, G, R, A in memory on
+ * little-endian machines). There are `height` rows, `stride` bytes apart.
+ *
+ * @param canvas A pointer to an image canvas, or `NULL`.
+ * @return A pointer to the first row, or `NULL` if `canvas` is `NULL`.
+ */
 PLUTOBOOK_API const unsigned char* plutobook_image_canvas_get_data(const plutobook_canvas_t* canvas);
+
+/**
+ * @brief Gets the width of an image canvas in pixels.
+ *
+ * @param canvas A pointer to an image canvas.
+ */
 PLUTOBOOK_API int plutobook_image_canvas_get_width(const plutobook_canvas_t* canvas);
+
+/**
+ * @brief Gets the height of an image canvas in pixels.
+ *
+ * @param canvas A pointer to an image canvas.
+ */
 PLUTOBOOK_API int plutobook_image_canvas_get_height(const plutobook_canvas_t* canvas);
+
+/**
+ * @brief Gets the number of bytes between the start of one row and the next.
+ *
+ * @param canvas A pointer to an image canvas.
+ */
 PLUTOBOOK_API int plutobook_image_canvas_get_stride(const plutobook_canvas_t* canvas);
 
+/**
+ * @brief Defines the image formats for encoding.
+ *
+ * WebP is only available if the library was built with WebP support.
+ */
 typedef enum _plutobook_image_format {
     PLUTOBOOK_IMAGE_FORMAT_PNG,
     PLUTOBOOK_IMAGE_FORMAT_JPEG,
     PLUTOBOOK_IMAGE_FORMAT_WEBP
 } plutobook_image_format_t;
 
+/**
+ * @brief Encodes an image canvas and writes it to a file.
+ *
+ * @param canvas A pointer to an image canvas.
+ * @param filename The path of the file to write.
+ * @param format The image format to encode.
+ * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+ * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+ */
 PLUTOBOOK_API bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
     const char* filename, plutobook_image_format_t format, int quality);
 
+/**
+ * @brief Encodes an image canvas and writes it through a callback.
+ *
+ * @param canvas A pointer to an image canvas.
+ * @param write_func The function called with each block of encoded data.
+ * @param closure A user-defined pointer passed to `write_func`.
+ * @param format The image format to encode.
+ * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+ * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+ */
 PLUTOBOOK_API bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
     plutobook_stream_write_func_t write_func, void* closure,
     plutobook_image_format_t format, int quality);
 
+/**
+ * @brief Writes an image canvas to a PNG file. The same as `plutobook_image_canvas_write_to_file` with `PLUTOBOOK_IMAGE_FORMAT_PNG`.
+ */
 PLUTOBOOK_API bool plutobook_image_canvas_write_to_png(const plutobook_canvas_t* canvas, const char* filename);
+
+/**
+ * @brief Writes an image canvas as PNG through a callback. The same as `plutobook_image_canvas_write_to_stream` with `PLUTOBOOK_IMAGE_FORMAT_PNG`.
+ */
 PLUTOBOOK_API bool plutobook_image_canvas_write_to_png_stream(const plutobook_canvas_t* canvas,
     plutobook_stream_write_func_t write_func, void* closure);
 
+/**
+ * @brief Defines the PDF/A conformance profiles.
+ */
 typedef enum _plutobook_pdf_profile {
     PLUTOBOOK_PDF_PROFILE_NONE,
     PLUTOBOOK_PDF_PROFILE_A_2B,
     PLUTOBOOK_PDF_PROFILE_A_3B
 } plutobook_pdf_profile_t;
 
+/**
+ * @brief Creates a canvas that writes a PDF document to a file.
+ *
+ * @param filename The path of the file to write.
+ * @param profile The PDF/A conformance profile.
+ * @return A new canvas, or `NULL` if the file cannot be opened.
+ */
 PLUTOBOOK_API plutobook_canvas_t* plutobook_pdf_canvas_create(const char* filename, plutobook_pdf_profile_t profile);
+
+/**
+ * @brief Creates a canvas that writes a PDF document through callbacks.
+ *
+ * @param write_func The function called with each block of PDF data.
+ * @param close_func The function called once the document is finished, or `NULL`.
+ * @param closure A user-defined pointer passed to both functions.
+ * @param profile The PDF/A conformance profile.
+ * @return A new canvas, or `NULL` on failure.
+ */
 PLUTOBOOK_API plutobook_canvas_t* plutobook_pdf_canvas_create_for_stream(plutobook_stream_write_func_t write_func,
     plutobook_stream_close_func_t close_func, void* closure, plutobook_pdf_profile_t profile);
 
+/**
+ * @brief Begins a new page, ending the current page first if one is open.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ * @param size The size of the page.
+ * @param resolution The number of user units per inch. 96 makes one unit one CSS pixel.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_begin_page(plutobook_canvas_t* canvas, plutobook_page_size_t size, int resolution);
+
+/**
+ * @brief Ends the current page.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_end_page(plutobook_canvas_t* canvas);
+
+/**
+ * @brief Ends the current page, writes the rest of the document and closes the output.
+ *
+ * Nothing drawn after this is written.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas);
 
+/**
+ * @brief Defines the PDF document metadata fields.
+ */
 typedef enum _plutobook_pdf_metadata {
     PLUTOBOOK_PDF_METADATA_TITLE,
     PLUTOBOOK_PDF_METADATA_AUTHOR,
@@ -251,8 +479,34 @@ typedef enum _plutobook_pdf_metadata {
     PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE
 } plutobook_pdf_metadata_t;
 
+/**
+ * @brief Sets a metadata field of the PDF document.
+ *
+ * Metadata is written when the document is finished, so it can be set at any time before.
+ * `PLUTOBOOK_PDF_METADATA_CREATION_DATE` and `PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE` are in
+ * ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z" for UTC or a "+hh:mm" or
+ * "-hh:mm" offset.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ * @param meta The metadata field to set.
+ * @param value The value of the field, or `NULL` to remove it.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas, plutobook_pdf_metadata_t meta, const char* value);
+
+/**
+ * @brief Sets the compression level for content streams.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ * @param level From 0 (no compression) to 9 (smallest output), or -1 for zlib's default.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_set_compression_level(plutobook_canvas_t* canvas, int level);
+
+/**
+ * @brief Sets the quality for images re-encoded as JPEG.
+ *
+ * @param canvas A pointer to a PDF canvas.
+ * @param quality From 1 to 100.
+ */
 PLUTOBOOK_API void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int quality);
 
 /**
@@ -479,8 +733,9 @@ PLUTOBOOK_API void plutobook_clear_content(plutobook_t* book);
 /**
  * @brief Sets the metadata of the PDF document.
  *
- * The `PDF_METADATA_CREATION_DATE` and `PDF_METADATA_MODIFICATION_DATE` values must be in ISO-8601 format: YYYY-MM-DDThh:mm:ss.
- * An optional timezone of the form "[+/-]hh:mm" or "Z" for UTC time can be appended. All other metadata values can be any string.
+ * `PLUTOBOOK_PDF_METADATA_CREATION_DATE` and `PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE` are in ISO-8601 format,
+ * YYYY-MM-DDThh:mm:ss, optionally followed by "Z" for UTC or a "+hh:mm" or "-hh:mm" offset.
+ * All other fields can be any string.
  *
  * @param book A pointer to a `plutobook_t` object.
  * @param metadata The metadata field to set.
@@ -594,7 +849,7 @@ PLUTOBOOK_API bool plutobook_load_url(plutobook_t* book, const char* url, const 
  * @param base_url The base URL for resolving relative URLs.
  * @return `true` on success, or `false` on failure.
  */
-PLUTOBOOK_API bool plutobook_load_data(plutobook_t* book, const char* data, unsigned int length,
+PLUTOBOOK_API bool plutobook_load_data(plutobook_t* book, const void* data, unsigned int length,
     const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url);
 
 /**
@@ -610,7 +865,7 @@ PLUTOBOOK_API bool plutobook_load_data(plutobook_t* book, const char* data, unsi
  * @param base_url The base URL for resolving relative URLs.
  * @return `true` on success, or `false` on failure.
  */
-PLUTOBOOK_API bool plutobook_load_image(plutobook_t* book, const char* data, unsigned int length,
+PLUTOBOOK_API bool plutobook_load_image(plutobook_t* book, const void* data, unsigned int length,
     const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url);
 
 /**
@@ -694,21 +949,21 @@ PLUTOBOOK_API bool plutobook_write_to_pdf_range(const plutobook_t* book, const c
     unsigned int page_start, unsigned int page_end, int page_step);
 
 /**
- * @brief Writes the entire document to a PDF stream using a callback function.
+ * @brief Writes the entire document to a PDF through a callback.
  *
  * @param book A pointer to a `plutobook_t` object.
- * @param callback A callback function used for writing the PDF stream.
- * @param closure A user-defined pointer passed to the callback function for additional data.
+ * @param write_func The function called with each block of PDF data.
+ * @param closure A user-defined pointer passed to `write_func`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutobook_stream_write_func_t write_func, void* closure);
 
 /**
- * @brief Writes a specified range of pages from the document to a PDF stream using a callback function.
+ * @brief Writes a range of pages from the document to a PDF through a callback.
  *
  * @param book A pointer to a `plutobook_t` object.
- * @param callback A callback function used for writing the PDF stream.
- * @param closure A user-defined pointer passed to the callback function for additional data.
+ * @param write_func The function called with each block of PDF data.
+ * @param closure A user-defined pointer passed to `write_func`.
  * @param page_start The first page in the range to be written (inclusive).
  * @param page_end The last page in the range to be written (inclusive).
  * @param page_step The increment used to advance through the pages in the range.
@@ -717,13 +972,42 @@ PLUTOBOOK_API bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutob
 PLUTOBOOK_API bool plutobook_write_to_pdf_stream_range(const plutobook_t* book,
     plutobook_stream_write_func_t write_func, void* closure, unsigned int page_start, unsigned int page_end, int page_step);
 
+/**
+ * @brief Renders the whole document, unpaginated, to an image file.
+ *
+ * If `width` and `height` are both 0 or less, the image is the document's size in CSS
+ * pixels. If only one is given, the other keeps the document's aspect ratio. If both
+ * are given, the document is stretched to fit.
+ *
+ * @param book A pointer to a `plutobook_t` object.
+ * @param filename The path of the image file to write.
+ * @param width The image width in pixels, or 0 or less to work it out.
+ * @param height The image height in pixels, or 0 or less to work it out.
+ * @param format The image format to encode.
+ * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+ * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+ */
 PLUTOBOOK_API bool plutobook_write_to_image(const plutobook_t* book, const char* filename,
     int width, int height, plutobook_image_format_t format, int quality);
+
+/**
+ * @brief Renders the whole document to an image written through a callback. See `plutobook_write_to_image`.
+ *
+ * @param write_func The function called with each block of encoded data.
+ * @param closure A user-defined pointer passed to `write_func`.
+ */
 PLUTOBOOK_API bool plutobook_write_to_image_stream(const plutobook_t* book,
     plutobook_stream_write_func_t write_func, void* closure,
     int width, int height, plutobook_image_format_t format, int quality);
 
+/**
+ * @brief Renders the whole document to a PNG file. The same as `plutobook_write_to_image` with `PLUTOBOOK_IMAGE_FORMAT_PNG`.
+ */
 PLUTOBOOK_API bool plutobook_write_to_png(const plutobook_t* book, const char* filename, int width, int height);
+
+/**
+ * @brief Renders the whole document as PNG through a callback. The same as `plutobook_write_to_image_stream` with `PLUTOBOOK_IMAGE_FORMAT_PNG`.
+ */
 PLUTOBOOK_API bool plutobook_write_to_png_stream(const plutobook_t* book,
     plutobook_stream_write_func_t write_func, void* closure, int width, int height);
 

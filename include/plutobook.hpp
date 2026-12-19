@@ -737,6 +737,8 @@ protected:
 
 /**
  * @brief Defines the image formats for encoding.
+ *
+ * WebP is only available if the library was built with WebP support.
  */
 enum class ImageFormat {
     Png = PLUTOBOOK_IMAGE_FORMAT_PNG,

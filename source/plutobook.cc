@@ -628,14 +628,14 @@ bool plutobook_load_url(plutobook_t* book, const char* url, const char* user_sty
     return book->loadUrl(url, user_style, user_script);
 }
 
-bool plutobook_load_data(plutobook_t* book, const char* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
+bool plutobook_load_data(plutobook_t* book, const void* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
 {
-    return book->loadData(data, size, mime_type, text_encoding, user_style, user_script, base_url);
+    return book->loadData(static_cast<const char*>(data), size, mime_type, text_encoding, user_style, user_script, base_url);
 }
 
-bool plutobook_load_image(plutobook_t* book, const char* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
+bool plutobook_load_image(plutobook_t* book, const void* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
 {
-    return book->loadImage(data, size, mime_type, text_encoding, user_style, user_script, base_url);
+    return book->loadImage(static_cast<const char*>(data), size, mime_type, text_encoding, user_style, user_script, base_url);
 }
 
 bool plutobook_load_xml(plutobook_t* book, const char* data, int length, const char* user_style, const char* user_script, const char* base_url)
