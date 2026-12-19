@@ -108,7 +108,8 @@ void plutogfx_output_stream_destroy(plutogfx_output_stream_t* stream)
 {
     if(stream == NULL)
         return;
-    plutogfx_output_stream_close(stream);
+    if(!stream->closed && stream->close_func)
+        stream->close_func(stream->closure);
     free(stream);
 }
 
