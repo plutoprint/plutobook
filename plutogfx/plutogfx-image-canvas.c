@@ -766,14 +766,6 @@ static const plutogfx_canvas_backend_t image_canvas_backend = {
     NULL
 };
 
-static bool check_cairo_status(cairo_status_t status)
-{
-    if(status == CAIRO_STATUS_SUCCESS)
-        return true;
-    plutogfx_set_error_message("cairo error: %s", cairo_status_to_string(status));
-    return false;
-}
-
 plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height)
 {
     plutogfx_image_t* image = plutogfx_image_create(width, height);
@@ -784,7 +776,10 @@ plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height)
     cairo_surface_t* surface = create_image_surface(image);
     cairo_t* cairo = cairo_create(surface);
     cairo_surface_destroy(surface);
-    if(!check_cairo_status(cairo_status(cairo))) {
+
+    cairo_status_t status = cairo_status(cairo);
+    if(status != CAIRO_STATUS_SUCCESS) {
+        plutogfx_set_error_message("cairo error: %s", cairo_status_to_string(status));
         cairo_destroy(cairo);
         plutogfx_image_destroy(image);
         return NULL;
