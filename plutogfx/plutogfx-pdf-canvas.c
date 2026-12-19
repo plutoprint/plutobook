@@ -20,12 +20,12 @@ PLUTOGFX_ARRAY_TYPEDEF(pdf_named_dest_t, pdf_named_dest_array_t);
 
 typedef struct {
     int object;
-    plutogfx_blend_mode_t mode : 16;
+    plutogfx_blend_mode_t blend_mode : 16;
     unsigned char alpha;
     bool stroke;
-} pdf_gstate_entry_t;
+} pdf_alpha_blend_entry_t;
 
-PLUTOGFX_ARRAY_TYPEDEF(pdf_gstate_entry_t, pdf_gstate_entry_array_t);
+PLUTOGFX_ARRAY_TYPEDEF(pdf_alpha_blend_entry_t, pdf_alpha_blend_entry_array_t);
 
 typedef struct {
     plutogfx_image_t* image;
@@ -81,7 +81,7 @@ typedef struct {
     pdf_target_t* target;
 
     pdf_named_dest_array_t named_dests;
-    pdf_gstate_entry_array_t gstate_entries;
+    pdf_alpha_blend_entry_array_t alpha_blend_entries;
     pdf_image_entry_array_t image_entries;
     pdf_picture_entry_array_t picture_entries;
 
@@ -170,7 +170,7 @@ static void pdf_canvas_destroy(void* closure)
     for(int i = 0; i < canvas->named_dests.size; i++)
         free(canvas->named_dests.data[i].anchor_name);
     plutogfx_array_destroy(&canvas->named_dests);
-    plutogfx_array_destroy(&canvas->gstate_entries);
+    plutogfx_array_destroy(&canvas->alpha_blend_entries);
     for(int i = 0; i < canvas->image_entries.size; i++)
         plutogfx_image_destroy(canvas->image_entries.data[i].image);
     plutogfx_array_destroy(&canvas->image_entries);
@@ -535,17 +535,17 @@ static const char* to_pdf_blend_mode(plutogfx_blend_mode_t mode)
 }
 
 static int pdf_canvas_add_alpha_blend_gstate(plutogfx_pdf_canvas_t* canvas,
-    float opacity, plutogfx_blend_mode_t mode, bool stroke)
+    float opacity, plutogfx_blend_mode_t blend_mode, bool stroke)
 {
     unsigned char alpha = lroundf(opacity * 255.f);
-    if(alpha == 255 && mode == PLUTOGFX_BLEND_MODE_NORMAL) {
+    if(alpha == 255 && blend_mode == PLUTOGFX_BLEND_MODE_NORMAL) {
         return 0;
     }
 
     int gstate = 0;
-    for(int i = 0; i < canvas->gstate_entries.size; i++) {
-        const pdf_gstate_entry_t* entry = &canvas->gstate_entries.data[i];
-        if(entry->mode == mode && entry->alpha == alpha && entry->stroke == stroke) {
+    for(int i = 0; i < canvas->alpha_blend_entries.size; i++) {
+        const pdf_alpha_blend_entry_t* entry = &canvas->alpha_blend_entries.data[i];
+        if(entry->blend_mode == blend_mode && entry->alpha == alpha && entry->stroke == stroke) {
             gstate = entry->object;
             break;
         }
@@ -558,20 +558,20 @@ static int pdf_canvas_add_alpha_blend_gstate(plutogfx_pdf_canvas_t* canvas,
                                       "/%s %g\n",
                                       stroke ? "CA" : "ca",
                                       alpha / 255.0);
-        if(mode != PLUTOGFX_BLEND_MODE_NORMAL)
-            plutogfx_output_stream_printf(canvas->output, "/BM /%s\n", to_pdf_blend_mode(mode));
+        if(blend_mode != PLUTOGFX_BLEND_MODE_NORMAL)
+            plutogfx_output_stream_printf(canvas->output, "/BM /%s\n", to_pdf_blend_mode(blend_mode));
         plutogfx_output_stream_printf(canvas->output, ">>\n");
         pdf_canvas_end_object(canvas);
 
-        if(canvas->gstate_entries.size == 256)
-            plutogfx_array_clear(&canvas->gstate_entries);
-        plutogfx_array_ensure(&canvas->gstate_entries, 1);
-        pdf_gstate_entry_t* entry = plutogfx_array_end(&canvas->gstate_entries);
+        if(canvas->alpha_blend_entries.size == 256)
+            plutogfx_array_clear(&canvas->alpha_blend_entries);
+        plutogfx_array_ensure(&canvas->alpha_blend_entries, 1);
+        pdf_alpha_blend_entry_t* entry = plutogfx_array_end(&canvas->alpha_blend_entries);
         entry->object = gstate;
-        entry->mode = mode;
+        entry->blend_mode = blend_mode;
         entry->alpha = alpha;
         entry->stroke = stroke;
-        canvas->gstate_entries.size += 1;
+        canvas->alpha_blend_entries.size += 1;
     } else {
         const plutogfx_int_array_t* gstates = &canvas->target->resources.gstates;
         for(int i = 0; i < gstates->size; i++) {
@@ -2121,7 +2121,7 @@ static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, pl
     plutogfx_pdf_canvas_t* canvas = malloc(sizeof(plutogfx_pdf_canvas_t));
     plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_PDF, &PLUTOGFX_EMPTY_RECT, &pdf_canvas_backend);
     plutogfx_array_init(&canvas->named_dests);
-    plutogfx_array_init(&canvas->gstate_entries);
+    plutogfx_array_init(&canvas->alpha_blend_entries);
     plutogfx_array_init(&canvas->image_entries);
     plutogfx_array_init(&canvas->picture_entries);
     plutogfx_array_init(&canvas->xref_positions);
