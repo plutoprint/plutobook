@@ -473,9 +473,21 @@ static int pdf_canvas_add_inverted_luminosity_gstate(plutogfx_pdf_canvas_t* canv
     return pdf_canvas_add_soft_mask_gstate(canvas, mask, PLUTOGFX_MASK_TYPE_LUMINANCE, true);
 }
 
+static void pdf_canvas_add_form_resource(plutogfx_pdf_canvas_t* canvas, int form)
+{
+    plutogfx_int_array_t* forms = &canvas->target->resources.forms;
+    for(int i = 0; i < forms->size; i++) {
+        if(forms->data[i] == form) {
+            return;
+        }
+    }
+
+    plutogfx_array_push(forms, form);
+}
+
 static void pdf_canvas_draw_form(plutogfx_pdf_canvas_t* canvas, int form, int gstate, int mask_gstate)
 {
-    plutogfx_array_push(&canvas->target->resources.forms, form);
+    pdf_canvas_add_form_resource(canvas, form);
     plutogfx_output_stream_printf(canvas->target->stream, "q\n");
     if(gstate)
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
@@ -1624,18 +1636,6 @@ static void pdf_canvas_write_glyph_run(plutogfx_pdf_canvas_t* canvas, const plut
     }
 
     write_pdf_text_glyphs(stream, subset, glyphs + pending, glyph_run->num_glyphs - pending, size, slant, &pen);
-}
-
-static void pdf_canvas_add_form_resource(plutogfx_pdf_canvas_t* canvas, int form)
-{
-    plutogfx_int_array_t* forms = &canvas->target->resources.forms;
-    for(int i = 0; i < forms->size; i++) {
-        if(forms->data[i] == form) {
-            return;
-        }
-    }
-
-    plutogfx_array_push(forms, form);
 }
 
 static int pdf_canvas_write_color_glyph_form(plutogfx_pdf_canvas_t* canvas, const plutogfx_unscaled_font_t* unscaled, uint32_t glyph)
