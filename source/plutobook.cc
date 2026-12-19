@@ -198,7 +198,10 @@ void plutobook_canvas_restore_state(plutobook_canvas_t* canvas)
 
 plutobook_canvas_t* plutobook_image_canvas_create(int width, int height)
 {
-    return plutogfx_image_canvas_create(width, height);
+    auto canvas = plutogfx_image_canvas_create(width, height);
+    if(canvas == nullptr)
+        plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    return canvas;
 }
 
 const unsigned char* plutobook_image_canvas_get_data(const plutobook_canvas_t* canvas)
@@ -232,18 +235,30 @@ int plutobook_image_canvas_get_stride(const plutobook_canvas_t* canvas)
 bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
     const char* filename, plutobook_image_format_t format, int quality)
 {
-    if(canvas == nullptr)
+    if(canvas == nullptr) {
+        plutobook_set_error_message("canvas error: canvas is null");
         return false;
-    return plutogfx_image_canvas_write_to_file(canvas, filename, (plutogfx_image_format_t)(format), quality);
+    }
+
+    if(plutogfx_image_canvas_write_to_file(canvas, filename, (plutogfx_image_format_t)(format), quality))
+        return true;
+    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    return false;
 }
 
 bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
     plutobook_stream_write_func_t write_func, void* closure,
     plutobook_image_format_t format, int quality)
 {
-    if(canvas == nullptr)
+    if(canvas == nullptr) {
+        plutobook_set_error_message("canvas error: canvas is null");
         return false;
-    return plutogfx_image_canvas_write_to_stream(canvas, write_func, closure, (plutogfx_image_format_t)(format), quality);
+    }
+
+    if(plutogfx_image_canvas_write_to_stream(canvas, write_func, closure, (plutogfx_image_format_t)(format), quality))
+        return true;
+    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    return false;
 }
 
 bool plutobook_image_canvas_write_to_png(const plutobook_canvas_t* canvas, const char* filename)
