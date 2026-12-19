@@ -163,58 +163,66 @@ static void image_canvas_render_picture(plutogfx_image_canvas_t* canvas, cairo_s
     canvas->cairo = cairo;
 }
 
-static cairo_pattern_t* image_canvas_mask_layer(plutogfx_image_canvas_t* canvas, cairo_pattern_t* layer,
+static void image_canvas_mask_layer(plutogfx_image_canvas_t* canvas,
     const plutogfx_matrix_t* matrix, const plutogfx_composite_t* composite)
 {
     double x1, y1, x2, y2;
-    cairo_identity_matrix(canvas->cairo);
     cairo_clip_extents(canvas->cairo, &x1, &y1, &x2, &y2);
 
     const int x = (int)floor(x1);
     const int y = (int)floor(y1);
     const int w = (int)ceil(x2) - x;
     const int h = (int)ceil(y2) - y;
-    if(w <= 0 || h <= 0)
-        return layer;
-    cairo_surface_t* mask = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    if(w <= 0 || h <= 0) {
+        return;
+    }
+
+    const bool luminance = composite->mask_type == PLUTOGFX_MASK_TYPE_LUMINANCE;
+    cairo_surface_t* mask = cairo_image_surface_create(luminance ? CAIRO_FORMAT_ARGB32 : CAIRO_FORMAT_A8, w, h);
     cairo_surface_set_device_offset(mask, -x, -y);
 
     const plutogfx_rect_t extents = PLUTOGFX_MAKE_RECT(x, y, w, h);
     image_canvas_render_picture(canvas, mask, composite->mask, matrix, &extents, 1.f);
 
-    cairo_surface_flush(mask);
-    if(composite->mask_type == PLUTOGFX_MASK_TYPE_LUMINANCE)
+    if(luminance) {
+        cairo_surface_flush(mask);
         luminance_to_alpha(mask);
-    cairo_surface_mark_dirty(mask);
+        cairo_surface_mark_dirty(mask);
+    }
 
-    cairo_push_group(canvas->cairo);
-    cairo_set_source(canvas->cairo, layer);
-    cairo_mask_surface(canvas->cairo, mask, 0, 0);
-    cairo_pattern_t* masked = cairo_pop_group(canvas->cairo);
-
+    cairo_set_source_surface(canvas->cairo, mask, 0, 0);
+    cairo_set_operator(canvas->cairo, CAIRO_OPERATOR_DEST_IN);
+    cairo_paint(canvas->cairo);
     cairo_surface_destroy(mask);
-    cairo_pattern_destroy(layer);
-    return masked;
+}
+
+static void image_canvas_reduce_layer_by_alpha(plutogfx_image_canvas_t* canvas, float opacity)
+{
+    cairo_set_source_rgba(canvas->cairo, 0, 0, 0, opacity);
+    cairo_set_operator(canvas->cairo, CAIRO_OPERATOR_DEST_IN);
+    cairo_paint(canvas->cairo);
 }
 
 static void image_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* state,
     const plutogfx_composite_t* composite)
 {
     plutogfx_image_canvas_t* canvas = closure;
-    cairo_pattern_t* layer = cairo_pop_group(canvas->cairo);
-    if(composite->mask)
-        layer = image_canvas_mask_layer(canvas, layer, &state->matrix, composite);
+
+    cairo_identity_matrix(canvas->cairo);
+    cairo_reset_clip(canvas->cairo);
+    if(composite->mask) {
+        image_canvas_mask_layer(canvas, &state->matrix, composite);
+    }
 
     float opacity = composite->opacity;
-    if(composite->op == PLUTOGFX_COMPOSITE_OPERATOR_SRC && opacity < 1.f) {
-        cairo_push_group(canvas->cairo);
-        cairo_set_source(canvas->cairo, layer);
-        cairo_paint_with_alpha(canvas->cairo, opacity);
-        cairo_pattern_destroy(layer);
-        layer = cairo_pop_group(canvas->cairo);
+    if(composite->op == PLUTOGFX_COMPOSITE_OPERATOR_CLEAR) {
+        opacity = 1.f;
+    } else if(composite->op == PLUTOGFX_COMPOSITE_OPERATOR_SRC && opacity < 1.f) {
+        image_canvas_reduce_layer_by_alpha(canvas, opacity);
         opacity = 1.f;
     }
 
+    cairo_pattern_t* layer = cairo_pop_group(canvas->cairo);
     cairo_restore(canvas->cairo);
 
     cairo_save(canvas->cairo);
@@ -351,21 +359,25 @@ static cairo_surface_t* create_image_surface(plutogfx_image_t* image)
         image->width, image->height, image->stride);
 }
 
+static cairo_surface_t* reduce_surface_by_alpha(cairo_surface_t* surface, float opacity)
+{
+    const int width = cairo_image_surface_get_width(surface);
+    const int height = cairo_image_surface_get_height(surface);
+    cairo_surface_t* alpha_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+    cairo_t* cairo = cairo_create(alpha_surface);
+    cairo_set_source_surface(cairo, surface, 0, 0);
+    cairo_set_operator(cairo, CAIRO_OPERATOR_SOURCE);
+    cairo_paint_with_alpha(cairo, opacity);
+    cairo_destroy(cairo);
+    cairo_surface_destroy(surface);
+    return alpha_surface;
+}
+
 static cairo_pattern_t* create_image_pattern(const plutogfx_image_shader_t* shader, float opacity)
 {
     cairo_surface_t* surface = create_image_surface(shader->image);
-    if(opacity < 1.f) {
-        const int width = cairo_image_surface_get_width(surface);
-        const int height = cairo_image_surface_get_height(surface);
-        cairo_surface_t* alpha_surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
-        cairo_t* cairo = cairo_create(alpha_surface);
-        cairo_set_source_surface(cairo, surface, 0, 0);
-        cairo_set_operator(cairo, CAIRO_OPERATOR_SOURCE);
-        cairo_paint_with_alpha(cairo, opacity);
-        cairo_destroy(cairo);
-        cairo_surface_destroy(surface);
-        surface = alpha_surface;
-    }
+    if(opacity < 1.f)
+        surface = reduce_surface_by_alpha(surface, opacity);
 
     cairo_pattern_t* pattern = cairo_pattern_create_for_surface(surface);
     cairo_surface_destroy(surface);
