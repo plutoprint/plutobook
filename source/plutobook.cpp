@@ -44,10 +44,9 @@ bool FileOutputStream::write(const char* data, size_t length)
     return m_file && length == fwrite(data, 1, length, m_file.get());
 }
 
-static bool stream_write_func(void* closure, const unsigned char* data, unsigned int length)
+static bool stream_write_func(void* closure, const void* data, unsigned int length)
 {
-    auto output = static_cast<OutputStream*>(closure);
-    return output->write((char*)(data), length);
+    return static_cast<OutputStream*>(closure)->write(static_cast<const char*>(data), length);
 }
 
 Canvas::~Canvas()
@@ -271,13 +270,13 @@ ResourceData::ResourceData(const char* content, size_t contentLength, const std:
 }
 
 ResourceData::ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding,
-    plutobook_resource_destroy_func_t destroyFunc, void* closure)
+    plutobook_destroy_func_t destroyFunc, void* closure)
     : m_resource(plutobook_resource_data_create_without_copy(content, contentLength, mimeType.data(), textEncoding.data(), destroyFunc, closure))
 {
 }
 
 ResourceData::ResourceData(const ResourceData& resource)
-    : m_resource(plutobook_resource_data_reference(resource.get()))
+    : m_resource(plutobook_resource_data_reference(resource.m_resource))
 {
 }
 
@@ -292,20 +291,20 @@ ResourceData& ResourceData::operator=(const ResourceData& resource)
     return *this;
 }
 
-ResourceData& ResourceData::operator=(ResourceData&& resource)
+ResourceData& ResourceData::operator=(ResourceData&& resource) noexcept
 {
     ResourceData(std::move(resource)).swap(*this);
     return *this;
 }
 
-void ResourceData::swap(ResourceData& resource)
+void ResourceData::swap(ResourceData& resource) noexcept
 {
     std::swap(m_resource, resource.m_resource);
 }
 
 const char* ResourceData::content() const
 {
-    return plutobook_resource_data_get_content(m_resource);
+    return static_cast<const char*>(plutobook_resource_data_get_content(m_resource));
 }
 
 size_t ResourceData::contentLength() const
@@ -323,7 +322,7 @@ std::string_view ResourceData::textEncoding() const
     return plutobook_resource_data_get_text_encoding(m_resource);
 }
 
-plutobook_resource_data_t* ResourceData::release()
+plutobook_resource_data_t* ResourceData::release() noexcept
 {
     return std::exchange(m_resource, nullptr);
 }

@@ -186,7 +186,7 @@ typedef struct _plutobook_page_margins {
 #define PLUTOBOOK_PAGE_MARGINS_MODERATE PLUTOBOOK_MAKE_PAGE_MARGINS(72, 54, 72, 54)
 #define PLUTOBOOK_PAGE_MARGINS_WIDE PLUTOBOOK_MAKE_PAGE_MARGINS(72, 144, 72, 144)
 
-typedef bool (*plutobook_stream_write_func_t)(void* closure, const unsigned char* data, unsigned int length);
+typedef bool (*plutobook_stream_write_func_t)(void* closure, const void* data, unsigned int length);
 typedef bool (*plutobook_stream_close_func_t)(void* closure);
 
 typedef struct _plutogfx_canvas plutogfx_canvas_t;
@@ -216,12 +216,16 @@ typedef enum _plutobook_image_format {
     PLUTOBOOK_IMAGE_FORMAT_WEBP
 } plutobook_image_format_t;
 
-bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
+PLUTOBOOK_API bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
     const char* filename, plutobook_image_format_t format, int quality);
 
-bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
+PLUTOBOOK_API bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
     plutobook_stream_write_func_t write_func, void* closure,
     plutobook_image_format_t format, int quality);
+
+PLUTOBOOK_API bool plutobook_image_canvas_write_to_png(const plutobook_canvas_t* canvas, const char* filename);
+PLUTOBOOK_API bool plutobook_image_canvas_write_to_png_stream(const plutobook_canvas_t* canvas,
+    plutobook_stream_write_func_t write_func, void* closure);
 
 typedef enum _plutobook_pdf_profile {
     PLUTOBOOK_PDF_PROFILE_NONE,
@@ -252,101 +256,99 @@ PLUTOBOOK_API void plutobook_pdf_canvas_set_compression_level(plutobook_canvas_t
 PLUTOBOOK_API void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int quality);
 
 /**
- * @brief A callback function type for resource data destruction.
+ * @brief A callback that releases user data.
  *
- * @param data A pointer to the resource data to be destroyed.
+ * @param closure The user-defined pointer given with the callback.
  */
-typedef void (*plutobook_resource_destroy_func_t)(void* data);
+typedef void (*plutobook_destroy_func_t)(void* closure);
 
 /**
- * @brief A structure representing the resource data.
+ * @brief A reference-counted block of resource content with its MIME type and text encoding.
  */
 typedef struct _plutobook_resource_data plutobook_resource_data_t;
 
 /**
- * @brief Creates a new `plutobook_resource_data_t` object by copying the provided content.
+ * @brief Creates resource data by copying the provided content.
  *
  * @param content The content of the resource.
  * @param content_length The length of the content in bytes.
- * @param mime_type The MIME type of the content.
- * @param text_encoding The text encoding used for the content.
- * @return A pointer to a newly created `plutobook_resource_data_t` object, or `NULL` on failure.
+ * @param mime_type The MIME type of the content, or `NULL`.
+ * @param text_encoding The text encoding of the content, or `NULL`.
+ * @return A new `plutobook_resource_data_t` object, or `NULL` on failure.
  */
-PLUTOBOOK_API plutobook_resource_data_t* plutobook_resource_data_create(const char* content, unsigned int content_length,
+PLUTOBOOK_API plutobook_resource_data_t* plutobook_resource_data_create(const void* content, unsigned int content_length,
     const char* mime_type, const char* text_encoding);
 
 /**
- * @brief Creates a new `plutobook_resource_data_t` object using the provided content "as is", and uses the
- * `destroy_callback` to free the resource when it's no longer needed.
+ * @brief Creates resource data that uses the provided content without copying it.
+ *
+ * `content` must stay valid until `destroy_func` is called with `closure`, which happens
+ * when the last reference is destroyed. If creation fails, `destroy_func` is called
+ * before this function returns.
  *
  * @param content The content of the resource.
  * @param content_length The length of the content in bytes.
- * @param mime_type The MIME type of the content.
- * @param text_encoding The text encoding used for the content.
- * @param destroy_callback A callback function that will be called to free the resource when it's no longer needed.
- * @param closure A user-defined pointer that will be passed to the `destroy_callback` when called.
- * @return A pointer to a newly created `plutobook_resource_data_t` object, or `NULL` on failure.
+ * @param mime_type The MIME type of the content, or `NULL`.
+ * @param text_encoding The text encoding of the content, or `NULL`.
+ * @param destroy_func Called with `closure` to release the content, or `NULL`.
+ * @param closure A user-defined pointer passed to `destroy_func`.
+ * @return A new `plutobook_resource_data_t` object, or `NULL` on failure.
  */
-PLUTOBOOK_API plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const char* content, unsigned int content_length,
-    const char* mime_type, const char* text_encoding, plutobook_resource_destroy_func_t destroy_func, void* closure);
+PLUTOBOOK_API plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const void* content, unsigned int content_length,
+    const char* mime_type, const char* text_encoding, plutobook_destroy_func_t destroy_func, void* closure);
 
 /**
- * @brief Increases the reference count of a resource data object.
+ * @brief Adds a reference to resource data.
  *
- * This function returns a reference to the given `plutobook_resource_data_t` object, incrementing its reference count.
- * This is useful for managing the lifetime of resource data objects in a reference-counted system.
- *
- * @param resource A pointer to the `plutobook_resource_data_t` object to reference.
- * @return A pointer to the referenced `plutobook_resource_data_t` object.
+ * @param resource A pointer to a `plutobook_resource_data_t` object, or `NULL`.
+ * @return `resource`.
  */
 PLUTOBOOK_API plutobook_resource_data_t* plutobook_resource_data_reference(plutobook_resource_data_t* resource);
 
 /**
- * @brief Destroys a resource data object and frees its associated memory.
+ * @brief Removes a reference to resource data, and frees it when the last reference is removed.
  *
- * This function decreases the reference count of the `plutobook_resource_data_t` object, and if the reference count
- * drops to zero, the resource is destroyed and its memory is freed.
- *
- * @param resource A pointer to the `plutobook_resource_data_t` object to destroy.
+ * @param resource A pointer to a `plutobook_resource_data_t` object, or `NULL`.
  */
 PLUTOBOOK_API void plutobook_resource_data_destroy(plutobook_resource_data_t* resource);
 
 /**
- * @brief Gets the current reference count of a resource data object.
+ * @brief Gets the number of references to resource data.
  *
- * This function returns the number of references to the `plutobook_resource_data_t` object, helping manage the
- * object's lifetime and determine if it can be safely destroyed.
- *
- * @param resource A pointer to the `plutobook_resource_data_t` object.
- * @return The current reference count of the `plutobook_resource_data_t` object.
+ * @param resource A pointer to a `plutobook_resource_data_t` object.
+ * @return The reference count, or 0 if `resource` is `NULL`.
  */
 PLUTOBOOK_API unsigned int plutobook_resource_data_get_reference_count(const plutobook_resource_data_t* resource);
 
 /**
- * @brief Retrieves the content of the resource.
+ * @brief Gets the content of the resource.
+ *
  * @param resource A pointer to a `plutobook_resource_data_t` object.
  * @return The content of the resource.
  */
-PLUTOBOOK_API const char* plutobook_resource_data_get_content(const plutobook_resource_data_t* resource);
+PLUTOBOOK_API const void* plutobook_resource_data_get_content(const plutobook_resource_data_t* resource);
 
 /**
- * @brief Retrieves the length of the resource content.
+ * @brief Gets the length of the resource content.
+ *
  * @param resource A pointer to a `plutobook_resource_data_t` object.
- * @return The length of the resource content in bytes.
+ * @return The length of the content in bytes.
  */
 PLUTOBOOK_API unsigned int plutobook_resource_data_get_content_length(const plutobook_resource_data_t* resource);
 
 /**
- * @brief Retrieves the MIME type of the resource content.
+ * @brief Gets the MIME type of the resource content.
+ *
  * @param resource A pointer to a `plutobook_resource_data_t` object.
- * @return The MIME type of the resource content.
+ * @return The MIME type, or an empty string if none was given.
  */
 PLUTOBOOK_API const char* plutobook_resource_data_get_mime_type(const plutobook_resource_data_t* resource);
 
 /**
- * @brief Retrieves the text encoding used for the resource content.
+ * @brief Gets the text encoding of the resource content.
+ *
  * @param resource A pointer to a `plutobook_resource_data_t` object.
- * @return The text encoding used for the resource content.
+ * @return The text encoding, or an empty string if none was given.
  */
 PLUTOBOOK_API const char* plutobook_resource_data_get_text_encoding(const plutobook_resource_data_t* resource);
 
@@ -699,7 +701,7 @@ PLUTOBOOK_API bool plutobook_write_to_pdf_range(const plutobook_t* book, const c
  * @param closure A user-defined pointer passed to the callback function for additional data.
  * @return `true` on success, or `false` on failure.
  */
-PLUTOBOOK_API bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutobook_stream_write_func_t callback, void* closure);
+PLUTOBOOK_API bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutobook_stream_write_func_t write_func, void* closure);
 
 /**
  * @brief Writes a specified range of pages from the document to a PDF stream using a callback function.
@@ -713,7 +715,7 @@ PLUTOBOOK_API bool plutobook_write_to_pdf_stream(const plutobook_t* book, plutob
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_write_to_pdf_stream_range(const plutobook_t* book,
-    plutobook_stream_write_func_t callback, void* closure, unsigned int page_start, unsigned int page_end, int page_step);
+    plutobook_stream_write_func_t write_func, void* closure, unsigned int page_start, unsigned int page_end, int page_step);
 
 PLUTOBOOK_API bool plutobook_write_to_image(const plutobook_t* book, const char* filename,
     int width, int height, plutobook_image_format_t format, int quality);
@@ -721,31 +723,31 @@ PLUTOBOOK_API bool plutobook_write_to_image_stream(const plutobook_t* book,
     plutobook_stream_write_func_t write_func, void* closure,
     int width, int height, plutobook_image_format_t format, int quality);
 
+PLUTOBOOK_API bool plutobook_write_to_png(const plutobook_t* book, const char* filename, int width, int height);
+PLUTOBOOK_API bool plutobook_write_to_png_stream(const plutobook_t* book,
+    plutobook_stream_write_func_t write_func, void* closure, int width, int height);
+
 /**
- * @brief Sets a custom resource fetcher callback for the document.
+ * @brief Sets a custom function the book uses to fetch external resources.
+ *
+ * Pass `NULL` as `fetch_func` to use the default fetcher, `plutobook_fetch_url`.
+ * `closure` must stay valid for as long as the book uses this fetcher.
  *
  * @param book A pointer to a `plutobook_t` object.
- * @param callback A function pointer to the custom resource fetch callback.
- * @param closure A pointer to user-defined data to pass to the callback function.
+ * @param fetch_func The function called for each resource URL, or `NULL`.
+ * @param closure A user-defined pointer passed to `fetch_func`.
  */
 PLUTOBOOK_API void plutobook_set_custom_resource_fetcher(plutobook_t* book,
     plutobook_resource_fetch_func_t fetch_func, void* closure);
 
 /**
- * @brief Gets the custom resource fetcher callback set for the document.
+ * @brief Gets the custom function the book uses to fetch external resources.
  *
  * @param book A pointer to a `plutobook_t` object.
- * @return A function pointer to the custom resource fetch callback, or `NULL` if no callback is set.
+ * @param closure If not `NULL`, receives the closure set with the function.
+ * @return The custom fetch function, or `NULL` if the book uses the default fetcher.
  */
-PLUTOBOOK_API plutobook_resource_fetch_func_t plutobook_get_custom_resource_fetch_func(const plutobook_t* book);
-
-/**
- * @brief Gets the user-defined closure data passed to the custom resource fetcher callback.
- *
- * @param book A pointer to a `plutobook_t` object.
- * @return A pointer to the closure data, or `NULL` if no closure is set.
- */
-PLUTOBOOK_API void* plutobook_get_custom_resource_fetch_closure(const plutobook_t* book);
+PLUTOBOOK_API plutobook_resource_fetch_func_t plutobook_get_custom_resource_fetcher(const plutobook_t* book, void** closure);
 
 /**
  * @brief Sets the error message for the current thread.

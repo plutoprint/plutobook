@@ -38,7 +38,7 @@ void plutogfx_clear_error_message(void);
 
 typedef void (*plutogfx_destroy_func_t)(void* closure);
 
-typedef bool (*plutogfx_stream_write_func_t)(void* closure, const uint8_t* data, uint32_t length);
+typedef bool (*plutogfx_stream_write_func_t)(void* closure, const void* data, uint32_t length);
 typedef bool (*plutogfx_stream_close_func_t)(void* closure);
 
 typedef enum {
@@ -47,7 +47,7 @@ typedef enum {
 } plutogfx_file_mode_t;
 
 void* plutogfx_stream_fopen(const char* filename, plutogfx_file_mode_t mode);
-bool plutogfx_stream_fwrite(void* stream, const uint8_t* data, uint32_t length);
+bool plutogfx_stream_fwrite(void* stream, const void* data, uint32_t length);
 bool plutogfx_stream_fclose(void* stream);
 
 bool plutogfx_read_file(const char* filename, uint8_t** data, uint32_t* length);

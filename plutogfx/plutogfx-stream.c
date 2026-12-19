@@ -36,7 +36,7 @@ void* plutogfx_stream_fopen(const char* filename, plutogfx_file_mode_t mode)
     return stream;
 }
 
-bool plutogfx_stream_fwrite(void* stream, const uint8_t* data, uint32_t length)
+bool plutogfx_stream_fwrite(void* stream, const void* data, uint32_t length)
 {
     return length == fwrite(data, 1, length, stream);
 }
@@ -524,7 +524,7 @@ typedef struct {
     plutogfx_byte_array_t content;
 } plutogfx_memory_stream_t;
 
-static bool memory_stream_write(void* closure, const uint8_t* data, uint32_t length)
+static bool memory_stream_write(void* closure, const void* data, uint32_t length)
 {
     plutogfx_memory_stream_t* stream = closure;
     plutogfx_array_append(&stream->content, data, length);

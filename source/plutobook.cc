@@ -246,6 +246,17 @@ bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
     return plutogfx_image_canvas_write_to_stream(canvas, write_func, closure, (plutogfx_image_format_t)(format), quality);
 }
 
+bool plutobook_image_canvas_write_to_png(const plutobook_canvas_t* canvas, const char* filename)
+{
+    return plutobook_image_canvas_write_to_file(canvas, filename, PLUTOBOOK_IMAGE_FORMAT_PNG, 100);
+}
+
+bool plutobook_image_canvas_write_to_png_stream(const plutobook_canvas_t* canvas,
+    plutobook_stream_write_func_t write_func, void* closure)
+{
+    return plutobook_image_canvas_write_to_stream(canvas, write_func, closure, PLUTOBOOK_IMAGE_FORMAT_PNG, 100);
+}
+
 static plutobook_canvas_t* plutobook_init_pdf_canvas(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr) {
@@ -335,57 +346,59 @@ void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int qual
 struct _plutobook_resource_data {
     unsigned int ref_count;
     unsigned int content_length;
-    char* mime_type;
-    char* text_encoding;
-    char* content;
-    plutobook_resource_destroy_func_t destroy_func;
+    const void* content;
+    const char* mime_type;
+    const char* text_encoding;
+    plutobook_destroy_func_t destroy_func;
     void* closure;
 };
 
-static plutobook_resource_data_t* plutobook_resource_data_create_uninitialized(unsigned int content_length, const char* mime_type, const char* text_encoding)
+static plutobook_resource_data_t* plutobook_resource_data_create_internal(const void* content, unsigned int content_length,
+    const char* mime_type, const char* text_encoding, plutobook_destroy_func_t destroy_func, void* closure, bool copy)
 {
-    if(mime_type == nullptr) mime_type = "";
-    if(text_encoding == nullptr) text_encoding = "";
-
+    if(mime_type == nullptr)
+        mime_type = "";
+    if(text_encoding == nullptr)
+        text_encoding = "";
     auto mime_type_length = std::strlen(mime_type) + 1ul;
     auto text_encoding_length = std::strlen(text_encoding) + 1ul;
-    auto resource = (plutobook_resource_data_t*)(std::malloc(mime_type_length + text_encoding_length + content_length + sizeof(plutobook_resource_data_t)));
+    auto copy_length = copy ? content_length : 0u;
+    auto resource = (plutobook_resource_data_t*)(std::malloc(sizeof(plutobook_resource_data_t)
+        + mime_type_length + text_encoding_length + copy_length));
     if(resource == nullptr) {
         plutobook_set_error_message("resource data allocation failed");
+        if(destroy_func)
+            destroy_func(closure);
         return nullptr;
     }
 
+    auto mime_type_data = (char*)(resource + 1);
+    auto text_encoding_data = mime_type_data + mime_type_length;
+    auto content_data = text_encoding_data + text_encoding_length;
+    std::memcpy(mime_type_data, mime_type, mime_type_length);
+    std::memcpy(text_encoding_data, text_encoding, text_encoding_length);
+    if(copy_length > 0)
+        std::memcpy(content_data, content, copy_length);
     resource->ref_count = 1u;
-    resource->mime_type = (char*)(resource + 1);
-    resource->text_encoding = resource->mime_type + mime_type_length;
-    resource->content = resource->text_encoding + text_encoding_length;
-    std::memcpy(resource->mime_type, mime_type, mime_type_length);
-    std::memcpy(resource->text_encoding, text_encoding, text_encoding_length);
-    return resource;
-}
-
-plutobook_resource_data_t* plutobook_resource_data_create(const char* content, unsigned int content_length, const char* mime_type, const char* text_encoding)
-{
-    auto resource = plutobook_resource_data_create_uninitialized(content_length, mime_type, text_encoding);
-    if(resource == nullptr)
-        return nullptr;
-    std::memcpy(resource->content, content, content_length);
     resource->content_length = content_length;
-    resource->destroy_func = nullptr;
-    resource->closure = nullptr;
-    return resource;
-}
-
-plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const char* content, unsigned int content_length, const char* mime_type, const char* text_encoding, plutobook_resource_destroy_func_t destroy_func, void* closure)
-{
-    auto resource = plutobook_resource_data_create_uninitialized(0, mime_type, text_encoding);
-    if(resource == nullptr)
-        return nullptr;
-    resource->content = (char*)(content);
-    resource->content_length = content_length;
+    resource->content = copy ? content_data : content;
+    resource->mime_type = mime_type_data;
+    resource->text_encoding = text_encoding_data;
     resource->destroy_func = destroy_func;
     resource->closure = closure;
     return resource;
+}
+
+plutobook_resource_data_t* plutobook_resource_data_create(const void* content, unsigned int content_length,
+    const char* mime_type, const char* text_encoding)
+{
+    return plutobook_resource_data_create_internal(content, content_length, mime_type, text_encoding, nullptr, nullptr, true);
+}
+
+plutobook_resource_data_t* plutobook_resource_data_create_without_copy(const void* content, unsigned int content_length,
+    const char* mime_type, const char* text_encoding, plutobook_destroy_func_t destroy_func, void* closure)
+{
+    return plutobook_resource_data_create_internal(content, content_length, mime_type, text_encoding, destroy_func, closure, false);
 }
 
 plutobook_resource_data_t* plutobook_resource_data_reference(plutobook_resource_data_t* resource)
@@ -414,7 +427,7 @@ unsigned int plutobook_resource_data_get_reference_count(const plutobook_resourc
     return resource->ref_count;
 }
 
-const char* plutobook_resource_data_get_content(const plutobook_resource_data_t* resource)
+const void* plutobook_resource_data_get_content(const plutobook_resource_data_t* resource)
 {
     if(resource == nullptr)
         return nullptr;
@@ -689,6 +702,16 @@ bool plutobook_write_to_image_stream(const plutobook_t* book,
     return book->writeToImage(write_func, closure, width, height, (plutobook::ImageFormat)(format), quality);
 }
 
+bool plutobook_write_to_png(const plutobook_t* book, const char* filename, int width, int height)
+{
+    return plutobook_write_to_image(book, filename, width, height, PLUTOBOOK_IMAGE_FORMAT_PNG, 100);
+}
+
+bool plutobook_write_to_png_stream(const plutobook_t* book, plutobook_stream_write_func_t write_func, void* closure, int width, int height)
+{
+    return plutobook_write_to_image_stream(book, write_func, closure, width, height, PLUTOBOOK_IMAGE_FORMAT_PNG, 100);
+}
+
 void plutobook_set_custom_resource_fetcher(plutobook_t* book, plutobook_resource_fetch_func_t fetch_func, void* closure)
 {
     book->setCustomResourceFetcher(book);
@@ -696,14 +719,11 @@ void plutobook_set_custom_resource_fetcher(plutobook_t* book, plutobook_resource
     book->custom_resource_fetch_closure = closure;
 }
 
-plutobook_resource_fetch_func_t plutobook_get_custom_resource_fetch_func(const plutobook_t* book)
+plutobook_resource_fetch_func_t plutobook_get_custom_resource_fetcher(const plutobook_t* book, void** closure)
 {
+    if(closure)
+        *closure = book->custom_resource_fetch_closure;
     return book->custom_resource_fetch_func;
-}
-
-void* plutobook_get_custom_resource_fetch_closure(const plutobook_t* book)
-{
-    return book->custom_resource_fetch_closure;
 }
 
 struct plutobook_error_info {

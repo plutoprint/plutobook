@@ -361,158 +361,118 @@ constexpr float px = PLUTOBOOK_UNITS_PX;
 } // units
 
 /**
- * @brief The ResourceData class represents a piece of fetched data (resource).
+ * @brief A reference-counted piece of fetched resource content, with its MIME type and text encoding.
  */
 class PLUTOBOOK_API ResourceData {
 public:
     /**
-     * @brief Constructs a ResourceData object by initializing the underlying resource with a null pointer.
+     * @brief Constructs a null `ResourceData`.
      */
-    ResourceData() : m_resource(nullptr) {}
+    ResourceData() = default;
 
     /**
-     * @brief Constructs a `ResourceData` object by adopting a bare pointer to the resource without
-     * modifying the reference count.
+     * @brief Takes over a reference to `resource` without adding one.
      *
-     * @param resource A bare pointer to a `plutobook_resource_data_t` object.
+     * @param resource A pointer to a `plutobook_resource_data_t` object, or `nullptr`.
      */
     explicit ResourceData(plutobook_resource_data_t* resource) : m_resource(resource) {}
 
     /**
-     * @brief Constructs a ResourceData object by copying the provided content.
+     * @brief Constructs resource data by copying the provided content.
      *
      * @param content The content of the resource.
      * @param contentLength The length of the content in bytes.
      * @param mimeType The MIME type of the content.
-     * @param textEncoding The text encoding used for the content.
+     * @param textEncoding The text encoding of the content.
      */
     ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding);
 
     /**
-     * @brief Constructs a ResourceData object using the provided content "as is", and uses the
-     * provided callback to clean up the resource when it is no longer needed.
+     * @brief Constructs resource data that uses the provided content without copying it.
      *
-     * This method does not copy the content. It takes ownership and ensures cleanup via the
-     * specified callback.
+     * `content` must stay valid until `destroyFunc` is called with `closure`, which happens
+     * when the last reference is destroyed. If construction fails, `destroyFunc` is called
+     * at once and the object is null.
      *
      * @param content The content of the resource.
      * @param contentLength The length of the content in bytes.
      * @param mimeType The MIME type of the content.
-     * @param textEncoding The text encoding used for the content.
-     * @param destroyCallback A callback function that is called when the resource is destroyed.
-     * @param closure A pointer to user-defined data that is passed to the destroy callback.
+     * @param textEncoding The text encoding of the content.
+     * @param destroyFunc Called with `closure` to release the content, or `nullptr`.
+     * @param closure A user-defined pointer passed to `destroyFunc`.
      */
     ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding,
-        plutobook_resource_destroy_func_t destroyFunc, void* closure);
+        plutobook_destroy_func_t destroyFunc, void* closure);
 
     /**
-     * @brief Constructs a ResourceData object by transferring ownership from another
-     * `ResourceData` object.
-     *
-     * The move constructor releases the underlying resource from the provided `ResourceData`
-     * object and takes ownership of it, effectively leaving the original object in a null
-     * state.
-     *
-     * @param resource A `ResourceData` object.
-     */
-    ResourceData(ResourceData&& resource) : m_resource(resource.release()) {}
-
-    /**
-     * @brief Constructs a ResourceData object by sharing the underlying resource.
-     *
-     * This constructor shares the underlying resource from the provided `ResourceData` object
-     * by incrementing its reference count, allowing multiple `ResourceData` objects to share ownership.
-     *
-     * @param resource A `ResourceData` object to share the resource from.
+     * @brief Shares the resource of another `ResourceData`, adding a reference.
      */
     ResourceData(const ResourceData& resource);
 
     /**
-     * @brief Destroys the `ResourceData` object by decreasing the reference count of the underlying resource.
-     *
-     * When the `ResourceData` object is destroyed, it decreases the reference count of the underlying
-     * resource. If the reference count reaches zero, the resource is released and its memory is freed.
+     * @brief Takes the resource of another `ResourceData`, leaving it null.
+     */
+    ResourceData(ResourceData&& resource) noexcept : m_resource(resource.release()) {}
+
+    /**
+     * @brief Removes this object's reference to the resource.
      */
     ~ResourceData();
 
     /**
-     * @brief Copy assignment operator that shares ownership of the underlying resource.
-     *
-     * This operator does not copy the resource data. Instead, it shares ownership of the underlying resource
-     * with the `resource` object by incrementing its reference count to reflect the new ownership.
-     *
-     * @param resource A `ResourceData` object to copy the resource from.
-     * @return A reference to the current `ResourceData` object after the assignment.
+     * @brief Shares the resource of another `ResourceData`, adding a reference.
      */
     ResourceData& operator=(const ResourceData& resource);
 
     /**
-     * @brief Move assignment operator that transfers ownership of the underlying resource.
-     * This operator releases the underlying resource from the `resource` object and takes ownership of it,
-     * leaving the original object in a null state.
-     *
-     * @param resource A `ResourceData` object to move the resource from.
-     * @return A reference to the current `ResourceData` object after the assignment.
+     * @brief Takes the resource of another `ResourceData`, leaving it null.
      */
-    ResourceData& operator=(ResourceData&& resource);
+    ResourceData& operator=(ResourceData&& resource) noexcept;
 
     /**
-     * @brief Swaps the underlying resources of two `ResourceData` objects.
-     *
-     * This function exchanges the underlying resources of the current object and the provided `resource` object.
-     * After the swap, each object owns the resource previously held by the other. No reference counts are changed.
-     *
-     * @param resource The `ResourceData` object to swap with.
+     * @brief Exchanges the resources of two `ResourceData` objects without changing reference counts.
      */
-    void swap(ResourceData& resource);
+    void swap(ResourceData& resource) noexcept;
 
     /**
-     * @brief Retrieves the content of the resource.
-     * @return A pointer to the content of the resource.
+     * @brief Gets the content of the resource.
      */
     const char* content() const;
 
     /**
-     * @brief Retrieves the length of the resource content.
-     * @return The length of the resource content in bytes.
+     * @brief Gets the length of the content in bytes.
      */
     size_t contentLength() const;
 
     /**
-     * @brief Retrieves the MIME type of the resource content.
-     * @return The MIME type of the resource content.
+     * @brief Gets the MIME type of the content, or an empty string if none was given.
      */
     std::string_view mimeType() const;
 
     /**
-     * @brief Retrieves the text encoding used for the resource content.
-     * @return The text encoding used for the resource content.
+     * @brief Gets the text encoding of the content, or an empty string if none was given.
      */
     std::string_view textEncoding() const;
 
     /**
-     * @brief Releases the underlying resource and transfers ownership.
-     * @return A pointer to the underlying `plutobook_resource_data_t` object, which is now owned by the caller.
+     * @brief Gives up this object's reference to the caller, leaving the object null.
+     *
+     * @return The `plutobook_resource_data_t` object, which the caller must destroy.
      */
-    plutobook_resource_data_t* release();
+    plutobook_resource_data_t* release() noexcept;
 
     /**
-     * @brief Retrieves the underlying resource.
-     * @return A pointer to the underlying `plutobook_resource_data_t` object.
+     * @brief Gets the underlying resource without adding a reference.
      */
     plutobook_resource_data_t* get() const { return m_resource; }
 
     /**
-     * @brief Checks if the resource is null.
-     *
-     * This function checks if the resource data is null (i.e., not initialized or invalid).
-     *
-     * @return `true` if the resource is null, otherwise `false`.
+     * @brief Checks whether this object holds no resource.
      */
     bool isNull() const { return m_resource == nullptr; }
 
 private:
-    plutobook_resource_data_t* m_resource;
+    plutobook_resource_data_t* m_resource{nullptr};
 };
 
 /**
@@ -658,64 +618,76 @@ public:
 };
 
 /**
- * @brief The Canvas class provides a basic interface for manipulating a 2D drawing surface.
+ * @brief The Canvas class is the base for surfaces that pages and documents are rendered onto.
+ *
+ * Coordinates are in user units: the current transformation matrix maps them to the
+ * surface, with the y-axis pointing down.
  */
 class PLUTOBOOK_API Canvas {
 public:
+    Canvas(const Canvas&) = delete;
+    Canvas& operator=(const Canvas&) = delete;
+
     /**
-     * @brief Destructor
+     * @brief Destroys the underlying canvas.
      */
     virtual ~Canvas();
 
     /**
-     * @brief Translates the origin of the coordinate system.
-     * @param tx The horizontal translation distance.
-     * @param ty The vertical translation distance.
+     * @brief Translates the coordinate system.
+     * @param tx The horizontal translation.
+     * @param ty The vertical translation.
      */
     void translate(float tx, float ty);
 
     /**
      * @brief Scales the coordinate system.
-     * @param sx The horizontal scaling factor.
-     * @param sy The vertical scaling factor.
+     * @param sx The horizontal scale factor.
+     * @param sy The vertical scale factor.
      */
     void scale(float sx, float sy);
 
     /**
      * @brief Rotates the coordinate system.
-     * @param angle The rotation angle in radians.
+     * @param angle The rotation angle in radians. Positive angles rotate clockwise, since the y-axis points down.
      */
     void rotate(float angle);
 
     /**
-     * @brief Multiplies the current transformation matrix with the specified matrix.
-     * @param a The horizontal scaling factor.
-     * @param b The horizontal skewing factor.
-     * @param c The vertical skewing factor.
-     * @param d The vertical scaling factor.
-     * @param e The horizontal translation distance.
-     * @param f The vertical translation distance.
+     * @brief Multiplies the current transformation matrix by the given matrix.
+     *
+     * The matrix maps a point (x, y) to (a * x + c * y + e, b * x + d * y + f).
+     *
+     * @param a The horizontal scale.
+     * @param b The vertical skew.
+     * @param c The horizontal skew.
+     * @param d The vertical scale.
+     * @param e The horizontal translation.
+     * @param f The vertical translation.
      */
     void transform(float a, float b, float c, float d, float e, float f);
 
     /**
-     * @brief Resets the transformation matrix to the specified matrix.
-     * @param a The horizontal scaling factor.
-     * @param b The horizontal skewing factor.
-     * @param c The vertical skewing factor.
-     * @param d The vertical scaling factor.
-     * @param e The horizontal translation distance.
-     * @param f The vertical translation distance.
+     * @brief Replaces the current transformation matrix with the given matrix.
+     *
+     * The matrix maps a point (x, y) to (a * x + c * y + e, b * x + d * y + f).
+     *
+     * @param a The horizontal scale.
+     * @param b The vertical skew.
+     * @param c The horizontal skew.
+     * @param d The vertical scale.
+     * @param e The horizontal translation.
+     * @param f The vertical translation.
      */
     void setMatrix(float a, float b, float c, float d, float e, float f);
 
     /**
-     * @brief Resets the transformation matrix to the identity matrix.
+     * @brief Resets the current transformation matrix to the identity matrix.
      */
     void resetMatrix();
 
     /**
-     * @brief Intersects the current clip with the specified rectangle.
+     * @brief Intersects the current clip with a rectangle, given in user units.
      * @param x The x-coordinate of the top-left corner of the rectangle.
      * @param y The y-coordinate of the top-left corner of the rectangle.
      * @param width The width of the rectangle.
@@ -724,43 +696,48 @@ public:
     void clipRect(float x, float y, float width, float height);
 
     /**
-     * @brief Clears the canvas surface with the specified color.
-     * @param red The red component of the color.
-     * @param green The green component of the color.
-     * @param blue The blue component of the color.
-     * @param alpha The alpha component of the color.
+     * @brief Replaces everything inside the current clip with a color.
+     *
+     * The existing content is replaced, not blended with the color, and the current
+     * transformation matrix is ignored. Components range from 0 to 1.
+     *
+     * @param red The red component.
+     * @param green The green component.
+     * @param blue The blue component.
+     * @param alpha The alpha component.
      */
     void clearSurface(float red, float green, float blue, float alpha);
 
     /**
-     * @brief Saves the current drawing state.
+     * @brief Saves the current transformation matrix and clip.
      */
     void saveState();
 
     /**
-     * @brief Restores the most recently saved drawing state.
+     * @brief Restores the most recently saved transformation matrix and clip.
      */
     void restoreState();
 
     /**
      * @brief Gets the underlying canvas.
-     * @return A pointer to the underlying `plutobook_canvas_t` object.
+     * @return A pointer to the underlying `plutobook_canvas_t` object, or `nullptr` if creation failed.
      */
     plutobook_canvas_t* get() const { return m_canvas; }
 
     /**
-     * @brief Checks if the canvas is null.
-     * @return `true` if the canvas is null, otherwise `false`.
+     * @brief Checks whether the canvas failed to be created.
+     * @return `true` if there is no underlying canvas, otherwise `false`.
      */
     bool isNull() const { return m_canvas == nullptr; }
 
 protected:
-    Canvas(const Canvas&) = delete;
-    Canvas& operator=(const Canvas&) = delete;
-    Canvas(plutobook_canvas_t* canvas) : m_canvas(canvas) {}
+    explicit Canvas(plutobook_canvas_t* canvas) : m_canvas(canvas) {}
     plutobook_canvas_t* m_canvas;
 };
 
+/**
+ * @brief Defines the image formats for encoding.
+ */
 enum class ImageFormat {
     Png = PLUTOBOOK_IMAGE_FORMAT_PNG,
     Jpeg = PLUTOBOOK_IMAGE_FORMAT_JPEG,
@@ -768,39 +745,91 @@ enum class ImageFormat {
 };
 
 /**
- * @brief The ImageCanvas class represents a canvas for drawing to in-memory image data.
+ * @brief The ImageCanvas class is a canvas that renders into an in-memory image.
  */
 class PLUTOBOOK_API ImageCanvas final : public Canvas {
 public:
+    /**
+     * @brief Creates an image canvas, cleared to transparent.
+     *
+     * If the canvas cannot be created, for example because the size is invalid or the
+     * library was built without cairo, `isNull()` returns `true`.
+     *
+     * @param width The width in pixels.
+     * @param height The height in pixels.
+     */
     ImageCanvas(int width, int height);
 
     /**
-     * @brief Retrieves a pointer to the image data.
-     * @return A pointer to the image data.
+     * @brief Gets the pixel data.
+     *
+     * Pixels are 32-bit premultiplied ARGB in native byte order (B, G, R, A in memory on
+     * little-endian machines). There are `height()` rows, `stride()` bytes apart.
+     *
+     * @return A pointer to the first row, or `nullptr` if the canvas is null.
      */
     const uint8_t* data() const;
 
     /**
-     * @brief Retrieves the width of the canvas.
-     * @return The width of the canvas.
+     * @brief Gets the width in pixels.
      */
     int width() const;
 
     /**
-     * @brief Retrieves the height of the canvas.
-     * @return The height of the canvas.
+     * @brief Gets the height in pixels.
      */
     int height() const;
 
     /**
-     * @brief Retrieves the stride of the image data.
-     * @return The stride of the image data.
+     * @brief Gets the number of bytes between the start of one row and the next.
      */
     int stride() const;
 
-    bool writeToFile(const std::string& filename, ImageFormat format = ImageFormat::Png, int quality = 100) const;
-    bool writeToStream(OutputStream& output, ImageFormat format = ImageFormat::Png, int quality = 100) const;
-    bool writeToStream(plutobook_stream_write_func_t write_func, void* closure, ImageFormat format = ImageFormat::Png, int quality = 100) const;
+    /**
+     * @brief Encodes the image and writes it to a file.
+     *
+     * @param filename The path of the file to write.
+     * @param format The image format to encode.
+     * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+     */
+    bool writeToFile(const std::string& filename, ImageFormat format, int quality = 100) const;
+
+    /**
+     * @brief Encodes the image and writes it to an output stream.
+     *
+     * @param output The stream to write to.
+     * @param format The image format to encode.
+     * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+     */
+    bool writeToStream(OutputStream& output, ImageFormat format, int quality = 100) const;
+
+    /**
+     * @brief Encodes the image and writes it through a callback.
+     *
+     * @param write_func The function called with each block of encoded data.
+     * @param closure A user-defined pointer passed to `write_func`.
+     * @param format The image format to encode.
+     * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+     */
+    bool writeToStream(plutobook_stream_write_func_t write_func, void* closure, ImageFormat format, int quality = 100) const;
+
+    /**
+     * @brief Writes the image to a PNG file. The same as `writeToFile(filename, ImageFormat::Png)`.
+     */
+    bool writeToPng(const std::string& filename) const { return writeToFile(filename, ImageFormat::Png); }
+
+    /**
+     * @brief Writes the image as PNG to an output stream. The same as `writeToStream(output, ImageFormat::Png)`.
+     */
+    bool writeToPng(OutputStream& output) const { return writeToStream(output, ImageFormat::Png); }
+
+    /**
+     * @brief Writes the image as PNG through a callback. The same as `writeToStream(write_func, closure, ImageFormat::Png)`.
+     */
+    bool writeToPng(plutobook_stream_write_func_t write_func, void* closure) const { return writeToStream(write_func, closure, ImageFormat::Png); }
 };
 
 /**
@@ -932,19 +961,38 @@ enum class PdfProfile {
 };
 
 /**
- * @brief The PDFCanvas class represents a canvas for creating PDF documents.
+ * @brief The PDFCanvas class is a canvas that writes a PDF document.
+ *
+ * If the output cannot be opened, `isNull()` returns `true`. The destructor finishes
+ * the document if `finish()` has not been called.
  */
 class PLUTOBOOK_API PDFCanvas final : public Canvas {
 public:
+    /**
+     * @brief Creates a PDF canvas that writes to a file.
+     */
     PDFCanvas(const std::string& filename, PdfProfile profile = PdfProfile::None);
+
+    /**
+     * @brief Creates a PDF canvas that writes to an output stream, which must outlive the canvas.
+     */
     PDFCanvas(OutputStream& output, PdfProfile profile = PdfProfile::None);
+
+    /**
+     * @brief Creates a PDF canvas that writes through callbacks.
+     *
+     * @param write_func The function called with each block of PDF data.
+     * @param close_func The function called once the document is finished, or `nullptr`.
+     * @param closure A user-defined pointer passed to both functions.
+     */
     PDFCanvas(plutobook_stream_write_func_t write_func,
         plutobook_stream_close_func_t close_func, void* closure, PdfProfile profile = PdfProfile::None);
 
     /**
-     * @brief Begins a new page.
+     * @brief Begins a new page, ending the current page first if one is open.
+     *
      * @param pageSize The size of the page.
-     * @param resolution The resolution of the page.
+     * @param resolution The number of user units per inch. The default, 96, makes one unit one CSS pixel.
      */
     void beginPage(const PageSize& pageSize, int resolution = 96);
 
@@ -954,67 +1002,66 @@ public:
     void endPage();
 
     /**
-     * @brief Finishes the document and writes it to the output.
+     * @brief Ends the current page, writes the rest of the document and closes the output.
+     *
+     * Nothing drawn after this is written.
      */
     void finish();
 
     /**
-     * @brief Sets the title of the PDF document.
-     * @param title The title of the PDF document.
+     * @brief Sets the document title, or removes it if `title` is null.
+     *
+     * Metadata is written when the document is finished, so it can be set at any time before.
      */
     void setTitle(const PDFString& title);
 
     /**
-     * @brief Sets the author of the PDF document.
-     * @param author The author of the PDF document.
+     * @brief Sets the document author, or removes it if `author` is null.
      */
     void setAuthor(const PDFString& author);
 
     /**
-     * @brief Sets the subject of the PDF document.
-     * @param subject The subject of the PDF document.
+     * @brief Sets the document subject, or removes it if `subject` is null.
      */
     void setSubject(const PDFString& subject);
 
     /**
-     * @brief Sets the keywords associated with the PDF document.
-     * @param keywords The keywords associated with the PDF document.
+     * @brief Sets the document keywords, or removes them if `keywords` is null.
      */
     void setKeywords(const PDFString& keywords);
 
     /**
-     * @brief Sets the creator of the PDF document.
-     * @param creator The creator of the PDF document.
+     * @brief Sets the application that created the document, or removes it if `creator` is null.
      */
     void setCreator(const PDFString& creator);
 
     /**
-     * @brief Sets the creation date of the PDF document.
+     * @brief Sets the creation date, or removes it if `creationDate` is null.
      *
-     * The date must be in ISO-8601 format: YYYY-MM-DDThh:mm:ss, with an optional timezone "[+/-]hh:mm" or "Z" for UTC.
-     *
-     * @param creationDate The creation date of the PDF document.
+     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
+     * for UTC or a "+hh:mm" or "-hh:mm" offset.
      */
     void setCreationDate(const PDFString& creationDate);
 
     /**
-     * @brief Sets the modification date of the PDF document.
+     * @brief Sets the modification date, or removes it if `modificationDate` is null.
      *
-     * The date must be in ISO-8601 format: YYYY-MM-DDThh:mm:ss, with an optional timezone "[+/-]hh:mm" or "Z" for UTC.
-     *
-     * @param modificationDate The modification date of the PDF document.
+     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
+     * for UTC or a "+hh:mm" or "-hh:mm" offset.
      */
     void setModificationDate(const PDFString& modificationDate);
 
     /**
-     * @brief Sets the compression level.
-     * @param level The compression level.
+     * @brief Sets the compression level for content streams.
+     *
+     * @param level From 0 (no compression) to 9 (smallest output), or -1 for zlib's default.
      */
     void setCompressionLevel(int level);
 
     /**
-     * @brief Sets the image quality.
-     * @param quality The image quality.
+     * @brief Sets the quality for images re-encoded as JPEG.
+     *
+     * @param quality From 1 to 100.
      */
     void setImageQuality(int quality);
 };
@@ -1031,12 +1078,12 @@ enum class MediaType {
 };
 
 /**
- * @brief The Book class represents a document that can be loaded, laid out, and rendered to a canvas or written to a file.
+ * @brief The Book class loads a document, lays it out into pages, and renders it to a canvas or a file.
  */
 class PLUTOBOOK_API Book {
 public:
     /**
-     * @brief Constructs a Book object with the given page size, margins, and media type.
+     * @brief Constructs an empty book.
      *
      * @param size The initial page size.
      * @param margins The initial page margins.
@@ -1044,320 +1091,342 @@ public:
      */
     Book(const PageSize& size, const PageMargins& margins = PageMargins::Normal, MediaType media = MediaType::Print);
 
+    Book(const Book&) = delete;
+    Book& operator=(const Book&) = delete;
+
     /**
-     * @brief Destructor
+     * @brief Destroys the book and its document.
      */
     ~Book();
 
     /**
-     * @brief Sets the title of the document.
-     * @param title The title of the document.
+     * @brief Sets the document title, or unsets it if `title` is null.
+     *
+     * A field that is set overrides the document's own value: if the title is null, the
+     * document's `<title>` is used. The author, subject and keywords work the same way with
+     * the document's `<meta>` tags. Metadata is only written to PDF output, and
+     * `clearContent()` clears it.
      */
     void setTitle(PDFString title) { m_title = std::move(title); }
 
     /**
-     * @brief Gets the title of the document.
-     * @return The title of the document.
+     * @brief Gets the document title, or a null string if it is not set.
      */
     const PDFString& title() const { return m_title; }
 
     /**
-     * @brief Sets the author of the document.
-     * @param author The author of the document.
+     * @brief Sets the document author, or unsets it if `author` is null.
      */
     void setAuthor(PDFString author) { m_author = std::move(author); }
 
     /**
-     * @brief Gets the author of the document.
-     * @return The author of the document.
+     * @brief Gets the document author, or a null string if it is not set.
      */
     const PDFString& author() const { return m_author; }
 
     /**
-     * @brief Sets the subject of the document.
-     * @param subject The subject of the document.
+     * @brief Sets the document subject, or unsets it if `subject` is null.
      */
     void setSubject(PDFString subject) { m_subject = std::move(subject); }
 
     /**
-     * @brief Gets the subject of the document.
-     * @return The subject of the document.
+     * @brief Gets the document subject, or a null string if it is not set.
      */
     const PDFString& subject() const { return m_subject; }
 
     /**
-     * @brief Sets the keywords associated with the document.
-     * @param keywords The keywords associated with the document.
+     * @brief Sets the document keywords, or unsets them if `keywords` is null.
      */
     void setKeywords(PDFString keywords) { m_keywords = std::move(keywords); }
 
     /**
-     * @brief Gets the keywords associated with the document.
-     * @return The keywords associated with the document.
+     * @brief Gets the document keywords, or a null string if they are not set.
      */
     const PDFString& keywords() const { return m_keywords; }
 
     /**
-     * @brief Sets the creator of the document.
-     * @param creator The creator of the document.
+     * @brief Sets the application that created the document, or unsets it if `creator` is null.
      */
     void setCreator(PDFString creator) { m_creator = std::move(creator); }
 
     /**
-     * @brief Gets the creator of the document.
-     * @return The creator of the document.
+     * @brief Gets the application that created the document, or a null string if it is not set.
      */
     const PDFString& creator() const { return m_creator; }
 
     /**
-     * @brief Sets the creation date of the document.
+     * @brief Sets the creation date, or unsets it if `creationDate` is null.
      *
-     * The date must be in ISO-8601 format: YYYY-MM-DDThh:mm:ss, with an optional timezone "[+/-]hh:mm" or "Z" for UTC.
-     *
-     * @param creationDate The creation date of the document.
+     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
+     * for UTC or a "+hh:mm" or "-hh:mm" offset.
      */
     void setCreationDate(PDFString creationDate) { m_creationDate = std::move(creationDate); }
 
     /**
-     * @brief Gets the creation date of the document.
-     * @return The creation date of the document.
+     * @brief Gets the creation date, or a null string if it is not set.
      */
     const PDFString& creationDate() const { return m_creationDate; }
 
     /**
-     * @brief Sets the modification date of the document.
+     * @brief Sets the modification date, or unsets it if `modificationDate` is null.
      *
-     * The date must be in ISO-8601 format: YYYY-MM-DDThh:mm:ss, with an optional timezone "[+/-]hh:mm" or "Z" for UTC.
-     *
-     * @param modificationDate The modification date of the document.
+     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
+     * for UTC or a "+hh:mm" or "-hh:mm" offset.
      */
     void setModificationDate(PDFString modificationDate) { m_modificationDate = std::move(modificationDate); }
 
     /**
-     * @brief Gets the modification date of the document.
-     * @return The modification date of the document.
+     * @brief Gets the modification date, or a null string if it is not set.
      */
     const PDFString& modificationDate() const { return m_modificationDate; }
 
     /**
-     * @brief Returns the width of the viewport.
-     * @return The width of the viewport in pixels.
+     * @brief Gets the width of the viewport, the page width minus its margins, in CSS pixels.
      */
     float viewportWidth() const;
 
     /**
-     * @brief Returns the height of the viewport.
-     * @return The height of the viewport in pixels.
+     * @brief Gets the height of the viewport, the page height minus its margins, in CSS pixels.
      */
     float viewportHeight() const;
 
     /**
-     * @brief Returns the width of the document.
-     * @return The width of the document in pixels.
+     * @brief Gets the width of the laid-out document in CSS pixels.
      */
     float documentWidth() const;
 
     /**
-     * @brief Returns the height of the document.
-     * @return The height of the document in pixels.
+     * @brief Gets the height of the laid-out document in CSS pixels.
      */
     float documentHeight() const;
 
     /**
-     * @brief Returns the initial page size.
-     * @return The initial page size.
+     * @brief Gets the initial page size given to the constructor.
      */
     const PageSize& pageSize() const { return m_pageSize; }
 
     /**
-     * @brief Returns the initial page margins.
-     * @return The initial page margins.
+     * @brief Gets the initial page margins given to the constructor.
      */
     const PageMargins& pageMargins() const { return m_pageMargins; }
 
     /**
-     * @brief Returns the media type used for media queries.
-     * @return The media type used for media queries.
+     * @brief Gets the media type used for media queries.
      */
     MediaType mediaType() const { return m_mediaType; }
 
     /**
-     * @brief Returns the number of pages in the document.
-     * @return The number of pages in the document.
+     * @brief Gets the number of pages, laying out the document first if needed.
      */
     uint32_t pageCount() const;
 
     /**
-     * @brief Returns the page size at the specified index.
-     * @param pageIndex The index of the page.
-     * @return The size of the page at the specified index.
+     * @brief Gets the size of a page, which CSS `@page` rules can change from the initial size.
+     *
+     * @param pageIndex The 0-based index of the page.
+     * @return The size of the page, or the initial page size if no document is loaded.
      */
     PageSize pageSizeAt(uint32_t pageIndex) const;
 
     /**
-     * @brief Loads the document from the specified URL.
-     * @param url The URL to load the document from.
-     * @param userStyle An optional user-defined style to apply.
-     * @param userScript An optional user-defined script to run after the document has loaded.
-     * @return `true` on success, or `false` on failure.
+     * @brief Loads a document from a URL, using the custom resource fetcher if one is set.
+     *
+     * @param url The URL to load.
+     * @param userStyle A style sheet applied on top of the document's styles.
+     * @param userScript A script run after the document has loaded.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool loadUrl(std::string_view url, std::string_view userStyle = {}, std::string_view userScript = {});
 
     /**
-     * @brief Loads the document from the specified data.
-     * @param data The data to load the document from.
+     * @brief Loads a document from data, choosing the format from its MIME type.
+     *
+     * An XML MIME type loads as XML, a supported image MIME type loads as an image, and
+     * anything else loads as HTML.
+     *
+     * @param data The data to load.
      * @param length The length of the data in bytes.
      * @param mimeType The MIME type of the data.
-     * @param textEncoding The text encoding of the data.
-     * @param userStyle An optional user-defined style to apply.
-     * @param userScript An optional user-defined script to run after the document has loaded.
-     * @param baseUrl The base URL for resolving relative URLs.
-     * @return `true` on success, or `false` on failure.
+     * @param textEncoding The text encoding of the data, or empty to detect it.
+     * @param userStyle A style sheet applied on top of the document's styles.
+     * @param userScript A script run after the document has loaded.
+     * @param baseUrl The URL that relative URLs are resolved against.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool loadData(const char* data, size_t length, std::string_view mimeType = {}, std::string_view textEncoding = {},
         std::string_view userStyle = {}, std::string_view userScript = {}, std::string_view baseUrl = {});
 
     /**
-     * @brief Loads the document from the specified image data.
-     * @param data The image data to load the document from.
-     * @param length The length of the image data in bytes.
-     * @param mimeType The MIME type of the image data.
-     * @param textEncoding The text encoding of the image data.
-     * @param userStyle An optional user-defined style to apply.
-     * @param userScript An optional user-defined script to run after the document has loaded.
-     * @param baseUrl The base URL for resolving relative URLs.
-     * @return `true` on success, or `false` on failure.
+     * @brief Loads an image as a document containing just that image.
+     *
+     * @param data The encoded image data.
+     * @param length The length of the data in bytes.
+     * @param mimeType The MIME type of the image.
+     * @param textEncoding The text encoding, used only for SVG images.
+     * @param userStyle A style sheet applied on top of the document's styles.
+     * @param userScript A script run after the document has loaded.
+     * @param baseUrl The URL that relative URLs inside the image are resolved against.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool loadImage(const char* data, size_t length, std::string_view mimeType = {}, std::string_view textEncoding = {},
         std::string_view userStyle = {}, std::string_view userScript = {}, std::string_view baseUrl = {});
 
     /**
-     * @brief Loads the document from the specified XML data.
-     * @param content The XML data to load the document from, encoded in UTF-8.
-     * @param userStyle An optional user-defined style to apply.
-     * @param userScript An optional user-defined script to run after the document has loaded.
-     * @param baseUrl The base URL for resolving relative URLs.
-     * @return `true` on success, or `false` on failure.
+     * @brief Loads an XML document from UTF-8 text.
+     *
+     * @param content The XML content.
+     * @param userStyle A style sheet applied on top of the document's styles.
+     * @param userScript A script run after the document has loaded.
+     * @param baseUrl The URL that relative URLs are resolved against.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool loadXml(std::string_view content, std::string_view userStyle = {},
         std::string_view userScript = {}, std::string_view baseUrl = {});
 
     /**
-     * @brief Loads the document from the specified HTML data.
-     * @param content The HTML data to load the document from, encoded in UTF-8.
-     * @param userStyle An optional user-defined style to apply.
-     * @param userScript An optional user-defined script to run after the document has loaded.
-     * @param baseUrl The base URL for resolving relative URLs.
-     * @return `true` on success, or `false` on failure.
+     * @brief Loads an HTML document from UTF-8 text.
+     *
+     * @param content The HTML content.
+     * @param userStyle A style sheet applied on top of the document's styles.
+     * @param userScript A script run after the document has loaded.
+     * @param baseUrl The URL that relative URLs are resolved against.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool loadHtml(std::string_view content, std::string_view userStyle = {},
         std::string_view userScript = {}, std::string_view baseUrl = {});
 
     /**
-     * @brief Clears the content of the document.
+     * @brief Removes the document and clears all metadata.
      */
     void clearContent();
 
     /**
-     * @brief Renders the specified page to the given canvas.
-     * @param canvas The canvas to render the page on.
-     * @param pageIndex The index of the page to render.
+     * @brief Renders one page onto a canvas, at the canvas's current transformation.
+     *
+     * @param canvas The canvas to render onto.
+     * @param pageIndex The 0-based index of the page.
      */
     void renderPage(Canvas& canvas, uint32_t pageIndex) const;
 
     /**
-     * @brief Renders the specified page to the given canvas.
-     * @param canvas The canvas to render the page on.
-     * @param pageIndex The index of the page to render.
+     * @brief Renders one page onto a C canvas. See `renderPage(Canvas&, uint32_t)`.
      */
     void renderPage(plutobook_canvas_t* canvas, uint32_t pageIndex) const;
 
     /**
-     * @brief Renders the entire document to the given canvas.
-     * @param canvas The canvas to render the entire document on.
+     * @brief Renders the whole document, unpaginated, onto a canvas.
+     *
+     * @param canvas The canvas to render onto.
      */
     void renderDocument(Canvas& canvas) const;
 
     /**
-     * @brief Renders a specific rectangular portion of the document to the given canvas.
-     * @param canvas The canvas to render the document portion on.
-     * @param x The x-coordinate of the top-left corner of the rectangle.
-     * @param y The y-coordinate of the top-left corner of the rectangle.
-     * @param width The width of the rectangle to render.
-     * @param height The height of the rectangle to render.
+     * @brief Renders part of the unpaginated document onto a canvas.
+     *
+     * @param canvas The canvas to render onto.
+     * @param x The x-coordinate of the area to render, in CSS pixels.
+     * @param y The y-coordinate of the area to render, in CSS pixels.
+     * @param width The width of the area to render, in CSS pixels.
+     * @param height The height of the area to render, in CSS pixels.
      */
     void renderDocument(Canvas& canvas, float x, float y, float width, float height) const;
 
     /**
-     * @brief Renders the entire document to the given canvas.
-     * @param canvas The canvas to render the entire document on.
+     * @brief Renders the whole document onto a C canvas. See `renderDocument(Canvas&)`.
      */
     void renderDocument(plutobook_canvas_t* canvas) const;
 
     /**
-     * @brief Renders a specific rectangular portion of the document to the given canvas.
-     * @param canvas The canvas to render the document portion on.
-     * @param x The x-coordinate of the top-left corner of the rectangle.
-     * @param y The y-coordinate of the top-left corner of the rectangle.
-     * @param width The width of the rectangle to render.
-     * @param height The height of the rectangle to render.
+     * @brief Renders part of the document onto a C canvas. See `renderDocument(Canvas&, float, float, float, float)`.
      */
     void renderDocument(plutobook_canvas_t* canvas, float x, float y, float width, float height) const;
 
     /**
-     * @brief Writes a range of pages from the document to a PDF file.
-     * @param filename The file path where the PDF document will be written.
-     * @param pageStart The first page in the range to be written (inclusive).
-     * @param pageEnd The last page in the range to be written (inclusive).
-     * @param pageStep The increment used to advance through pages in the range.
-     * @return `true` on success, or `false` on failure.
+     * @brief Writes pages to a PDF file.
+     *
+     * Page numbers start at 1 and are clamped to the range 1 to `pageCount()`. A negative
+     * `pageStep` writes the pages in reverse, and a `pageStep` of 0 fails.
+     *
+     * @param filename The path of the PDF file to write.
+     * @param pageStart The first page number to write.
+     * @param pageEnd The last page number to write.
+     * @param pageStep The step between page numbers.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
      */
     bool writeToPdf(const std::string& filename, uint32_t pageStart = kMinPageCount,
         uint32_t pageEnd = kMaxPageCount, int pageStep = 1) const;
 
     /**
-     * @brief Writes a range of pages from the document to a PDF output stream.
-     * @param output The output stream where the PDF document will be written.
-     * @param pageStart The first page in the range to be written (inclusive).
-     * @param pageEnd The last page in the range to be written (inclusive).
-     * @param pageStep The increment used to advance through pages in the range.
-     * @return `true` on success, or `false` on failure.
+     * @brief Writes pages as PDF to an output stream. See `writeToPdf(const std::string&, ...)`.
      */
     bool writeToPdf(OutputStream& output, uint32_t pageStart = kMinPageCount,
         uint32_t pageEnd = kMaxPageCount, int pageStep = 1) const;
 
     /**
-     * @brief Writes a range of pages from the document to a PDF stream using a callback function.
-     * @param callback A callback function used for writing the PDF stream.
-     * @param closure A user-defined pointer passed to the callback function for additional data.
-     * @param pageStart The first page in the range to be written (inclusive).
-     * @param pageEnd The last page in the range to be written (inclusive).
-     * @param pageStep The increment used to advance through pages in the range.
-     * @return `true` on success, or `false` on failure.
+     * @brief Writes pages as PDF through a callback. See `writeToPdf(const std::string&, ...)`.
+     *
+     * @param write_func The function called with each block of PDF data.
+     * @param closure A user-defined pointer passed to `write_func`.
      */
     bool writeToPdf(plutobook_stream_write_func_t write_func, void* closure,
         uint32_t pageStart = kMinPageCount, uint32_t pageEnd = kMaxPageCount, int pageStep = 1) const;
 
+    /**
+     * @brief Renders the whole document, unpaginated, to an image file.
+     *
+     * If `width` and `height` are both 0 or less, the image is the document's size in CSS
+     * pixels. If only one is given, the other keeps the document's aspect ratio. If both
+     * are given, the document is stretched to fit.
+     *
+     * @param filename The path of the image file to write.
+     * @param width The image width in pixels, or 0 or less to work it out.
+     * @param height The image height in pixels, or 0 or less to work it out.
+     * @param format The image format to encode.
+     * @param quality The encoding quality: 1 to 100 for JPEG, 0 to 100 for WebP. Ignored for PNG.
+     * @return `true` on success, or `false` on failure, with the reason in `plutobook_get_error_message()`.
+     */
     bool writeToImage(const std::string& filename, int width = -1, int height = -1,
         ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
+    /**
+     * @brief Renders the document to an image written to an output stream. See `writeToImage(const std::string&, ...)`.
+     */
     bool writeToImage(OutputStream& output, int width = -1, int height = -1,
         ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
+    /**
+     * @brief Renders the document to an image written through a callback. See `writeToImage(const std::string&, ...)`.
+     *
+     * @param write_func The function called with each block of encoded data.
+     * @param closure A user-defined pointer passed to `write_func`.
+     */
     bool writeToImage(plutobook_stream_write_func_t write_func, void* closure,
         int width = -1, int height = -1, ImageFormat format = ImageFormat::Png, int quality = 100) const;
 
     /**
-     * @brief Sets a custom resource fetcher to be used for fetching external resources.
+     * @brief Renders the document to a PNG file. The same as `writeToImage(filename, width, height, ImageFormat::Png)`.
+     */
+    bool writeToPng(const std::string& filename, int width = -1, int height = -1) const;
+
+    /**
+     * @brief Renders the document as PNG to an output stream. The same as `writeToImage(output, width, height, ImageFormat::Png)`.
+     */
+    bool writeToPng(OutputStream& output, int width = -1, int height = -1) const;
+
+    /**
+     * @brief Renders the document as PNG through a callback. The same as `writeToImage(write_func, closure, width, height, ImageFormat::Png)`.
+     */
+    bool writeToPng(plutobook_stream_write_func_t write_func, void* closure, int width = -1, int height = -1) const;
+
+    /**
+     * @brief Sets a custom fetcher for external resources, or `nullptr` to use the default fetcher.
      *
-     * @param fetcher A pointer to a `ResourceFetcher` object. Pass `nullptr` to clear the custom fetcher.
+     * The book does not take ownership: `fetcher` must stay valid while the book loads anything.
      */
     void setCustomResourceFetcher(ResourceFetcher* fetcher) { m_customResourceFetcher = fetcher; }
 
     /**
-     * @brief Retrieves the currently set custom resource fetcher.
-     *
-     * @return A pointer to the `ResourceFetcher` instance, or `nullptr` if none is set.
+     * @brief Gets the custom resource fetcher, or `nullptr` if the default fetcher is used.
      */
     ResourceFetcher* customResourceFetcher() const { return m_customResourceFetcher; }
 
@@ -1372,8 +1441,6 @@ public:
     Document* document() const { return m_document.get(); }
 
 private:
-    Book(const Book&) = delete;
-    Book& operator=(const Book&) = delete;
     template<typename DocumentType>
     bool loadDocument(std::string_view content, std::string_view userStyle,
         std::string_view userScript, std::string_view baseUrl);
@@ -1403,6 +1470,21 @@ private:
     std::unique_ptr<Heap> m_heap;
     std::unique_ptr<Document> m_document;
 };
+
+inline bool Book::writeToPng(const std::string& filename, int width, int height) const
+{
+    return writeToImage(filename, width, height, ImageFormat::Png);
+}
+
+inline bool Book::writeToPng(OutputStream& output, int width, int height) const
+{
+    return writeToImage(output, width, height, ImageFormat::Png);
+}
+
+inline bool Book::writeToPng(plutobook_stream_write_func_t write_func, void* closure, int width, int height) const
+{
+    return writeToImage(write_func, closure, width, height, ImageFormat::Png);
+}
 
 } // namespace plutobook
 
