@@ -467,7 +467,7 @@ static int pdf_canvas_add_soft_mask_gstate(plutogfx_pdf_canvas_t* canvas, int gr
     return gstate;
 }
 
-static int pdf_canvas_add_luminosity_mask_gstate(plutogfx_pdf_canvas_t* canvas, const pdf_target_t* group)
+static int pdf_canvas_add_inverted_luminosity_gstate(plutogfx_pdf_canvas_t* canvas, const pdf_target_t* group)
 {
     const int mask = pdf_canvas_write_group(canvas, group, "/Type /Group /S /Transparency /CS /DeviceGray");
     return pdf_canvas_add_soft_mask_gstate(canvas, mask, PLUTOGFX_MASK_TYPE_LUMINANCE, true);
@@ -522,7 +522,7 @@ static const char* to_pdf_blend_mode(plutogfx_blend_mode_t mode)
     }
 }
 
-static int pdf_canvas_add_gstate_object(plutogfx_pdf_canvas_t* canvas,
+static int pdf_canvas_add_alpha_blend_gstate(plutogfx_pdf_canvas_t* canvas,
     float opacity, plutogfx_blend_mode_t mode, bool stroke)
 {
     unsigned char alpha = lroundf(opacity * 255.f);
@@ -573,20 +573,20 @@ static int pdf_canvas_add_gstate_object(plutogfx_pdf_canvas_t* canvas,
     return gstate;
 }
 
-static int pdf_canvas_add_mask_gstate(plutogfx_pdf_canvas_t* canvas, int form, float opacity, bool invert)
+static int pdf_canvas_add_form_mask_gstate(plutogfx_pdf_canvas_t* canvas, int form, float opacity, bool invert)
 {
     pdf_target_t* target = canvas->target;
     pdf_target_t* group = pdf_target_create(target, &target->extents);
     canvas->target = group;
 
     if(invert) {
-        const int alpha_gstate = pdf_canvas_add_mask_gstate(canvas, form, opacity, false);
+        const int alpha_gstate = pdf_canvas_add_form_mask_gstate(canvas, form, opacity, false);
         plutogfx_output_stream_printf(group->stream, "q\n/G%d gs\n0 g\n%g %g %g %g re f\nQ\n", alpha_gstate,
                                       group->extents.x, group->extents.y, group->extents.w, group->extents.h);
     } else {
         plutogfx_array_push(&group->resources.forms, form);
         plutogfx_output_stream_printf(group->stream, "q\n");
-        const int opacity_gstate = pdf_canvas_add_gstate_object(canvas, opacity, PLUTOGFX_BLEND_MODE_NORMAL, false);
+        const int opacity_gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, PLUTOGFX_BLEND_MODE_NORMAL, false);
         if(opacity_gstate) {
             plutogfx_output_stream_printf(group->stream, "/G%d gs\n", opacity_gstate);
         }
@@ -596,7 +596,7 @@ static int pdf_canvas_add_mask_gstate(plutogfx_pdf_canvas_t* canvas, int form, f
 
     canvas->target = target;
     if(invert) {
-        const int gstate = pdf_canvas_add_luminosity_mask_gstate(canvas, group);
+        const int gstate = pdf_canvas_add_inverted_luminosity_gstate(canvas, group);
         pdf_target_destroy(group);
         return gstate;
     }
@@ -651,7 +651,7 @@ static int pdf_canvas_take_destination(plutogfx_pdf_canvas_t* canvas, bool write
                                       target->extents.x, target->extents.y, target->extents.w, target->extents.h);
         for(int i = 0; i < saves; i++)
             plutogfx_output_stream_printf(region->stream, "Q\n");
-        const int outside = pdf_canvas_add_luminosity_mask_gstate(canvas, region);
+        const int outside = pdf_canvas_add_inverted_luminosity_gstate(canvas, region);
         pdf_target_destroy(region);
 
         pdf_canvas_draw_form(canvas, form, 0, outside);
@@ -745,7 +745,7 @@ static void pdf_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* s
     case PLUTOGFX_COMPOSITE_OPERATOR_SRC:
     case PLUTOGFX_COMPOSITE_OPERATOR_DEST_OVER:
         form = source;
-        gstate = pdf_canvas_add_gstate_object(canvas, composite->opacity, composite->blend_mode, false);
+        gstate = pdf_canvas_add_alpha_blend_gstate(canvas, composite->opacity, composite->blend_mode, false);
         if(composite->mask) {
             mask_gstate = pdf_canvas_add_picture_mask_gstate(canvas, composite->mask,
                 composite->mask_type, &state->matrix, &extents);
@@ -757,15 +757,15 @@ static void pdf_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* s
         if(composite->mask)
             source = pdf_canvas_mask_form(canvas, source, composite->mask, composite->mask_type, &state->matrix, &extents);
         form = source;
-        gstate = pdf_canvas_add_gstate_object(canvas, composite->opacity, composite->blend_mode, false);
-        mask_gstate = pdf_canvas_add_mask_gstate(canvas, destination, 1.f, op == PLUTOGFX_COMPOSITE_OPERATOR_SRC_OUT);
+        gstate = pdf_canvas_add_alpha_blend_gstate(canvas, composite->opacity, composite->blend_mode, false);
+        mask_gstate = pdf_canvas_add_form_mask_gstate(canvas, destination, 1.f, op == PLUTOGFX_COMPOSITE_OPERATOR_SRC_OUT);
         break;
     case PLUTOGFX_COMPOSITE_OPERATOR_DEST_IN:
     case PLUTOGFX_COMPOSITE_OPERATOR_DEST_OUT:
         if(composite->mask)
             source = pdf_canvas_mask_form(canvas, source, composite->mask, composite->mask_type, &state->matrix, &extents);
         form = destination;
-        mask_gstate = pdf_canvas_add_mask_gstate(canvas, source, composite->opacity, op == PLUTOGFX_COMPOSITE_OPERATOR_DEST_OUT);
+        mask_gstate = pdf_canvas_add_form_mask_gstate(canvas, source, composite->opacity, op == PLUTOGFX_COMPOSITE_OPERATOR_DEST_OUT);
         break;
     default:
         assert(false);
@@ -861,7 +861,7 @@ static void pdf_canvas_set_solid_paint(plutogfx_pdf_canvas_t* canvas,
                                   "%g %g %g %s\n" ,
                                   PLUTOGFX_COLOR_REDF(color), PLUTOGFX_COLOR_GREENF(color), PLUTOGFX_COLOR_BLUEF(color),
                                   stroke ? "RG" : "rg");
-    int gstate = pdf_canvas_add_gstate_object(canvas, opacity * PLUTOGFX_COLOR_ALPHAF(color), blend_mode, stroke);
+    int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity * PLUTOGFX_COLOR_ALPHAF(color), blend_mode, stroke);
     if(gstate) {
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
     }
@@ -1134,7 +1134,7 @@ static void pdf_canvas_set_gradient_paint(plutogfx_pdf_canvas_t* canvas, const p
                                   stroke ? "/Pattern CS /P%d SCN\n" : "/Pattern cs /P%d scn\n",
                                   pattern);
 
-    const int gstate = pdf_canvas_add_gstate_object(canvas, opacity, blend_mode, stroke);
+    const int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, blend_mode, stroke);
     if(gstate)
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
     if(gradient_has_alpha(gradient)) {
@@ -1333,7 +1333,7 @@ static void pdf_canvas_set_image_paint(plutogfx_pdf_canvas_t* canvas, const plut
                                   stroke ? "/Pattern CS /P%d SCN\n" : "/Pattern cs /P%d scn\n",
                                   pattern_stream.object);
 
-    const int gstate = pdf_canvas_add_gstate_object(canvas, opacity, blend_mode, stroke);
+    const int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, blend_mode, stroke);
     if(gstate) {
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
     }
@@ -1420,7 +1420,7 @@ static void pdf_canvas_set_picture_paint(plutogfx_pdf_canvas_t* canvas, const pl
                                   stroke ? "/Pattern CS /P%d SCN\n" : "/Pattern cs /P%d scn\n",
                                   pattern_stream.object);
 
-    const int gstate = pdf_canvas_add_gstate_object(canvas, opacity, blend_mode, stroke);
+    const int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, blend_mode, stroke);
     if(gstate) {
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
     }
@@ -1729,7 +1729,7 @@ static void pdf_canvas_draw_image(void* closure, const plutogfx_canvas_state_t* 
     const int object = pdf_canvas_add_image_resource(canvas, image);
 
     plutogfx_output_stream_printf(canvas->target->stream, "q\n");
-    const int gstate = pdf_canvas_add_gstate_object(canvas, opacity, blend_mode, false);
+    const int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, blend_mode, false);
     if(gstate) {
         plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
     }
