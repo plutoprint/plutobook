@@ -1007,7 +1007,7 @@ static gradient_domain_t gradient_shading_domain(const plutogfx_gradient_shader_
     if(radial)
         t0 = 0;
     int first = plutogfx_clampf(floorf(t0), -MAX_GRADIENT_PERIODS, MAX_GRADIENT_PERIODS);
-    int last = t0 + plutogfx_clampf(ceilf(t1) - t0, 1, MAX_GRADIENT_PERIODS);
+    int last = first + plutogfx_clampf(ceilf(t1) - first, 1, MAX_GRADIENT_PERIODS);
     return (gradient_domain_t){first, last};
 }
 
