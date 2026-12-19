@@ -620,7 +620,7 @@ plutogfx_canvas_t* plutogfx_pdf_canvas_create_for_stream(plutogfx_stream_write_f
 
 void plutogfx_pdf_canvas_begin_page(plutogfx_canvas_t* canvas, float width, float height, int resolution);
 void plutogfx_pdf_canvas_end_page(plutogfx_canvas_t* canvas);
-void plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas);
+bool plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas);
 
 void plutogfx_pdf_canvas_set_title(plutogfx_canvas_t* canvas, const char* value);
 void plutogfx_pdf_canvas_set_author(plutogfx_canvas_t* canvas, const char* value);

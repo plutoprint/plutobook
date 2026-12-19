@@ -99,8 +99,9 @@ void plutogfx_output_stream_init(plutogfx_output_stream_t* stream,
     stream->close_func = close_func;
     stream->closure = closure;
     stream->position = 0;
+    stream->write_failed = false;
+    stream->close_failed = false;
     stream->closed = false;
-    stream->failed = false;
 }
 
 void plutogfx_output_stream_destroy(plutogfx_output_stream_t* stream)
@@ -111,26 +112,32 @@ void plutogfx_output_stream_destroy(plutogfx_output_stream_t* stream)
     free(stream);
 }
 
-void plutogfx_output_stream_close(plutogfx_output_stream_t* stream)
+bool plutogfx_output_stream_close(plutogfx_output_stream_t* stream)
 {
     if(!stream->closed) {
-        if(stream->close_func && !stream->close_func(stream->closure)) {
-            if(!stream->failed) {
-                plutogfx_set_error_message("Failed to close output stream");
-                stream->failed = true;
-            }
-        }
-
+        if(stream->close_func && !stream->close_func(stream->closure))
+            stream->close_failed = true;
         stream->closed = true;
     }
+
+    if(stream->write_failed) {
+        plutogfx_set_error_message("Failed to write to output stream");
+        return false;
+    }
+
+    if(stream->close_failed) {
+        plutogfx_set_error_message("Failed to close output stream");
+        return false;
+    }
+
+    return true;
 }
 
 void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* data, uint32_t length)
 {
-    if(length && !stream->closed && !stream->failed && stream->write_func
+    if(length && !stream->closed && !stream->write_failed && stream->write_func
         && !stream->write_func(stream->closure, data, length)) {
-        plutogfx_set_error_message("Failed to write %u bytes to output stream", length);
-        stream->failed = true;
+        stream->write_failed = true;
     }
 
     stream->position += length;

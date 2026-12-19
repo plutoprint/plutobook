@@ -2289,17 +2289,16 @@ void plutogfx_pdf_canvas_end_page(plutogfx_canvas_t* canvas)
     plutogfx_array_clear(&pdf_canvas->page_annotations);
 }
 
-void plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas)
+bool plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas)
 {
     plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
-    if(pdf_canvas->output->closed) {
-        return;
+    if(!pdf_canvas->output->closed) {
+        plutogfx_pdf_canvas_end_page(canvas);
+        pdf_canvas_write_fonts(pdf_canvas);
+        pdf_canvas_write_trailer(pdf_canvas);
     }
 
-    plutogfx_pdf_canvas_end_page(canvas);
-    pdf_canvas_write_fonts(pdf_canvas);
-    pdf_canvas_write_trailer(pdf_canvas);
-    plutogfx_output_stream_close(pdf_canvas->output);
+    return plutogfx_output_stream_close(pdf_canvas->output);
 }
 
 #define PDF_CANVAS_DEFINE_METADATA_SETTER(name) \

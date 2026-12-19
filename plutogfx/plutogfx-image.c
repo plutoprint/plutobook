@@ -349,14 +349,14 @@ bool plutogfx_image_write_to_png_stream(const plutogfx_image_t* image, plutogfx_
     plutogfx_output_stream_write(output, png_data, png_size);
     free(png_data);
     free(png_pixels);
-    return !output->failed;
+    return true;
 }
 
 bool plutogfx_image_write_to_jpeg_stream(const plutogfx_image_t* image, plutogfx_output_stream_t* output, int quality)
 {
     if(image->jpeg_data && quality >= 100) {
         plutogfx_output_stream_write(output, image->jpeg_data, image->jpeg_length);
-        return !output->failed;
+        return true;
     }
 
     tjhandle tj = tjInitCompress();
@@ -378,7 +378,7 @@ bool plutogfx_image_write_to_jpeg_stream(const plutogfx_image_t* image, plutogfx
     plutogfx_output_stream_write(output, jpeg_data, jpeg_size);
     tjFree(jpeg_data);
     tjDestroy(tj);
-    return !output->failed;
+    return true;
 }
 
 bool plutogfx_image_write_to_webp_stream(const plutogfx_image_t* image, plutogfx_output_stream_t* output, int quality)
@@ -422,7 +422,7 @@ bool plutogfx_image_write_to_webp_stream(const plutogfx_image_t* image, plutogfx
 
     plutogfx_output_stream_write(output, webp_data, webp_size);
     WebPFree(webp_data);
-    return !output->failed;
+    return true;
 #endif
 }
 
@@ -450,7 +450,7 @@ bool plutogfx_image_write_to_file(const plutogfx_image_t* image,
         return false;
     }
 
-    bool success = encode_image(image, output, format, quality);
+    bool success = encode_image(image, output, format, quality) && plutogfx_output_stream_close(output);
     plutogfx_output_stream_destroy(output);
     return success;
 }
@@ -464,7 +464,7 @@ bool plutogfx_image_write_to_stream(const plutogfx_image_t* image,
         return false;
     }
 
-    bool success = encode_image(image, output, format, quality);
+    bool success = encode_image(image, output, format, quality) && plutogfx_output_stream_close(output);
     plutogfx_output_stream_destroy(output);
     return success;
 }
