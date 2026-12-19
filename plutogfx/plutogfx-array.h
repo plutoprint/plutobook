@@ -30,8 +30,9 @@ typedef plutogfx_uint8_array_t plutogfx_byte_array_t;
     do { \
         int min_capacity__ = (min_capacity); \
         if(min_capacity__ > (array)->capacity) { \
-            int capacity__ = (array)->capacity == 0 ? 8 : (array)->capacity; \
-            while(capacity__ < min_capacity__) { capacity__ *= 2; } \
+            int capacity__ = (array)->capacity * 2; \
+            if(capacity__ < min_capacity__) capacity__ = min_capacity__; \
+            if(capacity__ < 8) capacity__ = 8; \
             (array)->data = realloc((array)->data, capacity__ * sizeof((array)->data[0])); \
             (array)->capacity = capacity__; \
         } \
