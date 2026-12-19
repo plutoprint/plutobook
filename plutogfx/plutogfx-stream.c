@@ -317,19 +317,17 @@ static double power_of_ten(int exponent)
 
 #define MAX_FLOAT_DECIMAL_LENGTH (2 + 9 - FLT_MIN_10_EXP)
 
-void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float value)
+static int format_float(char* buffer, float value)
 {
     static const double log10_2 = 0.3010299956639812;
     static const long max_float_digits = 167772159;
 
-    char buffer[MAX_FLOAT_DECIMAL_LENGTH];
     int length = 0;
-
     if(isinf(value))
         value = value > 0 ? FLT_MAX : -FLT_MAX;
     if(!isnormal(value)) {
-        plutogfx_output_stream_write(stream, "0", 1);
-        return;
+        buffer[length++] = '0';
+        return length;
     }
 
     if(value < 0) {
@@ -386,9 +384,16 @@ void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float 
         }
     }
 
-    plutogfx_output_stream_write(stream, buffer, length);
+    return length;
 }
 
+void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float value)
+{
+    char buffer[MAX_FLOAT_DECIMAL_LENGTH];
+    plutogfx_output_stream_write(stream, buffer, format_float(buffer, value));
+}
+
+#define MAX_INTEGER_LENGTH 32
 #define LENGTH_MODIFIER_LONG 0x100
 #define LENGTH_MODIFIER_LONG_LONG 0x200
 
@@ -436,14 +441,15 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
         int specifier = *fmt | modifier;
         ++fmt;
 
-        buf = flush_buffer(stream, buffer, buf);
         switch(specifier) {
         case '%':
             assert(format_length == 2);
+            buf = ensure_buffer(stream, buffer, buf, 1);
             *buf++ = specifier;
             break;
         case 'c':
             assert(format_length == 2);
+            buf = ensure_buffer(stream, buffer, buf, 1);
             *buf++ = va_arg(args, int);
             break;
         case 'd':
@@ -451,30 +457,35 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
         case 'o':
         case 'x':
         case 'X':
-            buf += snprintf(buffer, sizeof(buffer), format_buffer, va_arg(args, int));
+            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
+            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, int));
             break;
         case 'd' | LENGTH_MODIFIER_LONG:
         case 'u' | LENGTH_MODIFIER_LONG:
         case 'o' | LENGTH_MODIFIER_LONG:
         case 'x' | LENGTH_MODIFIER_LONG:
         case 'X' | LENGTH_MODIFIER_LONG:
-            buf += snprintf(buffer, sizeof(buffer), format_buffer, va_arg(args, long int));
+            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
+            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, long int));
             break;
         case 'd' | LENGTH_MODIFIER_LONG_LONG:
         case 'u' | LENGTH_MODIFIER_LONG_LONG:
         case 'o' | LENGTH_MODIFIER_LONG_LONG:
         case 'x' | LENGTH_MODIFIER_LONG_LONG:
         case 'X' | LENGTH_MODIFIER_LONG_LONG:
-            buf += snprintf(buffer, sizeof(buffer), format_buffer, va_arg(args, long long int));
+            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
+            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, long long int));
             break;
         case 's':
             assert(format_length == 2);
+            buf = flush_buffer(stream, buffer, buf);
             plutogfx_output_stream_write_string(stream, va_arg(args, const char*));
             break;
         case 'f':
         case 'g':
             assert(format_length == 2);
-            plutogfx_output_stream_write_float(stream, va_arg(args, double));
+            buf = ensure_buffer(stream, buffer, buf, MAX_FLOAT_DECIMAL_LENGTH);
+            buf += format_float(buf, va_arg(args, double));
             break;
         default:
             assert(false);
