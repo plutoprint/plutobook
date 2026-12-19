@@ -11,7 +11,7 @@
 #include <stdlib.h>
 
 typedef struct {
-    char* anchor_name;
+    char* name;
     int page_object;
     plutogfx_point_t location;
 } pdf_named_dest_t;
@@ -168,7 +168,7 @@ static void pdf_canvas_destroy(void* closure)
     }
 
     for(int i = 0; i < canvas->named_dests.size; i++)
-        free(canvas->named_dests.data[i].anchor_name);
+        free(canvas->named_dests.data[i].name);
     plutogfx_array_destroy(&canvas->named_dests);
     plutogfx_array_destroy(&canvas->alpha_blend_entries);
     for(int i = 0; i < canvas->image_entries.size; i++)
@@ -999,13 +999,13 @@ static float radial_gradient_parameter(const plutogfx_gradient_shader_t* gradien
 typedef struct {
     int first;
     int last;
-} gradient_domain_t;
+} pdf_gradient_domain_t;
 
-static gradient_domain_t gradient_shading_domain(const plutogfx_gradient_shader_t* gradient,
+static pdf_gradient_domain_t gradient_shading_domain(const plutogfx_gradient_shader_t* gradient,
     const plutogfx_rect_t* extents, const plutogfx_matrix_t* matrix)
 {
     if(gradient->spread_method == PLUTOGFX_SPREAD_METHOD_PAD) {
-        return (gradient_domain_t){0, 1};
+        return (pdf_gradient_domain_t){0, 1};
     }
 
     plutogfx_matrix_t inverse;
@@ -1033,11 +1033,11 @@ static gradient_domain_t gradient_shading_domain(const plutogfx_gradient_shader_
         t0 = 0;
     int first = plutogfx_clampf(floorf(t0), -MAX_GRADIENT_PERIODS, MAX_GRADIENT_PERIODS);
     int last = first + plutogfx_clampf(ceilf(t1) - first, 1, MAX_GRADIENT_PERIODS);
-    return (gradient_domain_t){first, last};
+    return (pdf_gradient_domain_t){first, last};
 }
 
 static int pdf_canvas_write_gradient_pattern(plutogfx_pdf_canvas_t* canvas, const plutogfx_gradient_shader_t* gradient,
-    const gradient_domain_t* domain, const plutogfx_matrix_t* matrix, bool alpha)
+    const pdf_gradient_domain_t* domain, const plutogfx_matrix_t* matrix, bool alpha)
 {
     const bool radial = gradient->base.type == PLUTOGFX_SHADER_TYPE_RADIAL_GRADIENT;
 
@@ -1091,7 +1091,7 @@ static int pdf_canvas_write_gradient_pattern(plutogfx_pdf_canvas_t* canvas, cons
 }
 
 static int pdf_canvas_write_gradient_mask(plutogfx_pdf_canvas_t* canvas, const plutogfx_gradient_shader_t* gradient,
-    const gradient_domain_t* domain, const plutogfx_matrix_t* matrix, const plutogfx_rect_t* extents)
+    const pdf_gradient_domain_t* domain, const plutogfx_matrix_t* matrix, const plutogfx_rect_t* extents)
 {
     const int pattern = pdf_canvas_write_gradient_pattern(canvas, gradient, domain, matrix, true);
 
@@ -1138,7 +1138,7 @@ static void pdf_canvas_set_gradient_paint(plutogfx_pdf_canvas_t* canvas, const p
     plutogfx_matrix_t device_matrix, pattern_matrix;
     pdf_canvas_compute_pattern_matrices(canvas, state, &gradient->matrix, &device_matrix, &pattern_matrix);
 
-    const gradient_domain_t domain = gradient_shading_domain(gradient, &state->extents, &device_matrix);
+    const pdf_gradient_domain_t domain = gradient_shading_domain(gradient, &state->extents, &device_matrix);
 
     const int pattern = pdf_canvas_write_gradient_pattern(canvas, gradient, &domain, &pattern_matrix, false);
     plutogfx_array_push(&canvas->target->resources.patterns, pattern);
@@ -1795,7 +1795,7 @@ static void pdf_canvas_add_dest(void* closure, const plutogfx_canvas_state_t* st
         return;
     plutogfx_array_ensure(&canvas->named_dests, 1);
     pdf_named_dest_t* named_dest = plutogfx_array_end(&canvas->named_dests);
-    named_dest->anchor_name = strdup(name);
+    named_dest->name = strdup(name);
     named_dest->page_object = plutogfx_array_back(&canvas->page_objects);
 
     plutogfx_matrix_t matrix;
@@ -1848,7 +1848,7 @@ static int pdf_named_dest_compare(const void* a, const void* b)
 {
     const pdf_named_dest_t* a_entry = (const pdf_named_dest_t*)a;
     const pdf_named_dest_t* b_entry = (const pdf_named_dest_t*)b;
-    return strcmp(a_entry->anchor_name, b_entry->anchor_name);
+    return strcmp(a_entry->name, b_entry->name);
 }
 
 static int pdf_canvas_write_dests_root(plutogfx_pdf_canvas_t* canvas)
@@ -1866,12 +1866,12 @@ static int pdf_canvas_write_dests_root(plutogfx_pdf_canvas_t* canvas)
     const char* prev_name = NULL;
     for(int i = 0; i < named_dests->size; i++) {
         const pdf_named_dest_t* named_dest = &named_dests->data[i];
-        if(prev_name && strcmp(prev_name, named_dest->anchor_name) == 0)
+        if(prev_name && strcmp(prev_name, named_dest->name) == 0)
             continue;
-        plutogfx_output_stream_write_pdf_byte_string(canvas->output, named_dest->anchor_name);
+        plutogfx_output_stream_write_pdf_byte_string(canvas->output, named_dest->name);
         plutogfx_output_stream_printf(canvas->output, " [%d 0 R /XYZ %g %g 0]\n",
                                       named_dest->page_object, named_dest->location.x, named_dest->location.y);
-        prev_name = named_dest->anchor_name;
+        prev_name = named_dest->name;
     }
 
     plutogfx_output_stream_printf(canvas->output,
