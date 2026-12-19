@@ -191,7 +191,6 @@ static void pdf_canvas_destroy(void* closure)
     free(canvas->producer);
     free(canvas->created);
     free(canvas->modified);
-    free(canvas);
 }
 
 static void write_pdf_matrix(plutogfx_output_stream_t* stream, const plutogfx_matrix_t* matrix)

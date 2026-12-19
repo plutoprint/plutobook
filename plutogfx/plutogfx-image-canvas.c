@@ -36,7 +36,6 @@ static void image_canvas_destroy(void* closure)
     plutogfx_array_destroy(&canvas->fonts);
     cairo_destroy(canvas->cairo);
     plutogfx_image_destroy(canvas->image);
-    free(canvas);
 }
 
 static void image_canvas_save(void* closure)

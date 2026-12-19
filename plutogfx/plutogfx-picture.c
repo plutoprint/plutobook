@@ -361,9 +361,7 @@ typedef struct {
 static void recording_canvas_destroy(void* closure)
 {
     plutogfx_recording_canvas_t* canvas = closure;
-    if(canvas->picture)
-        plutogfx_picture_destroy(canvas->picture);
-    free(canvas);
+    plutogfx_picture_destroy(canvas->picture);
 }
 
 static void recording_canvas_save(void* closure)
