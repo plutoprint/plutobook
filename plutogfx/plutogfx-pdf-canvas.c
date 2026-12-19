@@ -89,7 +89,6 @@ typedef struct {
 
     plutogfx_int_array_t xref_positions;
     plutogfx_int_array_t page_objects;
-    plutogfx_int_array_t page_fonts;
     plutogfx_int_array_t page_annotations;
 
     plutogfx_matrix_t page_matrix;
@@ -183,7 +182,6 @@ static void pdf_canvas_destroy(void* closure)
     plutogfx_array_destroy(&canvas->fonts);
     plutogfx_array_destroy(&canvas->xref_positions);
     plutogfx_array_destroy(&canvas->page_objects);
-    plutogfx_array_destroy(&canvas->page_fonts);
     plutogfx_array_destroy(&canvas->page_annotations);
     free(canvas->title);
     free(canvas->author);
@@ -2116,7 +2114,6 @@ static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, pl
     plutogfx_array_init(&canvas->fonts);
 
     plutogfx_array_init(&canvas->page_objects);
-    plutogfx_array_init(&canvas->page_fonts);
     plutogfx_array_init(&canvas->page_annotations);
 
     plutogfx_matrix_init_identity(&canvas->page_matrix);
@@ -2245,7 +2242,6 @@ void plutogfx_pdf_canvas_end_page(plutogfx_canvas_t* canvas)
     pdf_canvas->page = NULL;
     pdf_canvas->target = NULL;
 
-    plutogfx_array_clear(&pdf_canvas->page_fonts);
     plutogfx_array_clear(&pdf_canvas->page_annotations);
 }
 
