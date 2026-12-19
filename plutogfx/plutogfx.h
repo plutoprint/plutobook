@@ -628,8 +628,8 @@ void plutogfx_pdf_canvas_set_subject(plutogfx_canvas_t* canvas, const char* valu
 void plutogfx_pdf_canvas_set_keywords(plutogfx_canvas_t* canvas, const char* value);
 void plutogfx_pdf_canvas_set_creator(plutogfx_canvas_t* canvas, const char* value);
 void plutogfx_pdf_canvas_set_producer(plutogfx_canvas_t* canvas, const char* value);
-void plutogfx_pdf_canvas_set_created(plutogfx_canvas_t* canvas, const char* value);
-void plutogfx_pdf_canvas_set_modified(plutogfx_canvas_t* canvas, const char* value);
+void plutogfx_pdf_canvas_set_creation_date(plutogfx_canvas_t* canvas, const char* value);
+void plutogfx_pdf_canvas_set_modification_date(plutogfx_canvas_t* canvas, const char* value);
 
 void plutogfx_pdf_canvas_set_compression_level(plutogfx_canvas_t* canvas, int level);
 void plutogfx_pdf_canvas_set_image_quality(plutogfx_canvas_t* canvas, int quality);

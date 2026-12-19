@@ -108,8 +108,8 @@ typedef struct {
     char* keywords;
     char* creator;
     char* producer;
-    char* created;
-    char* modified;
+    char* creation_date;
+    char* modification_date;
 } plutogfx_pdf_canvas_t;
 
 static pdf_target_t* pdf_target_create(pdf_target_t* parent, const plutogfx_rect_t* extents)
@@ -189,8 +189,8 @@ static void pdf_canvas_destroy(void* closure)
     free(canvas->keywords);
     free(canvas->creator);
     free(canvas->producer);
-    free(canvas->created);
-    free(canvas->modified);
+    free(canvas->creation_date);
+    free(canvas->modification_date);
 }
 
 static void write_pdf_matrix(plutogfx_output_stream_t* stream, const plutogfx_matrix_t* matrix)
@@ -1944,8 +1944,8 @@ static int pdf_canvas_write_info(plutogfx_pdf_canvas_t* canvas)
     write_pdf_info_entry(canvas->output, "Keywords", canvas->keywords);
     write_pdf_info_entry(canvas->output, "Creator", canvas->creator);
     write_pdf_info_entry(canvas->output, "Producer", canvas->producer);
-    write_pdf_info_entry(canvas->output, "CreationDate", canvas->created);
-    write_pdf_info_entry(canvas->output, "ModDate", canvas->modified);
+    write_pdf_info_entry(canvas->output, "CreationDate", canvas->creation_date);
+    write_pdf_info_entry(canvas->output, "ModDate", canvas->modification_date);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
     pdf_canvas_end_object(canvas);
     return info;
@@ -2182,8 +2182,8 @@ static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, pl
     canvas->keywords = NULL;
     canvas->creator = NULL;
     canvas->producer = NULL;
-    canvas->created = NULL;
-    canvas->modified = NULL;
+    canvas->creation_date = NULL;
+    canvas->modification_date = NULL;
 
     pdf_canvas_write_header(canvas);
     return &canvas->base;
@@ -2319,8 +2319,8 @@ PDF_CANVAS_DEFINE_METADATA_SETTER(subject)
 PDF_CANVAS_DEFINE_METADATA_SETTER(keywords)
 PDF_CANVAS_DEFINE_METADATA_SETTER(creator)
 PDF_CANVAS_DEFINE_METADATA_SETTER(producer)
-PDF_CANVAS_DEFINE_METADATA_SETTER(created)
-PDF_CANVAS_DEFINE_METADATA_SETTER(modified)
+PDF_CANVAS_DEFINE_METADATA_SETTER(creation_date)
+PDF_CANVAS_DEFINE_METADATA_SETTER(modification_date)
 
 void plutogfx_pdf_canvas_set_image_quality(plutogfx_canvas_t* canvas, int quality)
 {

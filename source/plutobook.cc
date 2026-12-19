@@ -321,10 +321,10 @@ void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas, plutobook_pdf
         plutogfx_pdf_canvas_set_creator(canvas, value);
         break;
     case PLUTOBOOK_PDF_METADATA_CREATION_DATE:
-        plutogfx_pdf_canvas_set_creator(canvas, value);
+        plutogfx_pdf_canvas_set_creation_date(canvas, value);
         break;
     case PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE:
-        plutogfx_pdf_canvas_set_modified(canvas, value);
+        plutogfx_pdf_canvas_set_modification_date(canvas, value);
         break;
     }
 }
