@@ -1006,9 +1006,12 @@ public:
     /**
      * @brief Ends the current page, writes the rest of the document and closes the output.
      *
-     * Nothing drawn after this is written.
+     * Nothing drawn after this is written. Calling it again only returns the result.
+     *
+     * @return `true` if the whole document was written and closed, or `false` on failure,
+     * with the reason in `plutobook_get_error_message()`.
      */
-    void finish();
+    bool finish();
 
     /**
      * @brief Sets the document title, or removes it if `title` is null.

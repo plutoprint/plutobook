@@ -460,11 +460,13 @@ PLUTOBOOK_API void plutobook_pdf_canvas_end_page(plutobook_canvas_t* canvas);
 /**
  * @brief Ends the current page, writes the rest of the document and closes the output.
  *
- * Nothing drawn after this is written.
+ * Nothing drawn after this is written. Calling it again only returns the result.
  *
  * @param canvas A pointer to a PDF canvas.
+ * @return `true` if the whole document was written and closed, or `false` on failure,
+ * with the reason in `plutobook_get_error_message()`.
  */
-PLUTOBOOK_API void plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas);
+PLUTOBOOK_API bool plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas);
 
 /**
  * @brief Defines the PDF document metadata fields.

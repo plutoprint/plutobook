@@ -293,11 +293,17 @@ void plutobook_pdf_canvas_end_page(plutobook_canvas_t* canvas)
     plutogfx_pdf_canvas_end_page(canvas);
 }
 
-void plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas)
+bool plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas)
 {
-    if(canvas == nullptr)
-        return;
-    plutogfx_pdf_canvas_finish(canvas);
+    if(canvas == nullptr) {
+        plutobook_set_error_message("canvas error: canvas is null");
+        return false;
+    }
+
+    if(plutogfx_pdf_canvas_finish(canvas))
+        return true;
+    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    return false;
 }
 
 void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas, plutobook_pdf_metadata_t meta, const char* value)

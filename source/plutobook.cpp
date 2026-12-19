@@ -214,9 +214,9 @@ void PDFCanvas::endPage()
     plutobook_pdf_canvas_end_page(m_canvas);
 }
 
-void PDFCanvas::finish()
+bool PDFCanvas::finish()
 {
-    plutobook_pdf_canvas_finish(m_canvas);
+    return plutobook_pdf_canvas_finish(m_canvas);
 }
 
 void PDFCanvas::setTitle(const PDFString& title)
@@ -550,7 +550,7 @@ bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, u
         canvas.endPage();
     }
 
-    return true;
+    return canvas.finish();
 }
 
 bool Book::writeToImage(const std::string& filename, int width, int height, ImageFormat format, int quality) const
