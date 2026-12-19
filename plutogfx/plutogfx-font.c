@@ -345,7 +345,7 @@ const plutogfx_text_shape_glyph_t* plutogfx_shape_text(plutogfx_text_shaper_t* s
         hb_buffer_set_language(shaper->buffer, hb_language_from_string(options->language, -1));
     hb_buffer_guess_segment_properties(shaper->buffer);
 
-    plutogfx_array_ensure(&shaper->features, options->num_features);
+    plutogfx_array_reserve(&shaper->features, options->num_features);
     for(int i = 0; i < options->num_features; i++) {
         hb_feature_t* feature = &shaper->features.data[i];
         feature->tag = options->features[i].tag;
@@ -361,7 +361,7 @@ const plutogfx_text_shape_glyph_t* plutogfx_shape_text(plutogfx_text_shaper_t* s
     const hb_glyph_info_t* infos = hb_buffer_get_glyph_infos(shaper->buffer, &count);
     const hb_glyph_position_t* positions = hb_buffer_get_glyph_positions(shaper->buffer, NULL);
 
-    plutogfx_array_ensure(&shaper->glyphs, count);
+    plutogfx_array_reserve(&shaper->glyphs, count);
     for(unsigned int i = 0; i < count; i++) {
         plutogfx_text_shape_glyph_t* glyph = &shaper->glyphs.data[i];
         glyph->index = infos[i].codepoint;
