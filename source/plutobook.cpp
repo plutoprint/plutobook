@@ -416,11 +416,13 @@ bool Book::loadImage(const char* data, size_t length, std::string_view mimeType,
     auto box = imageElement->box();
     if(box == nullptr) {
         plutobook_set_error_message("image element has no associated layout box");
+        clearContent();
         return false;
     }
 
     auto image = ImageResource::decode(this, data, length, mimeType, textEncoding, baseUrl);
     if(image == nullptr) {
+        clearContent();
         return false;
     }
 
