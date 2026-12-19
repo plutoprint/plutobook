@@ -1367,7 +1367,7 @@ static int pdf_canvas_write_picture_form(plutogfx_pdf_canvas_t* canvas, plutogfx
 
     plutogfx_canvas_save_state(&canvas->base, PLUTOGFX_CANVAS_LEVEL_SAVE);
     plutogfx_canvas_set_state(&canvas->base, &PLUTOGFX_IDENTITY_MATRIX, &extents);
-    plutogfx_canvas_draw_picture(&canvas->base, picture, 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
+    plutogfx_picture_playback(picture, &canvas->base);
     plutogfx_canvas_restore_state(&canvas->base);
 
     canvas->target = form->parent;
@@ -1759,6 +1759,29 @@ static void pdf_canvas_draw_image(void* closure, const plutogfx_canvas_state_t* 
     plutogfx_output_stream_printf(canvas->target->stream, "/I%d Do\nQ\n", object);
 }
 
+static void pdf_canvas_draw_picture(void* closure, const plutogfx_canvas_state_t* state, plutogfx_picture_t* picture,
+    float opacity, plutogfx_blend_mode_t blend_mode)
+{
+    plutogfx_pdf_canvas_t* canvas = closure;
+    if(canvas->target == NULL)
+        return;
+    plutogfx_rect_t extents;
+    plutogfx_picture_get_extents(picture, &extents);
+    if(extents.w <= 0.f || extents.h <= 0.f)
+        return;
+    const int form = pdf_canvas_get_picture_form(canvas, picture);
+    pdf_canvas_add_form_resource(canvas, form);
+
+    plutogfx_output_stream_printf(canvas->target->stream, "q\n");
+    const int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity, blend_mode, false);
+    if(gstate) {
+        plutogfx_output_stream_printf(canvas->target->stream, "/G%d gs\n", gstate);
+    }
+
+    write_pdf_matrix(canvas->target->stream, &state->matrix);
+    plutogfx_output_stream_printf(canvas->target->stream, "/X%d Do\nQ\n", form);
+}
+
 static void pdf_canvas_add_link(void* closure, const plutogfx_canvas_state_t* state,
     const char* url, const plutogfx_rect_t* extents)
 {
@@ -1821,6 +1844,7 @@ static const plutogfx_canvas_backend_t pdf_canvas_backend = {
     pdf_canvas_draw_path,
     pdf_canvas_draw_glyphs,
     pdf_canvas_draw_image,
+    pdf_canvas_draw_picture,
     pdf_canvas_add_link,
     pdf_canvas_add_dest
 };

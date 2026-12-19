@@ -762,6 +762,35 @@ static void image_canvas_draw_image(void* closure, const plutogfx_canvas_state_t
     cairo_restore(canvas->cairo);
 }
 
+static void image_canvas_draw_picture(void* closure, const plutogfx_canvas_state_t* state, plutogfx_picture_t* picture,
+    float opacity, plutogfx_blend_mode_t blend_mode)
+{
+    plutogfx_image_canvas_t* canvas = closure;
+    plutogfx_rect_t extents;
+    plutogfx_picture_get_extents(picture, &extents);
+
+    const bool compositing = opacity < 1.f || blend_mode != PLUTOGFX_BLEND_MODE_NORMAL;
+    if(compositing) {
+        plutogfx_canvas_push_layer(&canvas->base, &extents);
+    } else {
+        plutogfx_canvas_save(&canvas->base);
+        plutogfx_canvas_clip_rect(&canvas->base, &extents);
+    }
+
+    plutogfx_picture_playback(picture, &canvas->base);
+    if(compositing) {
+        plutogfx_composite_t composite;
+        composite.opacity = opacity;
+        composite.blend_mode = blend_mode;
+        composite.mask = NULL;
+        composite.mask_type = PLUTOGFX_MASK_TYPE_ALPHA;
+        composite.op = PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER;
+        plutogfx_canvas_pop_layer(&canvas->base, &composite);
+    } else {
+        plutogfx_canvas_restore(&canvas->base);
+    }
+}
+
 static const plutogfx_canvas_backend_t image_canvas_backend = {
     image_canvas_destroy,
     image_canvas_save,
@@ -774,6 +803,7 @@ static const plutogfx_canvas_backend_t image_canvas_backend = {
     image_canvas_draw_path,
     image_canvas_draw_glyphs,
     image_canvas_draw_image,
+    image_canvas_draw_picture,
     NULL,
     NULL
 };

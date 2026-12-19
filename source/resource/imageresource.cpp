@@ -79,7 +79,7 @@ void Image::drawTiled(GraphicsContext& context, const Rect& destRect, const Rect
 
     const Size scale(tileRect.w / imageSize.w, tileRect.h / imageSize.h);
     if(!oneTileRect.contains(destRect)) {
-        drawPattern(context, destRect, imageSize, scale, oneTileRect.origin());
+        drawPattern(context, destRect, scale, oneTileRect.origin());
         return;
     }
 
@@ -151,9 +151,9 @@ void BitmapImage::draw(GraphicsContext& context, const Rect& dstRect, const Rect
     plutogfx_canvas_draw_image(context.canvas(), m_image, &srcRect, &dstRect, 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
 }
 
-void BitmapImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase)
+void BitmapImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase)
 {
-    assert(!destRect.isEmpty() && !size.isEmpty() && !scale.isEmpty());
+    assert(!destRect.isEmpty() && !scale.isEmpty());
 
     plutogfx_matrix_t matrix;
     plutogfx_matrix_init(&matrix, scale.w, 0, 0, scale.h, phase.x, phase.y);
@@ -223,32 +223,22 @@ void SVGImage::draw(GraphicsContext& context, const Rect& dstRect, const Rect& s
     context.clipRect(dstRect);
     context.translate(xOffset, yOffset);
     context.scale(xScale, yScale);
-    m_document->render(context, srcRect);
+    plutogfx_canvas_draw_picture(context.canvas(), picture(), 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
     context.restore();
 }
 
-void SVGImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase)
+void SVGImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase)
 {
-    assert(!destRect.isEmpty() && !size.isEmpty() && !scale.isEmpty());
-
-    plutogfx_rect_t extents;
-    plutogfx_rect_init(&extents, 0, 0, size.w, size.h);
-
-    auto canvas = plutogfx_recording_canvas_create(&extents);
-    GraphicsContext pattern_context(canvas);
-    m_document->render(pattern_context, Rect::Infinite);
+    assert(!destRect.isEmpty() && !scale.isEmpty());
 
     plutogfx_matrix_t matrix;
     plutogfx_matrix_init(&matrix, scale.w, 0, 0, scale.h, phase.x, phase.y);
 
-    auto picture = plutogfx_recording_canvas_finish(canvas);
-    auto shader = plutogfx_shader_create_for_picture(picture, PLUTOGFX_TILE_MODE_REPEAT, &matrix);
+    auto shader = plutogfx_shader_create_for_picture(picture(), PLUTOGFX_TILE_MODE_REPEAT, &matrix);
     plutogfx_paint_t paint = {PLUTOGFX_BLACK_COLOR, shader, 1.f, PLUTOGFX_BLEND_MODE_NORMAL};
 
     plutogfx_canvas_draw_rect(context.canvas(), &destRect, nullptr, &paint);
     plutogfx_shader_destroy(shader);
-    plutogfx_picture_destroy(picture);
-    plutogfx_canvas_destroy(canvas);
 }
 
 void SVGImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio)
@@ -259,7 +249,8 @@ void SVGImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsi
 void SVGImage::setContainerSize(const Size& size)
 {
     if(m_document->setContainerSize(size.w, size.h)) {
-        m_document->layout(nullptr);
+        plutogfx_picture_destroy(m_picture);
+        m_picture = nullptr;
     }
 }
 
@@ -268,7 +259,10 @@ Size SVGImage::size() const
     return Size(m_document->containerWidth(), m_document->containerHeight());
 }
 
-SVGImage::~SVGImage() = default;
+SVGImage::~SVGImage()
+{
+    plutogfx_picture_destroy(m_picture);
+}
 
 SVGImage::SVGImage(std::unique_ptr<SVGDocument> document)
     : m_document(std::move(document))
@@ -281,6 +275,24 @@ SVGSVGElement* SVGImage::rootElement() const
     auto element = m_document->rootElement();
     assert(element && element->isOfType(svgNs, svgTag));
     return static_cast<SVGSVGElement*>(element);
+}
+
+plutogfx_picture_t* SVGImage::picture()
+{
+    if(m_picture == nullptr) {
+        m_document->layout(nullptr);
+
+        plutogfx_rect_t extents;
+        plutogfx_rect_init(&extents, 0, 0, m_document->containerWidth(), m_document->containerHeight());
+
+        auto canvas = plutogfx_recording_canvas_create(&extents);
+        GraphicsContext context(canvas);
+        m_document->render(context, Rect::Infinite);
+        m_picture = plutogfx_recording_canvas_finish(canvas);
+        plutogfx_canvas_destroy(canvas);
+    }
+
+    return m_picture;
 }
 
 } // namespace plutobook

@@ -24,6 +24,7 @@ typedef enum {
     PICTURE_COMMAND_DRAW_PATH,
     PICTURE_COMMAND_DRAW_GLYPHS,
     PICTURE_COMMAND_DRAW_IMAGE,
+    PICTURE_COMMAND_DRAW_PICTURE,
     PICTURE_COMMAND_ADD_LINK,
     PICTURE_COMMAND_ADD_DEST
 } picture_command_type_t;
@@ -85,6 +86,13 @@ typedef struct {
     float opacity;
     plutogfx_blend_mode_t blend_mode;
 } picture_draw_image_t;
+
+typedef struct {
+    picture_command_t base;
+    plutogfx_picture_t* picture;
+    float opacity;
+    plutogfx_blend_mode_t blend_mode;
+} picture_draw_picture_t;
 
 typedef struct {
     picture_command_t base;
@@ -225,6 +233,12 @@ void plutogfx_picture_destroy(plutogfx_picture_t* picture)
             break;
         }
 
+        case PICTURE_COMMAND_DRAW_PICTURE: {
+            picture_draw_picture_t* cmd = (picture_draw_picture_t*)(command);
+            plutogfx_picture_destroy(cmd->picture);
+            break;
+        }
+
         default:
             break;
         }
@@ -245,11 +259,14 @@ void plutogfx_picture_get_extents(const plutogfx_picture_t* picture, plutogfx_re
     *extents = picture->extents;
 }
 
-static void picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_t* canvas, const plutogfx_matrix_t* base)
+void plutogfx_picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_t* canvas)
 {
+    plutogfx_matrix_t base;
+    plutogfx_canvas_get_matrix(canvas, &base);
+    plutogfx_canvas_save(canvas);
     for(const picture_command_t* command = picture->head; command; command = command->next) {
         plutogfx_matrix_t matrix;
-        plutogfx_matrix_multiply(&matrix, &command->matrix, base);
+        plutogfx_matrix_multiply(&matrix, &command->matrix, &base);
         plutogfx_canvas_set_matrix(canvas, &matrix);
 
         switch(command->type) {
@@ -307,6 +324,12 @@ static void picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_
             break;
         }
 
+        case PICTURE_COMMAND_DRAW_PICTURE: {
+            const picture_draw_picture_t* cmd = (const picture_draw_picture_t*)(command);
+            plutogfx_canvas_draw_picture(canvas, cmd->picture, cmd->opacity, cmd->blend_mode);
+            break;
+        }
+
         case PICTURE_COMMAND_ADD_LINK: {
             const picture_add_link_t* cmd = (const picture_add_link_t*)(command);
             plutogfx_canvas_add_link(canvas, cmd->url, &cmd->extents);
@@ -323,34 +346,8 @@ static void picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_
             break;
         }
     }
-}
 
-void plutogfx_canvas_draw_picture(plutogfx_canvas_t* canvas, plutogfx_picture_t* picture,
-    float opacity, plutogfx_blend_mode_t blend_mode)
-{
-    plutogfx_matrix_t base;
-    plutogfx_canvas_get_matrix(canvas, &base);
-
-    const bool layered = opacity < 1.f || blend_mode != PLUTOGFX_BLEND_MODE_NORMAL;
-    if(layered) {
-        plutogfx_canvas_push_layer(canvas, &picture->extents);
-    } else {
-        plutogfx_canvas_save(canvas);
-        plutogfx_canvas_clip_rect(canvas, &picture->extents);
-    }
-
-    picture_playback(picture, canvas, &base);
-    if(layered) {
-        plutogfx_composite_t composite;
-        composite.opacity = opacity;
-        composite.blend_mode = blend_mode;
-        composite.mask = NULL;
-        composite.mask_type = PLUTOGFX_MASK_TYPE_ALPHA;
-        composite.op = PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER;
-        plutogfx_canvas_pop_layer(canvas, &composite);
-    } else {
-        plutogfx_canvas_restore(canvas);
-    }
+    plutogfx_canvas_restore(canvas);
 }
 
 typedef struct {
@@ -480,6 +477,18 @@ static void recording_canvas_draw_image(void* closure, const plutogfx_canvas_sta
     cmd->blend_mode = blend_mode;
 }
 
+static void recording_canvas_draw_picture(void* closure, const plutogfx_canvas_state_t* state, plutogfx_picture_t* picture,
+    float opacity, plutogfx_blend_mode_t blend_mode)
+{
+    plutogfx_recording_canvas_t* canvas = closure;
+    if(canvas->picture == NULL)
+        return;
+    picture_draw_picture_t* cmd = picture_add_command(canvas->picture, PICTURE_COMMAND_DRAW_PICTURE, &state->matrix, sizeof(picture_draw_picture_t));
+    cmd->picture = plutogfx_picture_reference(picture);
+    cmd->opacity = opacity;
+    cmd->blend_mode = blend_mode;
+}
+
 static void recording_canvas_add_link(void* closure, const plutogfx_canvas_state_t* state,
     const char* url, const plutogfx_rect_t* extents)
 {
@@ -514,6 +523,7 @@ static const plutogfx_canvas_backend_t recording_canvas_backend = {
     recording_canvas_draw_path,
     recording_canvas_draw_glyphs,
     recording_canvas_draw_image,
+    recording_canvas_draw_picture,
     recording_canvas_add_link,
     recording_canvas_add_dest
 };

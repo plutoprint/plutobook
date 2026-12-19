@@ -209,6 +209,12 @@ void plutogfx_canvas_draw_image(plutogfx_canvas_t* canvas, plutogfx_image_t* ima
     canvas->backend->draw_image(canvas, &canvas->state, image, src_rect, dst_rect, opacity, blend_mode);
 }
 
+void plutogfx_canvas_draw_picture(plutogfx_canvas_t* canvas, plutogfx_picture_t* picture,
+    float opacity, plutogfx_blend_mode_t blend_mode)
+{
+    canvas->backend->draw_picture(canvas, &canvas->state, picture, opacity, blend_mode);
+}
+
 void plutogfx_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents)
 {
     if(canvas->backend->add_link) {

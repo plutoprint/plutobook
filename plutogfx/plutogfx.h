@@ -589,6 +589,8 @@ void plutogfx_canvas_draw_image(plutogfx_canvas_t* canvas, plutogfx_image_t* ima
 void plutogfx_canvas_draw_picture(plutogfx_canvas_t* canvas, plutogfx_picture_t* picture,
     float opacity, plutogfx_blend_mode_t blend_mode);
 
+void plutogfx_picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_t* canvas);
+
 void plutogfx_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents);
 void plutogfx_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location);
 
