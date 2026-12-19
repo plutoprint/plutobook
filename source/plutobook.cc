@@ -623,19 +623,26 @@ plutobook_page_size_t plutobook_get_page_size_at(const plutobook_t* book, unsign
     return book->pageSizeAt(index);
 }
 
+static std::string_view plutobook_optional_string(const char* value)
+{
+    return value ? std::string_view(value) : std::string_view();
+}
+
 bool plutobook_load_url(plutobook_t* book, const char* url, const char* user_style, const char* user_script)
 {
-    return book->loadUrl(url, user_style, user_script);
+    return book->loadUrl(url, plutobook_optional_string(user_style), plutobook_optional_string(user_script));
 }
 
 bool plutobook_load_data(plutobook_t* book, const void* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
 {
-    return book->loadData(static_cast<const char*>(data), size, mime_type, text_encoding, user_style, user_script, base_url);
+    return book->loadData(static_cast<const char*>(data), size, plutobook_optional_string(mime_type), plutobook_optional_string(text_encoding),
+        plutobook_optional_string(user_style), plutobook_optional_string(user_script), plutobook_optional_string(base_url));
 }
 
 bool plutobook_load_image(plutobook_t* book, const void* data, unsigned int size, const char* mime_type, const char* text_encoding, const char* user_style, const char* user_script, const char* base_url)
 {
-    return book->loadImage(static_cast<const char*>(data), size, mime_type, text_encoding, user_style, user_script, base_url);
+    return book->loadImage(static_cast<const char*>(data), size, plutobook_optional_string(mime_type), plutobook_optional_string(text_encoding),
+        plutobook_optional_string(user_style), plutobook_optional_string(user_script), plutobook_optional_string(base_url));
 }
 
 bool plutobook_load_xml(plutobook_t* book, const char* data, int length, const char* user_style, const char* user_script, const char* base_url)
@@ -643,7 +650,7 @@ bool plutobook_load_xml(plutobook_t* book, const char* data, int length, const c
     if(length == -1)
         length = std::strlen(data);
     std::string_view content(data, length);
-    return book->loadXml(content, user_style, user_script, base_url);
+    return book->loadXml(content, plutobook_optional_string(user_style), plutobook_optional_string(user_script), plutobook_optional_string(base_url));
 }
 
 bool plutobook_load_html(plutobook_t* book, const char* data, int length, const char* user_style, const char* user_script, const char* base_url)
@@ -651,7 +658,7 @@ bool plutobook_load_html(plutobook_t* book, const char* data, int length, const 
     if(length == -1)
         length = std::strlen(data);
     std::string_view content(data, length);
-    return book->loadHtml(content, user_style, user_script, base_url);
+    return book->loadHtml(content, plutobook_optional_string(user_style), plutobook_optional_string(user_script), plutobook_optional_string(base_url));
 }
 
 void plutobook_render_page(const plutobook_t* book, plutobook_canvas_t* canvas, unsigned int page_index)

@@ -830,8 +830,8 @@ PLUTOBOOK_API plutobook_page_size_t plutobook_get_page_size_at(const plutobook_t
  *
  * @param book A pointer to a `plutobook_t` object.
  * @param url The URL to load the document from.
- * @param user_style An optional user-defined style to apply.
- * @param user_script An optional user-defined script to run after the document has loaded.
+ * @param user_style A style sheet applied on top of the document's styles, or `NULL`.
+ * @param user_script A script run after the document has loaded, or `NULL`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_load_url(plutobook_t* book, const char* url, const char* user_style, const char* user_script);
@@ -842,11 +842,11 @@ PLUTOBOOK_API bool plutobook_load_url(plutobook_t* book, const char* url, const 
  * @param book A pointer to a `plutobook_t` object.
  * @param data The data to load the document from.
  * @param length The length of the data in bytes.
- * @param mime_type The MIME type of the data.
- * @param text_encoding The text encoding of the data.
- * @param user_style An optional user-defined style to apply.
- * @param user_script An optional user-defined script to run after the document has loaded.
- * @param base_url The base URL for resolving relative URLs.
+ * @param mime_type The MIME type of the data, or `NULL`.
+ * @param text_encoding The text encoding of the data, or `NULL` to detect it.
+ * @param user_style A style sheet applied on top of the document's styles, or `NULL`.
+ * @param user_script A script run after the document has loaded, or `NULL`.
+ * @param base_url The URL that relative URLs are resolved against, or `NULL`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_load_data(plutobook_t* book, const void* data, unsigned int length,
@@ -858,11 +858,11 @@ PLUTOBOOK_API bool plutobook_load_data(plutobook_t* book, const void* data, unsi
  * @param book A pointer to a `plutobook_t` object.
  * @param data The image data to load the document from.
  * @param length The length of the image data in bytes.
- * @param mime_type The MIME type of the image data.
- * @param text_encoding The text encoding of the image data.
- * @param user_style An optional user-defined style to apply.
- * @param user_script An optional user-defined script to run after the document has loaded.
- * @param base_url The base URL for resolving relative URLs.
+ * @param mime_type The MIME type of the image data, or `NULL`.
+ * @param text_encoding The text encoding, used only for SVG images, or `NULL`.
+ * @param user_style A style sheet applied on top of the document's styles, or `NULL`.
+ * @param user_script A script run after the document has loaded, or `NULL`.
+ * @param base_url The URL that relative URLs are resolved against, or `NULL`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_load_image(plutobook_t* book, const void* data, unsigned int length,
@@ -874,9 +874,9 @@ PLUTOBOOK_API bool plutobook_load_image(plutobook_t* book, const void* data, uns
  * @param book A pointer to a `plutobook_t` object.
  * @param data The XML data to load the document from, encoded in UTF-8.
  * @param length The length of the XML data in bytes, or `-1` if null-terminated.
- * @param user_style An optional user-defined style to apply.
- * @param user_script An optional user-defined script to run after the document has loaded.
- * @param base_url The base URL for resolving relative URLs.
+ * @param user_style A style sheet applied on top of the document's styles, or `NULL`.
+ * @param user_script A script run after the document has loaded, or `NULL`.
+ * @param base_url The URL that relative URLs are resolved against, or `NULL`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_load_xml(plutobook_t* book, const char* data, int length,
@@ -888,9 +888,9 @@ PLUTOBOOK_API bool plutobook_load_xml(plutobook_t* book, const char* data, int l
  * @param book A pointer to a `plutobook_t` object.
  * @param data The HTML data to load the document from, encoded in UTF-8.
  * @param length The length of the HTML data in bytes, or `-1` if null-terminated.
- * @param user_style An optional user-defined style to apply.
- * @param user_script An optional user-defined script to run after the document has loaded.
- * @param base_url The base URL for resolving relative URLs.
+ * @param user_style A style sheet applied on top of the document's styles, or `NULL`.
+ * @param user_script A script run after the document has loaded, or `NULL`.
+ * @param base_url The URL that relative URLs are resolved against, or `NULL`.
  * @return `true` on success, or `false` on failure.
  */
 PLUTOBOOK_API bool plutobook_load_html(plutobook_t* book, const char* data, int length,
