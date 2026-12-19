@@ -2035,12 +2035,12 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
     pdf_canvas_begin_stream(canvas, &font_file_stream, -1, true, "/Length1 %d\n", truetype.size);
     pdf_canvas_write_stream_data(canvas, &font_file_stream, truetype.data, truetype.size);
     pdf_canvas_end_stream(canvas, &font_file_stream);
-    plutogfx_array_destroy(&truetype);
-
-    const float scale = 1000.f / subset->unscaled->units_per_em;
 
     char tag[PDF_SUBSET_TAG_LENGTH + 1];
     pdf_make_subset_tag(&truetype, tag);
+    plutogfx_array_destroy(&truetype);
+
+    const float scale = 1000.f / subset->unscaled->units_per_em;
 
     const int descriptor = pdf_canvas_begin_object(canvas, -1);
     plutogfx_output_stream_printf(canvas->output,
