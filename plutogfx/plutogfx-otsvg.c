@@ -1356,11 +1356,11 @@ error:
 plutogfx_otsvg_document_t* plutogfx_otsvg_document_load_from_file(const char* filename,
     const char* id, float width, float height)
 {
-    uint8_t* data;
+    void* data;
     uint32_t length;
     if(!plutogfx_read_file(filename, &data, &length))
         return NULL;
-    return plutogfx_otsvg_document_load_from_data((const char*)(data), length, id, width, height, free, data);
+    return plutogfx_otsvg_document_load_from_data(data, length, id, width, height, free, data);
 }
 
 typedef enum render_mode {
@@ -2268,7 +2268,7 @@ static plutogfx_image_t* load_image(const element_t* element)
     const char* it = value->data;
     const char* end = it + value->length;
 
-    plutogfx_image_t* (*load_func)(const uint8_t*, uint32_t) = NULL;
+    plutogfx_image_t* (*load_func)(const void*, uint32_t) = NULL;
     if(skip_string(&it, end, "data:image/png")) {
         load_func = plutogfx_image_load_from_png;
     } else if(skip_string(&it, end, "data:image/jpg")

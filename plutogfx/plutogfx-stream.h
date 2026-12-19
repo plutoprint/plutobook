@@ -22,7 +22,7 @@ void plutogfx_output_stream_close(plutogfx_output_stream_t* stream);
 
 void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* data, uint32_t length);
 int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
-    const uint8_t* data, uint32_t length, int level);
+    const void* data, uint32_t length, int level);
 
 void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const char* value);
 void plutogfx_output_stream_write_pdf_text_string(plutogfx_output_stream_t* stream, const char* value);

@@ -46,7 +46,7 @@ bool plutogfx_stream_fclose(void* stream)
     return fclose(stream) == 0;
 }
 
-bool plutogfx_read_file(const char* filename, uint8_t** data, uint32_t* length)
+bool plutogfx_read_file(const char* filename, void** data, uint32_t* length)
 {
     void* stream = plutogfx_stream_fopen(filename, PLUTOGFX_FILE_MODE_READ);
     if(stream == NULL) {
@@ -137,7 +137,7 @@ void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* 
 }
 
 int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
-    const uint8_t* data, uint32_t length, int level)
+    const void* data, uint32_t length, int level)
 {
     assert(level >= -1 && level <= 9);
     if(level == 0) {

@@ -84,7 +84,7 @@ static void premultiply_argb(uint8_t* pixels, int width, int height, int stride)
     }
 }
 
-plutogfx_image_t* plutogfx_image_load_from_png(const uint8_t* data, uint32_t length)
+plutogfx_image_t* plutogfx_image_load_from_png(const void* data, uint32_t length)
 {
     png_image png;
     memset(&png, 0, sizeof(png));
@@ -140,7 +140,7 @@ static void convert_cmyk_to_argb(uint8_t* pixels, int width, int height, int str
     }
 }
 
-plutogfx_image_t* plutogfx_image_load_from_jpeg(const uint8_t* data, uint32_t length)
+plutogfx_image_t* plutogfx_image_load_from_jpeg(const void* data, uint32_t length)
 {
     tjhandle tj = tjInitDecompress();
     if(tj == NULL) {
@@ -180,7 +180,7 @@ plutogfx_image_t* plutogfx_image_load_from_jpeg(const uint8_t* data, uint32_t le
     return image;
 }
 
-plutogfx_image_t* plutogfx_image_load_from_webp(const uint8_t* data, uint32_t length)
+plutogfx_image_t* plutogfx_image_load_from_webp(const void* data, uint32_t length)
 {
 #ifndef PLUTOGFX_HAS_WEBP
     plutogfx_set_error_message("webp error: built without webp");
@@ -223,7 +223,7 @@ static bool has_webp_signature(const uint8_t* data, uint32_t length)
     return length >= 12 && memcmp(data, "RIFF", 4) == 0 && memcmp(data + 8, "WEBP", 4) == 0;
 }
 
-plutogfx_image_t* plutogfx_image_load_from_data(const uint8_t* data, uint32_t length)
+plutogfx_image_t* plutogfx_image_load_from_data(const void* data, uint32_t length)
 {
     if(has_png_signature(data, length))
         return plutogfx_image_load_from_png(data, length);

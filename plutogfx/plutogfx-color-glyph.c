@@ -672,7 +672,7 @@ static hb_blob_t* inflate_gzip(hb_blob_t* blob)
         | (uint32_t)(data[length - 2]) << 16 | (uint32_t)(data[length - 1]) << 24;
     if(size == 0 || size > GZIP_MAX_INFLATED_LENGTH)
         return NULL;
-    uint8_t* buffer = malloc(size);
+    void* buffer = malloc(size);
     if(buffer == NULL)
         return NULL;
     z_stream stream = {0};
@@ -695,7 +695,7 @@ static hb_blob_t* inflate_gzip(hb_blob_t* blob)
         return NULL;
     }
 
-    return hb_blob_create((const char*)(buffer), inflated_length, HB_MEMORY_MODE_READONLY, buffer, free);
+    return hb_blob_create(buffer, inflated_length, HB_MEMORY_MODE_READONLY, buffer, free);
 }
 
 static hb_blob_t* load_svg_blob(hb_face_t* face, uint32_t glyph)

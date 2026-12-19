@@ -43,10 +43,10 @@ static plutogfx_font_face_t* create_font_face(hb_face_t* hb)
     return face;
 }
 
-plutogfx_font_face_t* plutogfx_font_face_create_from_data(const uint8_t* data, uint32_t length, int index,
+plutogfx_font_face_t* plutogfx_font_face_create_from_data(const void* data, uint32_t length, int index,
     plutogfx_destroy_func_t destroy_func, void* closure)
 {
-    hb_blob_t* blob = hb_blob_create_or_fail((const char*)(data), length, HB_MEMORY_MODE_READONLY, closure, destroy_func);
+    hb_blob_t* blob = hb_blob_create_or_fail(data, length, HB_MEMORY_MODE_READONLY, closure, destroy_func);
     if(blob == NULL) {
         plutogfx_set_error_message("font error: out of memory");
         return NULL;

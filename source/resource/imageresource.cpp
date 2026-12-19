@@ -53,9 +53,9 @@ bool ImageResource::supportsMimeType(std::string_view mimeType)
 
 RefPtr<BitmapImage> BitmapImage::create(Book* book, const char* data, size_t size)
 {
-    auto image = plutogfx_image_load_from_data((uint8_t*)(data), size);
+    auto image = plutogfx_image_load_from_data(data, size);
     if(image == NULL) {
-        plutobook_set_error_message("image decode error: %s", plutobook_get_error_message());
+        plutobook_set_error_message("image decode error: %s", plutogfx_get_error_message());
         return nullptr;
     }
 

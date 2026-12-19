@@ -50,7 +50,7 @@ void* plutogfx_stream_fopen(const char* filename, plutogfx_file_mode_t mode);
 bool plutogfx_stream_fwrite(void* stream, const void* data, uint32_t length);
 bool plutogfx_stream_fclose(void* stream);
 
-bool plutogfx_read_file(const char* filename, uint8_t** data, uint32_t* length);
+bool plutogfx_read_file(const char* filename, void** data, uint32_t* length);
 
 typedef enum plutogfx_text_encoding {
     PLUTOGFX_TEXT_ENCODING_LATIN1,
@@ -257,10 +257,10 @@ bool plutogfx_path_parse(plutogfx_path_t* path, const char* data, int length);
 
 typedef struct _plutogfx_image plutogfx_image_t;
 
-plutogfx_image_t* plutogfx_image_load_from_png(const uint8_t* data, uint32_t length);
-plutogfx_image_t* plutogfx_image_load_from_jpeg(const uint8_t* data, uint32_t length);
-plutogfx_image_t* plutogfx_image_load_from_webp(const uint8_t* data, uint32_t length);
-plutogfx_image_t* plutogfx_image_load_from_data(const uint8_t* data, uint32_t length);
+plutogfx_image_t* plutogfx_image_load_from_png(const void* data, uint32_t length);
+plutogfx_image_t* plutogfx_image_load_from_jpeg(const void* data, uint32_t length);
+plutogfx_image_t* plutogfx_image_load_from_webp(const void* data, uint32_t length);
+plutogfx_image_t* plutogfx_image_load_from_data(const void* data, uint32_t length);
 
 typedef enum {
     PLUTOGFX_IMAGE_FORMAT_PNG,
@@ -387,7 +387,7 @@ typedef struct {
 
 typedef struct _plutogfx_font_face plutogfx_font_face_t;
 
-plutogfx_font_face_t* plutogfx_font_face_create_from_data(const uint8_t* data, uint32_t length, int index,
+plutogfx_font_face_t* plutogfx_font_face_create_from_data(const void* data, uint32_t length, int index,
     plutogfx_destroy_func_t destroy_func, void* closure);
 plutogfx_font_face_t* plutogfx_font_face_create_from_file(const char* filename, int index);
 
