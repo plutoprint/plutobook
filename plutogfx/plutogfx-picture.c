@@ -521,8 +521,7 @@ static const plutogfx_canvas_backend_t recording_canvas_backend = {
 plutogfx_canvas_t* plutogfx_recording_canvas_create(const plutogfx_rect_t* extents)
 {
     plutogfx_recording_canvas_t* canvas = malloc(sizeof(plutogfx_recording_canvas_t));
-    plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_RECORDING, &recording_canvas_backend);
-    plutogfx_canvas_set_state(&canvas->base, NULL, extents);
+    plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_RECORDING, extents, &recording_canvas_backend);
     canvas->picture = picture_create(extents);
     return &canvas->base;
 }

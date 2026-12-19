@@ -60,7 +60,8 @@ struct _plutogfx_canvas {
     plutogfx_canvas_state_array_t states;
 };
 
-void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type, const plutogfx_canvas_backend_t* backend);
+void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type,
+    const plutogfx_rect_t* extents, const plutogfx_canvas_backend_t* backend);
 
 void plutogfx_canvas_save_state(plutogfx_canvas_t* canvas, plutogfx_canvas_level_t level);
 void plutogfx_canvas_restore_state(plutogfx_canvas_t* canvas);

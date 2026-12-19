@@ -27,13 +27,14 @@ void plutogfx_canvas_destroy(plutogfx_canvas_t* canvas)
     }
 }
 
-void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type, const plutogfx_canvas_backend_t* backend)
+void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type,
+    const plutogfx_rect_t* extents, const plutogfx_canvas_backend_t* backend)
 {
     plutogfx_init_reference(canvas);
     plutogfx_array_init(&canvas->states);
     canvas->type = type;
     canvas->backend = backend;
-    canvas->state.extents = PLUTOGFX_EMPTY_RECT;
+    canvas->state.extents = *extents;
     canvas->state.matrix = PLUTOGFX_IDENTITY_MATRIX;
 }
 

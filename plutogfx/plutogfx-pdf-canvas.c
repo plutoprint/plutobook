@@ -2103,7 +2103,7 @@ static void pdf_canvas_write_fonts(plutogfx_pdf_canvas_t* canvas)
 static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, plutogfx_pdf_profile_t profile)
 {
     plutogfx_pdf_canvas_t* canvas = malloc(sizeof(plutogfx_pdf_canvas_t));
-    plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_PDF, &pdf_canvas_backend);
+    plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_PDF, &PLUTOGFX_EMPTY_RECT, &pdf_canvas_backend);
     plutogfx_array_init(&canvas->named_dests);
     plutogfx_array_init(&canvas->gstate_entries);
     plutogfx_array_init(&canvas->image_entries);
