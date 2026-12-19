@@ -2,8 +2,11 @@
 
 #include <turbojpeg.h>
 #include <png.h>
+
+#ifdef PLUTOGFX_HAS_WEBP
 #include <webp/decode.h>
 #include <webp/encode.h>
+#endif
 
 #include <limits.h>
 #include <stdlib.h>
@@ -179,6 +182,10 @@ plutogfx_image_t* plutogfx_image_load_from_jpeg(const uint8_t* data, uint32_t le
 
 plutogfx_image_t* plutogfx_image_load_from_webp(const uint8_t* data, uint32_t length)
 {
+#ifndef PLUTOGFX_HAS_WEBP
+    plutogfx_set_error_message("webp error: built without webp");
+    return NULL;
+#else
     int width, height;
     if(!WebPGetInfo(data, length, &width, &height)) {
         plutogfx_set_error_message("webp error: invalid header");
@@ -196,6 +203,7 @@ plutogfx_image_t* plutogfx_image_load_from_webp(const uint8_t* data, uint32_t le
 
     premultiply_argb(image->pixels, width, height, image->stride);
     return image;
+#endif
 }
 
 static bool has_png_signature(const uint8_t* data, uint32_t length)
@@ -375,6 +383,10 @@ bool plutogfx_image_write_to_jpeg_stream(const plutogfx_image_t* image, plutogfx
 
 bool plutogfx_image_write_to_webp_stream(const plutogfx_image_t* image, plutogfx_output_stream_t* output, int quality)
 {
+#ifndef PLUTOGFX_HAS_WEBP
+    plutogfx_set_error_message("webp error: built without webp");
+    return false;
+#else
     if(image->width > WEBP_MAX_DIMENSION || image->height > WEBP_MAX_DIMENSION) {
         plutogfx_set_error_message("webp error: image too large %dx%d", image->width, image->height);
         return false;
@@ -411,6 +423,7 @@ bool plutogfx_image_write_to_webp_stream(const plutogfx_image_t* image, plutogfx
     plutogfx_output_stream_write(output, webp_data, webp_size);
     WebPFree(webp_data);
     return !output->failed;
+#endif
 }
 
 static bool encode_image(const plutogfx_image_t* image, plutogfx_output_stream_t* output,

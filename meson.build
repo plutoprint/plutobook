@@ -12,28 +12,11 @@ expat_dep = dependency('expat',
     default_options: ['default_library=static']
 )
 
-icu_required_version = '>=57.0'
 icuuc_dep = dependency('icu-uc',
     required: true,
-    version: icu_required_version,
+    version: '>=57.0',
     default_options: ['default_library=static'],
     fallback: ['icu', 'icuuc_dep']
-)
-
-freetype_default_options = [
-    'default_library=static',
-    'harfbuzz=disabled',
-    'brotli=enabled',
-    'error_strings=true',
-    'libpng:default_library=static',
-    'google-brotli:default_library=static'
-]
-
-freetype_dep = dependency('freetype2',
-    required: true,
-    version: '>=9.7.3',
-    default_options: freetype_default_options,
-    fallback: ['freetype2', 'freetype_dep']
 )
 
 fontconfig_default_options = [
@@ -41,7 +24,9 @@ fontconfig_default_options = [
     'doc=disabled',
     'tests=disabled',
     'tools=disabled',
-    'xml-backend=expat'
+    'xml-backend=expat',
+    'freetype2:default_library=static',
+    'freetype2:harfbuzz=disabled'
 ]
 
 fontconfig_dep = dependency('fontconfig',
@@ -56,8 +41,9 @@ harfbuzz_default_options = [
     'glib=disabled',
     'gobject=disabled',
     'cairo=disabled',
-    'icu=enabled',
-    'freetype=enabled',
+    'chafa=disabled',
+    'icu=disabled',
+    'freetype=disabled',
     'raster=disabled',
     'vector=disabled',
     'subset=disabled',
@@ -69,31 +55,35 @@ harfbuzz_default_options = [
 
 harfbuzz_dep = dependency('harfbuzz',
     required: true,
-    version: '>=1.7.5',
+    version: '>=7.0.0',
     default_options: harfbuzz_default_options,
     fallback: ['harfbuzz', 'libharfbuzz_dep']
 )
 
-cairo_required_version = '>=1.15.10'
 cairo_default_options = [
     'default_library=static',
-    'freetype=enabled',
-    'fontconfig=enabled',
-    'png=enabled',
-    'zlib=enabled',
-    'glib=disabled',
+    'dwrite=disabled',
+    'fontconfig=disabled',
+    'freetype=disabled',
+    'png=disabled',
+    'quartz=disabled',
     'tee=disabled',
-    'xlib=disabled',
     'xcb=disabled',
+    'xlib=disabled',
+    'zlib=disabled',
     'tests=disabled',
+    'lzo=disabled',
+    'glib=disabled',
+    'spectre=disabled',
+    'symbol-lookup=disabled',
     'pixman:default_library=static',
     'pixman:tests=disabled',
     'pixman:demos=disabled',
 ]
 
 cairo_dep = dependency('cairo',
-    required: true,
-    version: cairo_required_version,
+    required: get_option('cairo'),
+    version: '>=1.15.10',
     default_options: cairo_default_options,
     fallback: ['cairo', 'libcairo_dep']
 )
@@ -101,29 +91,12 @@ cairo_dep = dependency('cairo',
 plutobook_deps = [
     expat_dep,
     icuuc_dep,
-    freetype_dep,
-    fontconfig_dep,
-    harfbuzz_dep,
-    cairo_dep
+    fontconfig_dep
 ]
 
 if icuuc_dep.type_name() == 'internal'
     plutobook_deps += dependency('icu-data').as_link_whole()
 endif
-
-cairo_required_features = [
-    'cairo-pdf',
-    'cairo-png',
-    'cairo-ft',
-    'cairo-fc'
-]
-
-foreach feature: cairo_required_features
-    plutobook_deps += dependency(feature,
-        required: true,
-        version: cairo_required_version
-    )
-endforeach
 
 curl_default_options = [
     'default_library=static',
@@ -143,6 +116,10 @@ curl_dep = dependency('libcurl',
 
 plutobook_cpp_args = ['-DPLUTOBOOK_BUILD']
 
+if cairo_dep.found()
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CAIRO']
+endif
+
 if curl_dep.found()
     plutobook_deps += [curl_dep]
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CURL']
@@ -153,23 +130,18 @@ endif
 
 jpeg_dep = dependency('libturbojpeg',
     required: true,
+    version: '>=2.0.0',
     default_options: ['default_library=static', 'tests=disabled', 'turbojpeg=enabled'],
     fallback: ['libjpeg-turbo', 'turbojpeg_dep']
 )
 
-if jpeg_dep.found()
-    plutobook_deps += [jpeg_dep]
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_TURBOJPEG']
-endif
-
 webp_dep = dependency('libwebp',
-    required: true,
+    required: get_option('webp'),
     default_options: ['default_library=static'],
     fallback: ['libwebp', 'webp_dep']
 )
 
 if webp_dep.found()
-    plutobook_deps += [webp_dep]
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_WEBP']
 endif
 
@@ -202,6 +174,14 @@ if math_dep.found()
 endif
 
 plutogfx_c_args = []
+if cairo_dep.found()
+    plutogfx_c_args += ['-DPLUTOGFX_HAS_CAIRO']
+endif
+
+if webp_dep.found()
+    plutogfx_c_args += ['-DPLUTOGFX_HAS_WEBP']
+endif
+
 if host_machine.endian() == 'big'
     plutogfx_c_args += ['-DPLUTOGFX_BIG_ENDIAN']
 endif
@@ -235,7 +215,8 @@ plutogfx_lib = static_library('plutogfx', plutogfx_sources,
 
 plutogfx_dep = declare_dependency(
     link_with: plutogfx_lib,
-    include_directories: include_directories('plutogfx')
+    include_directories: include_directories('plutogfx'),
+    dependencies: plutogfx_deps
 )
 
 plutobook_deps += [plutogfx_dep]

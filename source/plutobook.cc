@@ -62,16 +62,16 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_MACHINE "unknown"
 #endif
 
+#ifdef PLUTOBOOK_HAS_CAIRO
+#define PLUTOBOOK_FEAT_CAIRO "+cairo"
+#else
+#define PLUTOBOOK_FEAT_CAIRO "-cairo"
+#endif
+
 #ifdef PLUTOBOOK_HAS_CURL
 #define PLUTOBOOK_FEAT_CURL "+curl"
 #else
 #define PLUTOBOOK_FEAT_CURL "-curl"
-#endif
-
-#ifdef PLUTOBOOK_HAS_TURBOJPEG
-#define PLUTOBOOK_FEAT_TURBOJPEG "+turbojpeg"
-#else
-#define PLUTOBOOK_FEAT_TURBOJPEG "-turbojpeg"
 #endif
 
 #ifdef PLUTOBOOK_HAS_WEBP
@@ -80,7 +80,7 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_FEAT_WEBP "-webp"
 #endif
 
-#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_TURBOJPEG " " PLUTOBOOK_FEAT_WEBP
+#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_CAIRO " " PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_WEBP
 
 const char* plutobook_build_info(void)
 {

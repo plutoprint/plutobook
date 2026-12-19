@@ -1,3 +1,5 @@
+#ifdef PLUTOGFX_HAS_CAIRO
+
 #include "plutogfx-canvas.h"
 #include "plutogfx-color-glyph.h"
 #include "plutogfx-image.h"
@@ -875,3 +877,50 @@ bool plutogfx_image_canvas_write_to_stream(const plutogfx_canvas_t* canvas,
     const plutogfx_image_canvas_t* image_canvas = (const plutogfx_image_canvas_t*)(canvas);
     return plutogfx_image_write_to_stream(image_canvas->image, write_func, closure, format, quality);
 }
+
+#else
+
+#include "plutogfx.h"
+
+plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height)
+{
+    plutogfx_set_error_message("image canvas is not available: built without cairo");
+    return NULL;
+}
+
+const uint8_t* plutogfx_image_canvas_get_pixels(const plutogfx_canvas_t* canvas)
+{
+    return NULL;
+}
+
+int plutogfx_image_canvas_get_width(const plutogfx_canvas_t* canvas)
+{
+    return 0;
+}
+
+int plutogfx_image_canvas_get_height(const plutogfx_canvas_t* canvas)
+{
+    return 0;
+}
+
+int plutogfx_image_canvas_get_stride(const plutogfx_canvas_t* canvas)
+{
+    return 0;
+}
+
+bool plutogfx_image_canvas_write_to_file(const plutogfx_canvas_t* canvas,
+    const char* filename, plutogfx_image_format_t format, int quality)
+{
+    plutogfx_set_error_message("image canvas is not available: built without cairo");
+    return false;
+}
+
+bool plutogfx_image_canvas_write_to_stream(const plutogfx_canvas_t* canvas,
+    plutogfx_stream_write_func_t write_func, void* closure,
+    plutogfx_image_format_t format, int quality)
+{
+    plutogfx_set_error_message("image canvas is not available: built without cairo");
+    return false;
+}
+
+#endif // PLUTOGFX_HAS_CAIRO
