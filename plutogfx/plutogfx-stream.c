@@ -303,12 +303,15 @@ static char* escape_u16(char* buf, uint16_t value)
     return escape_byte(buf, (char)(value & 0xFF));
 }
 
+static const char hex_digits[] = "0123456789ABCDEF";
+
 void plutogfx_output_stream_write_pdf_u16_hex(plutogfx_output_stream_t* stream, uint16_t value)
 {
-    static const char hex[] = "0123456789ABCDEF";
     const char buffer[4] = {
-        hex[value >> 12], hex[(value >> 8) & 15],
-        hex[(value >> 4) & 15], hex[value & 15]
+        hex_digits[value >> 12],
+        hex_digits[(value >> 8) & 15],
+        hex_digits[(value >> 4) & 15],
+        hex_digits[value & 15]
     };
 
     plutogfx_output_stream_write(stream, buffer, sizeof(buffer));
@@ -392,8 +395,6 @@ void plutogfx_output_stream_write_pdf_string(plutogfx_output_stream_t* stream, c
 
 void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, const char* value)
 {
-    static const char hex[] = "0123456789ABCDEF";
-
     char buffer[BUFFER_SIZE];
     char* buf = buffer;
 
@@ -403,8 +404,8 @@ void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, cons
         buf = ensure_buffer(stream, buffer, buf, 3 + 1);
         if(cc <= 32 || cc > 126) {
             *buf++ = '%';
-            *buf++ = hex[cc >> 4];
-            *buf++ = hex[cc & 15];
+            *buf++ = hex_digits[cc >> 4];
+            *buf++ = hex_digits[cc & 15];
         } else {
             buf = escape_byte(buf, *p);
         }
