@@ -1082,7 +1082,8 @@ PLUTOBOOK_API void plutobook_clear_error_message(void);
  * configuration files.
  *
  * @note This function must be called before creating any `plutobook_t` instance
- * to ensure that Fontconfig uses the specified configuration path.
+ * to ensure that Fontconfig uses the specified configuration path. It has no effect
+ * if the library was built without Fontconfig.
  */
 PLUTOBOOK_API void plutobook_set_fontconfig_path(const char* path);
 

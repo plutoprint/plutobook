@@ -30,7 +30,7 @@ fontconfig_default_options = [
 ]
 
 fontconfig_dep = dependency('fontconfig',
-    required: true,
+    required: get_option('fontconfig'),
     version: '>=2.12.5',
     default_options: fontconfig_default_options,
     fallback: ['fontconfig', 'fontconfig_dep']
@@ -90,8 +90,7 @@ cairo_dep = dependency('cairo',
 
 plutobook_deps = [
     expat_dep,
-    icuuc_dep,
-    fontconfig_dep
+    icuuc_dep
 ]
 
 if icuuc_dep.type_name() == 'internal'
@@ -118,6 +117,11 @@ plutobook_cpp_args = ['-DPLUTOBOOK_BUILD']
 
 if cairo_dep.found()
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CAIRO']
+endif
+
+if fontconfig_dep.found()
+    plutobook_deps += [fontconfig_dep]
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_FONTCONFIG']
 endif
 
 if curl_dep.found()

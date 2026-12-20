@@ -1,5 +1,6 @@
 option('cairo', type : 'feature', value : 'auto')
 option('curl', type : 'feature', value : 'auto')
+option('fontconfig', type : 'feature', value : 'auto')
 option('webp', type : 'feature', value : 'auto')
 
 option('autodetect-ca', type : 'feature', value : 'auto',

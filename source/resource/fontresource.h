@@ -402,7 +402,9 @@ public:
 
 private:
     FontDataCache();
+#ifdef PLUTOBOOK_HAS_FONTCONFIG
     FcConfig* m_config;
+#endif
     std::mutex m_mutex;
     std::map<GlobalString, std::map<FontDataDescription, RefPtr<SimpleFontData>>> m_table;
     friend FontDataCache* fontDataCache();

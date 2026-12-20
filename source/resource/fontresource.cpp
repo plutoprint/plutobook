@@ -13,7 +13,9 @@
 #include "plutobook.hpp"
 #include "plutogfx.h"
 
+#ifdef PLUTOBOOK_HAS_FONTCONFIG
 #include <fontconfig/fontconfig.h>
+#endif
 #include <unicode/uchar.h>
 
 #include <cmath>
@@ -349,6 +351,8 @@ const SimpleFontData* SegmentedFontData::fontDataForCharacter(uint32_t codepoint
     return nullptr;
 }
 
+#ifdef PLUTOBOOK_HAS_FONTCONFIG
+
 constexpr int fcWeight(FontSelectionValue weight)
 {
     if(weight < FontSelectionValue(150))
@@ -620,6 +624,28 @@ FontDataCache::FontDataCache()
     : m_config(FcInitLoadConfigAndFonts())
 {
 }
+
+#else
+
+RefPtr<SimpleFontData> FontDataCache::fontDataForFamily(const GlobalString& family, const FontDataDescription& description)
+{
+    return nullptr;
+}
+
+RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
+{
+    return nullptr;
+}
+
+bool FontDataCache::isFamilyAvailable(const GlobalString& family)
+{
+    return false;
+}
+
+FontDataCache::~FontDataCache() = default;
+FontDataCache::FontDataCache() = default;
+
+#endif // PLUTOBOOK_HAS_FONTCONFIG
 
 FontDataCache* fontDataCache()
 {

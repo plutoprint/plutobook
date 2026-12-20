@@ -80,7 +80,13 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_FEAT_WEBP "-webp"
 #endif
 
-#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_CAIRO " " PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_WEBP
+#ifdef PLUTOBOOK_HAS_FONTCONFIG
+#define PLUTOBOOK_FEAT_FONTCONFIG "+fontconfig"
+#else
+#define PLUTOBOOK_FEAT_FONTCONFIG "-fontconfig"
+#endif
+
+#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_CAIRO " " PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_FONTCONFIG " " PLUTOBOOK_FEAT_WEBP
 
 const char* plutobook_build_info(void)
 {
