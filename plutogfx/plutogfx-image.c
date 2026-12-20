@@ -305,50 +305,60 @@ int plutogfx_image_get_stride(const plutogfx_image_t* image)
     return image->stride;
 }
 
+static void png_write_data(png_structp png, png_bytep data, size_t length)
+{
+    plutogfx_output_stream_t* output = png_get_io_ptr(png);
+    plutogfx_output_stream_write(output, data, length);
+}
+
+static void png_flush_data(png_structp png)
+{
+}
+
+static void png_write_error(png_structp png, png_const_charp message)
+{
+    plutogfx_set_error_message("png error: %s", message);
+    png_longjmp(png, 1);
+}
+
 bool plutogfx_image_write_to_png_stream(const plutogfx_image_t* image, plutogfx_output_stream_t* output)
 {
-    uint8_t* png_pixels = malloc(image->stride * image->height);
-    if(png_pixels == NULL) {
+    uint8_t* row = malloc(image->width * 4);
+    if(row == NULL) {
         plutogfx_set_error_message("png error: out of memory");
         return false;
     }
+
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, png_write_error, NULL);
+    png_infop info = png_create_info_struct(png);
+    if(setjmp(png_jmpbuf(png))) {
+        png_destroy_write_struct(&png, &info);
+        free(row);
+        return false;
+    }
+
+    png_set_write_fn(png, output, png_write_data, png_flush_data);
+    png_set_IHDR(png, info, image->width, image->height, 8, PNG_COLOR_TYPE_RGB_ALPHA,
+        PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(png, info);
 
     for(int y = 0; y < image->height; y++) {
         const uint32_t* src = (const uint32_t*)(image->pixels + y * image->stride);
-        uint32_t* dst = (uint32_t*)(png_pixels + y * image->stride);
         for(int x = 0; x < image->width; x++) {
             PLUTOGFX_INIT_UNPACK_PIXEL(src[x], r, g, b, a);
             PLUTOGFX_UNPREMULTIPLY_PIXEL(r, g, b, a);
-            dst[x] = PLUTOGFX_PACK_PIXEL(r, g, b, a);
+            row[x * 4 + 0] = r;
+            row[x * 4 + 1] = g;
+            row[x * 4 + 2] = b;
+            row[x * 4 + 3] = a;
         }
+
+        png_write_row(png, row);
     }
 
-    png_image png;
-    memset(&png, 0, sizeof(png));
-
-    png.version = PNG_IMAGE_VERSION;
-    png.width = image->width;
-    png.height = image->height;
-    png.format = PLUTOGFX_PNG_FORMAT_ARGB32;
-
-    png_alloc_size_t png_size = PNG_IMAGE_PNG_SIZE_MAX(png);
-    uint8_t* png_data = malloc(png_size);
-    if(png_data == NULL) {
-        plutogfx_set_error_message("png error: out of memory");
-        free(png_pixels);
-        return false;
-    }
-
-    if(!png_image_write_to_memory(&png, png_data, &png_size, 0, png_pixels, image->stride, NULL)) {
-        plutogfx_set_error_message("png error: %s", png.message);
-        free(png_data);
-        free(png_pixels);
-        return false;
-    }
-
-    plutogfx_output_stream_write(output, png_data, png_size);
-    free(png_data);
-    free(png_pixels);
+    png_write_end(png, info);
+    png_destroy_write_struct(&png, &info);
+    free(row);
     return true;
 }
 
