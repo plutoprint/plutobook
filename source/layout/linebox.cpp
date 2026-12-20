@@ -180,6 +180,8 @@ void TextDecorationPainter::paintForegroundDecorations(GraphicsContext& context,
     }
 }
 
+constexpr auto kMaxTextDecorationSegments = 1024.f;
+
 void TextDecorationPainter::paintDecoration(GraphicsContext& context, const Rect& rect) const
 {
     if(rect.isEmpty())
@@ -189,8 +191,8 @@ void TextDecorationPainter::paintDecoration(GraphicsContext& context, const Rect
         auto controlPointDistance = m_fontSize * 1.5f / 16.f;
         auto x1 = rect.x - 2.f * step;
         auto x2 = rect.right() + 2.f * step;
-        if(step >= 1.f && (x2 - x1) / (2.f * step) <= 1024.f) {
-            double x = x1;
+        if(step >= 1.f && (x2 - x1) / (2.f * step) <= kMaxTextDecorationSegments) {
+            auto x = x1;
             auto y = rect.y + rect.h / 2.f;
 
             Path path;
@@ -215,11 +217,12 @@ void TextDecorationPainter::paintDecoration(GraphicsContext& context, const Rect
         dashWidth = 2.f * rect.h;
     }
 
-    if(dashWidth > 0.f) {
-        auto dashCount = static_cast<int>(std::ceil(rect.w / (2.f * dashWidth)));
-        for(int i = 0; i < dashCount; ++i) {
-            auto x = rect.x + i * 2.f * dashWidth;
-            context.fillRect(Rect(x, rect.y, std::min(dashWidth, rect.right() - x), rect.h), m_color);
+    if(dashWidth > 0.f && rect.w / (2.f * dashWidth) <= kMaxTextDecorationSegments) {
+        auto x = rect.x;
+        auto x2 = rect.right();
+        while(x < x2) {
+            context.fillRect(Rect(x, rect.y, std::min(dashWidth, x2 - x), rect.h), m_color);
+            x += 2.f * dashWidth;
         }
     } else {
         context.fillRect(rect, m_color);
