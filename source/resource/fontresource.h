@@ -385,7 +385,7 @@ struct FontMatch {
     std::string filename;
     int index = 0;
     float slant = 0.f;
-    bool embolden = false;
+    float embolden = 0.f;
     FontFeatureList features;
     FontVariationList variations;
 };

@@ -454,7 +454,7 @@ static std::optional<FontMatch> createFontMatch(FcPattern* pattern)
     match.filename = (const char*)(filename);
     match.index = index;
     match.slant = matrix.xy;
-    match.embolden = embolden;
+    match.embolden = embolden ? 1.f / 24.f : 0.f;
 
     int matchFeatureIndex = 0;
     char* matchFeatureName = nullptr;
@@ -637,20 +637,20 @@ bool FontDataCache::isFamilyAvailable(const GlobalString& family)
 
 RefPtr<SimpleFontData> FontDataCache::createFontData(const FontMatch& match, const FontDataDescription& description)
 {
-    auto& fontData = m_fonts[std::make_pair(match, description)];
-    if(fontData != nullptr)
-        return fontData;
-    auto& face = m_faces[std::make_pair(match.filename, match.index)];
-    if(face == nullptr)
-        face = plutogfx_font_face_create_from_file(match.filename.data(), match.index);
-    if(face == nullptr)
+    auto [fontEntry, fontInserted] = m_fonts.try_emplace(std::make_pair(match, description));
+    if(!fontInserted)
+        return fontEntry->second;
+    auto [faceEntry, faceInserted] = m_faces.try_emplace(std::make_pair(match.filename, match.index));
+    if(faceInserted)
+        faceEntry->second = plutogfx_font_face_create_from_file(match.filename.data(), match.index);
+    if(faceEntry->second == nullptr)
         return nullptr;
     auto variations = buildVariationSettings(description, match.variations);
-    auto font = plutogfx_font_create(face, description.size, match.slant, match.embolden ? 1.f / 24.f : 0.f, variations.data(), variations.size());
+    auto font = plutogfx_font_create(faceEntry->second, description.size, match.slant, match.embolden, variations.data(), variations.size());
     if(font == nullptr)
         return nullptr;
-    fontData = SimpleFontData::create(font, match.features);
-    return fontData;
+    fontEntry->second = SimpleFontData::create(font, match.features);
+    return fontEntry->second;
 }
 
 FontDataCache::~FontDataCache()
