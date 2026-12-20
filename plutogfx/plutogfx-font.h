@@ -29,8 +29,6 @@ typedef struct {
     hb_font_t* hb;
     int units_per_em;
     float embolden;
-    float* coords;
-    unsigned int num_coords;
 } plutogfx_unscaled_font_t;
 
 plutogfx_unscaled_font_t* plutogfx_unscaled_font_create(const plutogfx_font_t* font);

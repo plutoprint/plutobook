@@ -239,17 +239,8 @@ plutogfx_unscaled_font_t* plutogfx_unscaled_font_create(const plutogfx_font_t* f
 
     unsigned int num_coords = 0;
     const float* coords = hb_font_get_var_coords_design(font->hb, &num_coords);
-    if(num_coords == 0) {
-        unscaled->coords = NULL;
-        unscaled->num_coords = 0;
-    } else {
-        unscaled->coords = malloc(num_coords * sizeof(float));
-        memcpy(unscaled->coords, coords, num_coords * sizeof(float));
-        unscaled->num_coords = num_coords;
-    }
-
     hb_font_set_synthetic_bold(unscaled->hb, unscaled->embolden, unscaled->embolden, false);
-    hb_font_set_var_coords_design(unscaled->hb, unscaled->coords, unscaled->num_coords);
+    hb_font_set_var_coords_design(unscaled->hb, coords, num_coords);
     hb_font_make_immutable(unscaled->hb);
     return unscaled;
 }
@@ -258,16 +249,17 @@ void plutogfx_unscaled_font_destroy(plutogfx_unscaled_font_t* unscaled)
 {
     plutogfx_font_face_destroy(unscaled->face);
     hb_font_destroy(unscaled->hb);
-    free(unscaled->coords);
     free(unscaled);
 }
 
 bool plutogfx_unscaled_font_matches(const plutogfx_unscaled_font_t* unscaled, const plutogfx_font_t* font)
 {
     unsigned int num_coords = 0;
+    unsigned int unscaled_num_coords = 0;
     const float* coords = hb_font_get_var_coords_design(font->hb, &num_coords);
-    return unscaled->face == font->face && unscaled->embolden == font->embolden && unscaled->num_coords == num_coords
-        && (num_coords == 0 || memcmp(unscaled->coords, coords, num_coords * sizeof(float)) == 0);
+    const float* unscaled_coords = hb_font_get_var_coords_design(unscaled->hb, &unscaled_num_coords);
+    return unscaled->face == font->face && unscaled->embolden == font->embolden && unscaled_num_coords == num_coords
+        && (num_coords == 0 || memcmp(unscaled_coords, coords, num_coords * sizeof(float)) == 0);
 }
 
 int plutogfx_unscaled_font_get_glyph_advance(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph)
