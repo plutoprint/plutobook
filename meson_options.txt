@@ -1,9 +1,17 @@
-option('cairo', type : 'feature', value : 'auto')
-option('curl', type : 'feature', value : 'auto')
-option('fontconfig', type : 'feature', value : 'auto')
-option('webp', type : 'feature', value : 'auto')
+option('cairo', type : 'feature', value : 'auto',
+    description : 'Enable image output (the image canvas) through cairo')
+
+option('curl', type : 'feature', value : 'auto',
+    description : 'Enable loading http, https and ftp resources through libcurl')
+
+option('fontconfig', type : 'feature', value : 'auto',
+    description : 'Enable system font lookup and fallback through fontconfig')
+
+option('webp', type : 'feature', value : 'auto',
+    description : 'Enable WebP image loading and output')
 
 option('autodetect-ca', type : 'feature', value : 'auto',
     description : 'Enable automatic CA bundle detection at runtime')
 
-option('tools', type : 'feature', value : 'auto')
+option('tools', type : 'feature', value : 'auto',
+    description : 'Build the html2pdf and html2png command-line tools')
