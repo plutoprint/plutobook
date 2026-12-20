@@ -288,6 +288,23 @@ const SimpleFontData* FontData::fontDataForCharacters(const uint16_t* characters
     return nullptr;
 }
 
+const SimpleFontData* SimpleFontData::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
+{
+    if((m_hasColor && emojiPolicy == EmojiPolicy::RequireText)
+        || (!m_hasColor && emojiPolicy == EmojiPolicy::RequireEmoji)) {
+        return nullptr;
+    }
+
+    if(plutogfx_font_get_glyph(m_font, codepoint))
+        return this;
+    return nullptr;
+}
+
+SimpleFontData::~SimpleFontData()
+{
+    plutogfx_font_destroy(m_font);
+}
+
 SimpleFontData::SimpleFontData(plutogfx_font_t* font, FontFeatureList features)
     : m_font(font), m_features(std::move(features))
 {
@@ -306,23 +323,6 @@ SimpleFontData::SimpleFontData(plutogfx_font_t* font, FontFeatureList features)
     if(m_spaceGlyph)
         m_spaceWidth = plutogfx_font_get_glyph_advance(font, m_spaceGlyph);
     m_hasColor = plutogfx_font_face_has_color(plutogfx_font_get_face(font));
-}
-
-const SimpleFontData* SimpleFontData::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
-{
-    if((m_hasColor && emojiPolicy == EmojiPolicy::RequireText)
-        || (!m_hasColor && emojiPolicy == EmojiPolicy::RequireEmoji)) {
-        return nullptr;
-    }
-
-    if(plutogfx_font_get_glyph(m_font, codepoint))
-        return this;
-    return nullptr;
-}
-
-SimpleFontData::~SimpleFontData()
-{
-    plutogfx_font_destroy(m_font);
 }
 
 const SimpleFontData* FontDataRange::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
