@@ -32,7 +32,7 @@ void* plutogfx_stream_fopen(const char* filename, plutogfx_file_mode_t mode)
 {
     void* stream = plutogfx_fopen(filename, mode);
     if(stream == NULL)
-        plutogfx_set_error_message("Failed to open '%s': %s", filename, strerror(errno));
+        plutogfx_set_error_message("failed to open file: %s", strerror(errno));
     return stream;
 }
 
@@ -86,7 +86,7 @@ bool plutogfx_read_file(const char* filename, void** data, uint32_t* length)
 
 cleanup:
     if(!success)
-        plutogfx_set_error_message("Failed to read '%s': %s", filename, strerror(errno));
+        plutogfx_set_error_message("failed to read file: %s", strerror(errno));
     fclose(stream);
     free(content);
     return success;
@@ -122,12 +122,12 @@ bool plutogfx_output_stream_close(plutogfx_output_stream_t* stream)
     }
 
     if(stream->write_failed) {
-        plutogfx_set_error_message("Failed to write to output stream");
+        plutogfx_set_error_message("failed to write to output stream");
         return false;
     }
 
     if(stream->close_failed) {
-        plutogfx_set_error_message("Failed to close output stream");
+        plutogfx_set_error_message("failed to close output stream");
         return false;
     }
 

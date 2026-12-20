@@ -131,10 +131,7 @@ int ImageCanvas::stride() const
 
 bool ImageCanvas::writeToFile(const std::string& filename, ImageFormat format, int quality) const
 {
-    FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    return writeToStream(output, format, quality);
+    return plutobook_image_canvas_write_to_file(m_canvas, filename.data(), (plutobook_image_format_t)(format), quality);
 }
 
 bool ImageCanvas::writeToStream(OutputStream& output, ImageFormat format, int quality) const
@@ -379,9 +376,8 @@ bool Book::loadUrl(std::string_view url, std::string_view userStyle, std::string
 {
     auto completeUrl = ResourceLoader::completeUrl(url);
     auto resource = ResourceLoader::loadUrl(completeUrl, m_customResourceFetcher);
-    if(resource.isNull())
-        return false;
-    if(loadData(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.base())) {
+    if(!resource.isNull() && loadData(resource.content(), resource.contentLength(),
+        resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.base())) {
         return true;
     }
 
@@ -502,9 +498,7 @@ void Book::renderDocument(plutobook_canvas_t* canvas, float x, float y, float wi
 bool Book::writeToPdf(const std::string& filename, uint32_t pageStart, uint32_t pageEnd, int pageStep) const
 {
     FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    if(writeToPdf(output, pageStart, pageEnd, pageStep)) {
+    if(output.isOpen() && writeToPdf(output, pageStart, pageEnd, pageStep)) {
         return true;
     }
 
@@ -558,9 +552,7 @@ bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, u
 bool Book::writeToImage(const std::string& filename, int width, int height, ImageFormat format, int quality) const
 {
     FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    if(writeToImage(output, width, height, format, quality)) {
+    if(output.isOpen() && writeToImage(output, width, height, format, quality)) {
         return true;
     }
 

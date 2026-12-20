@@ -612,7 +612,8 @@ PLUTOBOOK_API const char* plutobook_resource_data_get_text_encoding(const plutob
  * @brief Defines a callback type for fetching resource data from a URL.
  *
  * The callback should return a pointer to a `plutobook_resource_data_t` object, which contains the
- * content fetched from the given URL.
+ * content fetched from the given URL. On failure, it should set the reason with
+ * `plutobook_set_error_message()` before returning `NULL`. The failing load adds the URL.
  *
  * @param closure A user-defined pointer that will be passed to the callback (can be used for custom state or data).
  * @param url The URL of the resource to fetch.

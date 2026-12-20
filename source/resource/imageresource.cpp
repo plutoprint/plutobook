@@ -21,8 +21,11 @@ namespace plutobook {
 RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull())
+    if(resource.isNull()) {
+        plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
         return nullptr;
+    }
+
     auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base());
     if(image == nullptr) {
         plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
@@ -55,7 +58,7 @@ RefPtr<BitmapImage> BitmapImage::create(Book* book, const char* data, size_t siz
 {
     auto image = plutogfx_image_load_from_data(data, size);
     if(image == NULL) {
-        plutobook_set_error_message("image decode error: %s", plutogfx_get_error_message());
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
         return nullptr;
     }
 

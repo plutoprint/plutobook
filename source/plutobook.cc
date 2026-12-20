@@ -200,7 +200,7 @@ plutobook_canvas_t* plutobook_image_canvas_create(int width, int height)
 {
     auto canvas = plutogfx_image_canvas_create(width, height);
     if(canvas == nullptr)
-        plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
     return canvas;
 }
 
@@ -236,13 +236,13 @@ bool plutobook_image_canvas_write_to_file(const plutobook_canvas_t* canvas,
     const char* filename, plutobook_image_format_t format, int quality)
 {
     if(canvas == nullptr) {
-        plutobook_set_error_message("canvas error: canvas is null");
+        plutobook_set_error_message("invalid canvas: canvas is null");
         return false;
     }
 
     if(plutogfx_image_canvas_write_to_file(canvas, filename, (plutogfx_image_format_t)(format), quality))
         return true;
-    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    plutobook_set_error_message("Unable to write image '%s': %s", filename, plutogfx_get_error_message());
     return false;
 }
 
@@ -251,13 +251,13 @@ bool plutobook_image_canvas_write_to_stream(const plutobook_canvas_t* canvas,
     plutobook_image_format_t format, int quality)
 {
     if(canvas == nullptr) {
-        plutobook_set_error_message("canvas error: canvas is null");
+        plutobook_set_error_message("invalid canvas: canvas is null");
         return false;
     }
 
     if(plutogfx_image_canvas_write_to_stream(canvas, write_func, closure, (plutogfx_image_format_t)(format), quality))
         return true;
-    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    plutobook_set_error_message("%s", plutogfx_get_error_message());
     return false;
 }
 
@@ -272,26 +272,31 @@ bool plutobook_image_canvas_write_to_png_stream(const plutobook_canvas_t* canvas
     return plutobook_image_canvas_write_to_stream(canvas, write_func, closure, PLUTOBOOK_IMAGE_FORMAT_PNG, 100);
 }
 
-static plutobook_canvas_t* plutobook_init_pdf_canvas(plutobook_canvas_t* canvas)
-{
-    if(canvas == nullptr) {
-        plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
-        return nullptr;
-    }
-
-    plutogfx_pdf_canvas_set_producer(canvas, "PlutoBook " PLUTOBOOK_VERSION_STRING " (https://github.com/plutoprint)");
-    return canvas;
-}
+#define PLUTOBOOK_PRODUCER_STRING "PlutoBook " PLUTOBOOK_VERSION_STRING " (https://github.com/plutoprint)"
 
 plutobook_canvas_t* plutobook_pdf_canvas_create(const char* filename, plutobook_pdf_profile_t profile)
 {
-    return plutobook_init_pdf_canvas(plutogfx_pdf_canvas_create(filename, (plutogfx_pdf_profile_t)(profile)));
+    auto canvas = plutogfx_pdf_canvas_create(filename, (plutogfx_pdf_profile_t)(profile));
+    if(canvas == nullptr) {
+        plutobook_set_error_message("Unable to create PDF '%s': %s", filename, plutogfx_get_error_message());
+        return nullptr;
+    }
+
+    plutogfx_pdf_canvas_set_producer(canvas, PLUTOBOOK_PRODUCER_STRING);
+    return canvas;
 }
 
 plutobook_canvas_t* plutobook_pdf_canvas_create_for_stream(plutobook_stream_write_func_t write_func,
     plutobook_stream_close_func_t close_func, void* closure, plutobook_pdf_profile_t profile)
 {
-    return plutobook_init_pdf_canvas(plutogfx_pdf_canvas_create_for_stream(write_func, close_func, closure, (plutogfx_pdf_profile_t)(profile)));
+    auto canvas = plutogfx_pdf_canvas_create_for_stream(write_func, close_func, closure, (plutogfx_pdf_profile_t)(profile));
+    if(canvas == nullptr) {
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
+        return nullptr;
+    }
+
+    plutogfx_pdf_canvas_set_producer(canvas, PLUTOBOOK_PRODUCER_STRING);
+    return canvas;
 }
 
 void plutobook_pdf_canvas_begin_page(plutobook_canvas_t* canvas, plutobook_page_size_t size, int resolution)
@@ -311,13 +316,13 @@ void plutobook_pdf_canvas_end_page(plutobook_canvas_t* canvas)
 bool plutobook_pdf_canvas_finish(plutobook_canvas_t* canvas)
 {
     if(canvas == nullptr) {
-        plutobook_set_error_message("canvas error: canvas is null");
+        plutobook_set_error_message("invalid canvas: canvas is null");
         return false;
     }
 
     if(plutogfx_pdf_canvas_finish(canvas))
         return true;
-    plutobook_set_error_message("canvas error: %s", plutogfx_get_error_message());
+    plutobook_set_error_message("%s", plutogfx_get_error_message());
     return false;
 }
 
@@ -478,7 +483,10 @@ const char* plutobook_resource_data_get_text_encoding(const plutobook_resource_d
 
 plutobook_resource_data_t* plutobook_fetch_url(const char* url)
 {
-    return plutobook::defaultResourceFetcher()->fetchUrl(url).release();
+    auto resource = plutobook::defaultResourceFetcher()->fetchUrl(url).release();
+    if(resource == nullptr)
+        plutobook_set_error_message("Unable to fetch URL '%s': %s", url, plutobook_get_error_message());
+    return resource;
 }
 
 void plutobook_set_ssl_cainfo(const char* path)

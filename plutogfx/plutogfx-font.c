@@ -59,7 +59,7 @@ plutogfx_font_face_t* plutogfx_font_face_create_from_file(const char* filename, 
 {
     hb_blob_t* blob = hb_blob_create_from_file_or_fail(filename);
     if(blob == NULL) {
-        plutogfx_set_error_message("font error: failed to load '%s'", filename);
+        plutogfx_set_error_message("font error: failed to load file");
         return NULL;
     }
 

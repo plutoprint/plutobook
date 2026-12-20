@@ -487,6 +487,10 @@ public:
 
     /**
      * @brief Fetches a resource from the specified URL.
+     *
+     * On failure, set the reason with `plutobook_set_error_message()` before returning a null
+     * `ResourceData`. The failing load adds the URL.
+     *
      * @param url The URL of the resource to fetch.
      * @return A `ResourceData` object containing the fetched resource, or a null `ResourceData` if an error occurs.
      */
