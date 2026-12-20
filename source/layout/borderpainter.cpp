@@ -40,13 +40,12 @@ constexpr bool includesAdjacentEdges(BorderEdgeFlags flags)
 static void paintDashedOrDottedBoxSide(GraphicsContext& context, BoxSide side, LineStyle style, const Color& color, float x1, float y1, float x2, float y2, float thickness, float length)
 {
     auto cornerWidth = std::min(length / 2.f, style == LineStyle::Dotted ? thickness : std::min(2.f * thickness, std::max(thickness, length / 3.f)));
-    context.setColor(color);
     if(side == BoxSideLeft || side == BoxSideRight) {
-        context.fillRect(Rect(x1, y1, thickness, cornerWidth));
-        context.fillRect(Rect(x1, y2 - cornerWidth, thickness, cornerWidth));
+        context.fillRect(Rect(x1, y1, thickness, cornerWidth), color);
+        context.fillRect(Rect(x1, y2 - cornerWidth, thickness, cornerWidth), color);
     } else {
-        context.fillRect(Rect(x1, y1, cornerWidth, thickness));
-        context.fillRect(Rect(x2 - cornerWidth, y1, cornerWidth, thickness));
+        context.fillRect(Rect(x1, y1, cornerWidth, thickness), color);
+        context.fillRect(Rect(x2 - cornerWidth, y1, cornerWidth, thickness), color);
     }
 
     auto strokeWidth = length - cornerWidth * 2.f;
@@ -86,23 +85,22 @@ static void paintDashedOrDottedBoxSide(GraphicsContext& context, BoxSide side, L
     StrokeData strokeData(thickness);
     strokeData.setDashOffset(patternOffset);
     strokeData.setDashArray({patternWidth, patternWidth});
-    context.strokePath(path, strokeData);
+    context.strokePath(path, strokeData, color);
 }
 
 static void paintDoubleBoxSide(GraphicsContext& context, BoxSide side, const Color& color, float x1, float y1, float x2, float y2, float thickness, float length)
 {
     auto thirdOfThickness = thickness / 3.f;
-    context.setColor(color);
     switch(side) {
     case BoxSideTop:
     case BoxSideBottom:
-        context.fillRect(Rect(x1, y1, length, thirdOfThickness));
-        context.fillRect(Rect(x1, y2 - thirdOfThickness, length, thirdOfThickness));
+        context.fillRect(Rect(x1, y1, length, thirdOfThickness), color);
+        context.fillRect(Rect(x1, y2 - thirdOfThickness, length, thirdOfThickness), color);
         break;
     case BoxSideLeft:
     case BoxSideRight:
-        context.fillRect(Rect(x1, y1, thirdOfThickness, length));
-        context.fillRect(Rect(x2 - thirdOfThickness, y1, thirdOfThickness, length));
+        context.fillRect(Rect(x1, y1, thirdOfThickness, length), color);
+        context.fillRect(Rect(x2 - thirdOfThickness, y1, thirdOfThickness, length), color);
         break;
     }
 }
@@ -142,19 +140,13 @@ static void paintRidgeOrGrooveBoxSide(GraphicsContext& context, BoxSide side, Li
 
 static void paintSolidBoxSide(GraphicsContext& context, const Color& color, float x1, float y1, float x2, float y2)
 {
-    context.setColor(color);
-    context.fillRect(Rect(x1, y1, x2 - x1, y2 - y1));
+    context.fillRect(Rect(x1, y1, x2 - x1, y2 - y1), color);
 }
 
 static void paintInsetOrOutsetBoxSide(GraphicsContext& context, BoxSide side, LineStyle style, const Color& color, float x1, float y1, float x2, float y2)
 {
-    if((side == BoxSideTop || side == BoxSideLeft) == (style == LineStyle::Inset)) {
-        context.setColor(color.darkened());
-    } else {
-        context.setColor(color.lightened());
-    }
-
-    context.fillRect(Rect(x1, y1, x2 - x1, y2 - y1));
+    const auto darkened = (side == BoxSideTop || side == BoxSideLeft) == (style == LineStyle::Inset);
+    context.fillRect(Rect(x1, y1, x2 - x1, y2 - y1), darkened ? color.darkened() : color.lightened());
 }
 
 void BorderPainter::paintBoxSide(GraphicsContext& context, BoxSide side, LineStyle style, const Color& color, const Rect& rect)
@@ -269,8 +261,7 @@ void BorderPainter::paint(const PaintInfo& info) const
             }
 
             path.addRoundedRect(m_inner);
-            info->setColor(firstEdge.color());
-            info->fillPath(path, FillRule::EvenOdd);
+            info->fillPath(path, FillRule::EvenOdd, firstEdge.color());
             return;
         }
 
@@ -301,8 +292,7 @@ void BorderPainter::paint(const PaintInfo& info) const
                 }
             }
 
-            info->setColor(firstEdge.color());
-            info->fillPath(path);
+            info->fillPath(path, FillRule::NonZero, firstEdge.color());
             return;
         }
     }
@@ -344,13 +334,13 @@ void BorderPainter::paintTranslucentSides(GraphicsContext& context, BorderEdgeFl
         auto opacity = commonColor.alpha() / 255.f;
         auto compositing = includesAdjacentEdges(commonColorEdgeSet) && opacity < 1.f;
         if(compositing) {
-            context.pushGroup();
+            context.pushLayer();
             commonColor = commonColor.opaqueColor();
         }
 
         paintSides(context, commonColorEdgeSet, &commonColor);
         if(compositing)
-            context.popGroup(opacity);
+            context.popLayer(opacity);
         visibleEdgeSet &= ~commonColorEdgeSet;
     }
 }
@@ -475,14 +465,13 @@ void BorderPainter::paintBoxSide(GraphicsContext& context, BoxSide side, LineSty
     case LineStyle::Dashed:
     case LineStyle::Dotted: {
         StrokeData strokeData(thickness * 2.f);
-        if(style == LineStyle::Dashed)
+        if(style == LineStyle::Dashed) {
             strokeData.setDashArray({thickness * 3.f});
-        else {
+        } else {
             strokeData.setDashArray({thickness});
         }
 
-        context.setColor(color);
-        context.strokePath(path, strokeData);
+        context.strokePath(path, strokeData, color);
         break;
     }
 
@@ -524,19 +513,15 @@ void BorderPainter::paintBoxSide(GraphicsContext& context, BoxSide side, LineSty
     }
 
     case LineStyle::Solid:
-        context.setColor(color);
-        context.fillRect(m_outer.rect());
+        context.fillRect(m_outer.rect(), color);
         break;
     case LineStyle::Inset:
-    case LineStyle::Outset:
-        if((side == BoxSideTop || side == BoxSideLeft) == (style == LineStyle::Inset)) {
-            context.setColor(color.darkened());
-        } else {
-            context.setColor(color.lightened());
-        }
-
-        context.fillRect(m_outer.rect());
+    case LineStyle::Outset: {
+        const auto darkened = (side == BoxSideTop || side == BoxSideLeft) == (style == LineStyle::Inset);
+        context.fillRect(m_outer.rect(), darkened ? color.darkened() : color.lightened());
         break;
+    }
+
     default:
         assert(false);
     }

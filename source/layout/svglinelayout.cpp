@@ -253,8 +253,8 @@ void SVGTextFragmentsBuilder::handleInlineStart(const LineItem& item)
     auto box = to<SVGTextPathBox>(item.box());
     if(box == nullptr)
         return;
-    m_textPath = box->textPath();
-    m_textPathLength = m_textPath.length();
+    m_textPathMeasure.addPath(box->textPath());
+    m_textPathLength = m_textPathMeasure.length();
 
     const auto& startOffset = box->element()->startOffset();
     if(startOffset.type() == SVGLengthType::Percentage) {
@@ -304,7 +304,7 @@ void SVGTextFragmentsBuilder::handleInlineEnd(const LineItem& item)
     auto box = to<SVGTextPathBox>(item.box());
     if(box == nullptr)
         return;
-    m_textPath.clear();
+    m_textPathMeasure.reset();
     m_textPathLength = 0.f;
     m_textPathStartOffset = 0.f;
     m_textPathCurrentOffset = 0.f;
@@ -554,9 +554,11 @@ void SVGTextFragmentsBuilder::placeTextFragmentOnPath(SVGTextFragment& fragment,
     }
 
     m_textPathFragmentOffset = m_textPathCurrentOffset;
-    if(m_textPathCurrentOffset > m_textPathLength)
+
+    Point point;
+    float angle = 0.f;
+    if(!m_textPathMeasure.pointAtLength(m_textPathCurrentOffset, point, angle))
         return;
-    auto [point, angle] = m_textPath.pointAndNormalAtLength(m_textPathCurrentOffset);
     fragment.x = m_x = point.x;
     fragment.y = m_y = point.y;
     fragment.angle += angle;
@@ -655,12 +657,12 @@ Rect SVGLineLayout::boundingRect(bool includeStroke) const
     return boundingRect;
 }
 
-static void paintSVGTextDecoration(GraphicsContext& context, const Point& offset, float width, float thickness)
+static void paintSVGTextDecoration(GraphicsContext& context, const Point& offset, float width, float thickness, const Paint& paint)
 {
-    context.fillRect(Rect(offset, Size(width, thickness)));
+    context.fillRect(Rect(offset, Size(width, thickness)), paint);
 }
 
-static void paintSVGTextDecorations(GraphicsContext& context, const Point& origin, float width, const BoxStyle* style)
+static void paintSVGTextDecorations(GraphicsContext& context, const Point& origin, float width, const BoxStyle* style, const Paint& paint)
 {
     auto decorations = style->textDecorationLine();
     if(decorations.isEmpty())
@@ -670,17 +672,17 @@ static void paintSVGTextDecorations(GraphicsContext& context, const Point& origi
     if(decorations.contains(TextDecorationLine::Underline)) {
         auto gap = std::max(1.f, std::ceil(thickness / 2.f));
         Point offset(origin.x, origin.y + gap);
-        paintSVGTextDecoration(context, offset, width, thickness);
+        paintSVGTextDecoration(context, offset, width, thickness, paint);
     }
 
     if(decorations.contains(TextDecorationLine::Overline)) {
         Point offset(origin.x, origin.y - baseline);
-        paintSVGTextDecoration(context, offset, width, thickness);
+        paintSVGTextDecoration(context, offset, width, thickness, paint);
     }
 
     if(decorations.contains(TextDecorationLine::LineThrough)) {
         Point offset(origin.x, origin.y - baseline / 3.f);
-        paintSVGTextDecoration(context, offset, width, thickness);
+        paintSVGTextDecoration(context, offset, width, thickness, paint);
     }
 }
 
@@ -694,18 +696,16 @@ static void paintTextFragment(const SVGRenderState& state, const SVGTextFragment
 
     Point origin(fragment.x + fragment.xShift, fragment.y + fragment.yShift);
     if(state.mode() == SVGRenderMode::Clipping) {
-        state->setColor(Color::White);
-        fragment.shape.draw(*state, origin, 0.f, false);
+        fragment.shape.fill(*state, origin, 0.f, Color::White);
     } else {
-        if(fill.applyPaint(state)) {
-            fragment.shape.draw(*state, origin, 0.f, false);
-            paintSVGTextDecorations(*state, origin, fragment.width, style);
+        if(auto paint = fill.getPaint(state)) {
+            fragment.shape.fill(*state, origin, 0.f, paint.value());
+            paintSVGTextDecorations(*state, origin, fragment.width, style, paint.value());
         }
 
-        if(stroke.applyPaint(state)) {
+        if(auto paint = stroke.getPaint(state)) {
             auto strokeData = fragment.element->getStrokeData(style);
-            strokeData.apply(state.context());
-            fragment.shape.draw(*state, origin, 0.f, true);
+            fragment.shape.stroke(*state, origin, 0.f, strokeData, paint.value());
         }
     }
 

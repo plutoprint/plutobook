@@ -86,7 +86,7 @@ private:
 class SVGResourcePaintServerBox;
 class SVGPaintServer;
 class StrokeData;
-class Paint;
+class SVGPaint;
 
 class SVGGraphicsElement : public SVGElement {
 public:
@@ -94,7 +94,7 @@ public:
 
     const Transform& transform() const { return m_transform.value(); }
     SVGResourcePaintServerBox* getPainter(std::string_view id) const;
-    SVGPaintServer getPaintServer(const Paint& paint, float opacity) const;
+    SVGPaintServer getPaintServer(const SVGPaint& paint, float opacity) const;
     SVGPaintServer getFillPaintServer(const BoxStyle* style) const;
     SVGPaintServer getStrokePaintServer(const BoxStyle* style) const;
     StrokeData getStrokeData(const BoxStyle* style) const;

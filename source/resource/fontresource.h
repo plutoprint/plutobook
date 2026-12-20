@@ -18,10 +18,9 @@
 #include <map>
 #include <mutex>
 
-typedef struct hb_font_t hb_font_t;
-typedef struct _cairo_font_face cairo_font_face_t;
-typedef struct _cairo_scaled_font cairo_scaled_font_t;
-typedef struct _FcCharSet FcCharSet;
+typedef struct _plutogfx_font_face plutogfx_font_face_t;
+typedef struct _plutogfx_font plutogfx_font_t;
+
 typedef struct _FcConfig FcConfig;
 
 namespace plutobook {
@@ -32,19 +31,14 @@ class FontResource final : public Resource {
 public:
     static RefPtr<FontResource> create(Document* document, const Url& url);
     static bool supportsFormat(std::string_view format);
-    cairo_font_face_t* face() const { return m_face; }
-    FcCharSet* charSet() const { return m_charSet; }
+    plutogfx_font_face_t* face() const { return m_face; }
     Type type() const final { return Type::Font; }
 
     ~FontResource() final;
 
 private:
-    FontResource(cairo_font_face_t* face, FcCharSet* charSet)
-        : m_face(face), m_charSet(charSet)
-    {}
-
-    cairo_font_face_t* m_face;
-    FcCharSet* m_charSet;
+    FontResource(plutogfx_font_face_t* face) : m_face(face) {}
+    plutogfx_font_face_t* m_face;
 };
 
 template<>
@@ -330,10 +324,10 @@ struct FontDataInfo {
 
 class SimpleFontData final : public FontData {
 public:
-    static RefPtr<SimpleFontData> create(cairo_scaled_font_t* font, FcCharSet* charSet, FontFeatureList features);
+    static RefPtr<SimpleFontData> create(plutogfx_font_t* font, FontFeatureList features);
 
-    cairo_scaled_font_t* font() const { return m_font; }
-    hb_font_t* hbFont() const { return m_hbFont; }
+    plutogfx_font_t* font() const { return m_font; }
+
     const FontDataInfo& info() const { return m_info; }
     const FontFeatureList& features() const { return m_features; }
 
@@ -356,13 +350,11 @@ public:
     ~SimpleFontData() final;
 
 private:
-    SimpleFontData(cairo_scaled_font_t* font, hb_font_t* hbFont, FcCharSet* charSet, const FontDataInfo& info, FontFeatureList features)
-        : m_font(font), m_hbFont(hbFont), m_charSet(charSet), m_info(info), m_features(std::move(features))
+    SimpleFontData(plutogfx_font_t* font, const FontDataInfo& info, FontFeatureList features)
+        : m_font(font), m_info(info), m_features(std::move(features))
     {}
 
-    cairo_scaled_font_t* m_font;
-    hb_font_t* m_hbFont;
-    FcCharSet* m_charSet;
+    plutogfx_font_t* m_font;
     FontDataInfo m_info;
     FontFeatureList m_features;
 };

@@ -40,7 +40,7 @@ File openFile(const std::string& filename, FileMode mode)
 {
     File file(openStream(filename.data(), mode));
     if(file == nullptr)
-        plutobook_set_error_message("Unable to open file '%s': %s", filename.data(), strerror(errno));
+        plutobook_set_error_message("failed to open file: %s", strerror(errno));
     return file;
 }
 
@@ -80,7 +80,7 @@ bool loadFile(const std::string& filename, ByteArray& output)
 
     if(loadStream(file.get(), output))
         return true;
-    plutobook_set_error_message("Unable to load file '%s': %s", filename.data(), strerror(errno));
+    plutobook_set_error_message("failed to read file: %s", strerror(errno));
     return false;
 }
 
@@ -443,9 +443,9 @@ ResourceData DefaultResourceFetcher::fetchUrl(const std::string& url)
     if(response == CURLE_HTTP_RETURNED_ERROR) {
         long code = 0;
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
-        plutobook_set_error_message("Unable to fetch URL '%s': %s (%ld)", url.data(), message, code);
+        plutobook_set_error_message("curl error: %s (HTTP status %ld)", message, code);
     } else {
-        plutobook_set_error_message("Unable to fetch URL '%s': %s", url.data(), message);
+        plutobook_set_error_message("curl error: %s", message);
     }
 
     curl_easy_cleanup(curl);
@@ -464,7 +464,7 @@ ResourceData DefaultResourceFetcher::fetchUrl(const std::string& url)
         return loadDataUrl(url);
     if(startswith(url, kFileUrlPrefix, CaseMode::Ignore))
         return loadLocalFile(url);
-    plutobook_set_error_message("Unable to fetch URL '%s': Unsupported protocol", url.data());
+    plutobook_set_error_message("unsupported protocol");
     return ResourceData();
 }
 

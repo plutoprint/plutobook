@@ -11,69 +11,39 @@
 #include "stringutils.h"
 
 #include "plutobook.hpp"
+#include "plutogfx.h"
 
 #include <fontconfig/fontconfig.h>
-#include <fontconfig/fcfreetype.h>
-
 #include <unicode/uchar.h>
 
-#include <cairo-ft.h>
-#include <hb-ft.h>
-
-#include FT_MULTIPLE_MASTERS_H
-
-#include <numbers>
 #include <cmath>
+#include <numbers>
 
 namespace plutobook {
 
-static FT_Face createFTFontFace(ResourceData resource)
+static plutogfx_font_face_t* createFontFace(plutobook_resource_data_t* resource)
 {
-    thread_local FT_Library ftLibrary;
-    if(ftLibrary == nullptr) {
-        if(auto error = FT_Init_FreeType(&ftLibrary)) {
-            plutobook_set_error_message("font decode error: %s", FT_Error_String(error));
-            return nullptr;
-        }
-    }
+    auto content = plutobook_resource_data_get_content(resource);
+    auto contentLength = plutobook_resource_data_get_content_length(resource);
 
-    FT_Face ftFace = nullptr;
-    if(auto error = FT_New_Memory_Face(ftLibrary, (FT_Byte*)(resource.content()), resource.contentLength(), 0, &ftFace)) {
-        plutobook_set_error_message("font decode error: %s", FT_Error_String(error));
-        return nullptr;
-    }
-
-    ftFace->generic.data = resource.release();
-    ftFace->generic.finalizer = [](void* object) {
-        auto face = (FT_Face)(object);
-        auto resource = (plutobook_resource_data_t*)(face->generic.data);
-        plutobook_resource_data_destroy(resource);
-    };
-
-    return ftFace;
+    auto face = plutogfx_font_face_create_from_data(content, contentLength, 0,
+        (plutogfx_destroy_func_t)plutobook_resource_data_destroy, resource);
+    if(face == nullptr)
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
+    return face;
 }
 
 RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull())
-        return nullptr;
-    auto ftFace = createFTFontFace(std::move(resource));
-    if(ftFace == nullptr) {
-        plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
+    if(!resource.isNull()) {
+        if(auto face = createFontFace(resource.release())) {
+            return adoptPtr(new (document->heap()) FontResource(face));
+        }
     }
 
-    static cairo_user_data_key_t key;
-    auto face = cairo_ft_font_face_create_for_ft_face(ftFace, FT_LOAD_DEFAULT);
-    if(auto status = cairo_font_face_set_user_data(face, &key, ftFace, [](void* data) { FT_Done_Face((FT_Face)(data)); })) {
-        plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), cairo_status_to_string(status));
-        cairo_font_face_destroy(face);
-        FT_Done_Face(ftFace);
-        return nullptr;
-    }
-
-    return adoptPtr(new (document->heap()) FontResource(face, FcFreeTypeCharSet(ftFace, nullptr)));
+    plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
+    return nullptr;
 }
 
 bool FontResource::supportsFormat(std::string_view format)
@@ -90,8 +60,7 @@ bool FontResource::supportsFormat(std::string_view format)
 
 FontResource::~FontResource()
 {
-    FcCharSetDestroy(m_charSet);
-    cairo_font_face_destroy(m_face);
+    plutogfx_font_face_destroy(m_face);
 }
 
 FontSelectionAlgorithm::FontSelectionAlgorithm(const FontSelectionRequest& request)
@@ -218,38 +187,23 @@ bool FontSelectionAlgorithm::isCandidateBetter(const FontSelectionDescription& c
     return weightDistance(currentCandidate.weight) < weightDistance(previousCandidate.weight);
 }
 
-static std::string buildVariationSettings(const FontDataDescription& description, const FontVariationList& variations)
+static std::vector<plutogfx_font_variation_t> buildVariationSettings(const FontDataDescription& description, const FontVariationList& variations)
 {
     constexpr FontTag wghtTag("wght");
     constexpr FontTag wdthTag("wdth");
     constexpr FontTag slntTag("slnt");
 
-    std::map<FontTag, float> variationSettings;
+    std::vector<plutogfx_font_variation_t> variationSettings;
+    variationSettings.push_back({wghtTag.value(), description.request.weight});
+    variationSettings.push_back({wdthTag.value(), description.request.width});
+    variationSettings.push_back({slntTag.value(), description.request.slope});
+    for(const auto& variation : variations)
+        variationSettings.push_back({variation.first.value(), variation.second});
     for(const auto& variation : description.variations) {
-        variationSettings.insert(variation);
+        variationSettings.push_back({variation.first.value(), variation.second});
     }
 
-    variationSettings.emplace(wghtTag, description.request.weight);
-    variationSettings.emplace(wdthTag, description.request.width);
-    variationSettings.emplace(slntTag, description.request.slope);
-
-    std::string output;
-    for(const auto& [tag, value] : variationSettings) {
-        const char name[4] = {
-            static_cast<char>(0xFF & (tag.value() >> 24)),
-            static_cast<char>(0xFF & (tag.value() >> 16)),
-            static_cast<char>(0xFF & (tag.value() >> 8)),
-            static_cast<char>(0xFF & (tag.value() >> 0))
-        };
-
-        if(!output.empty())
-            output += ',';
-        output.append(name, sizeof(name));
-        output += '=';
-        output += std::to_string(value);
-    }
-
-    return output;
+    return variationSettings;
 }
 
 RefPtr<FontData> SimpleFontFace::getFontData(Document* document, const FontDataDescription& description, bool syntheticOblique)
@@ -269,28 +223,14 @@ RefPtr<FontData> SimpleFontFace::getFontData(Document* document, const FontDataD
         return nullptr;
     }
 
-    const auto slopeAngle = syntheticOblique ? -std::tan(description.request.slope * std::numbers::pi / 180.0) : 0.0;
+    const auto slant = syntheticOblique ? std::tan(description.request.slope * std::numbers::pi / 180.0) : 0.0;
 
-    cairo_matrix_t ctm;
-    cairo_matrix_init_identity(&ctm);
-
-    cairo_matrix_t ftm;
-    cairo_matrix_init(&ftm, 1, 0, slopeAngle, 1, 0, 0);
-    cairo_matrix_scale(&ftm, description.size, description.size);
-
-    auto options = cairo_font_options_create();
     auto variations = buildVariationSettings(description, m_variations);
-    cairo_font_options_set_variations(options, variations.data());
-    cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
-
-    auto charSet = FcCharSetCopy(m_resource->charSet());
-    auto face = cairo_font_face_reference(m_resource->face());
-    auto font = cairo_scaled_font_create(face, &ftm, &ctm, options);
-
-    cairo_font_face_destroy(face);
-    cairo_font_options_destroy(options);
-
-    return SimpleFontData::create(font, charSet, m_features);
+    auto font = plutogfx_font_create(m_resource->face(), description.size,
+        slant, 0.f, variations.data(), variations.size());
+    if(font == nullptr)
+        return nullptr;
+    return SimpleFontData::create(font, m_features);
 }
 
 RefPtr<FontData> SegmentedFontFace::getFontData(Document* document, const FontDataDescription& description)
@@ -345,128 +285,33 @@ const SimpleFontData* FontData::fontDataForCharacters(const uint16_t* characters
     return nullptr;
 }
 
-#define FLT_TO_HB(v) static_cast<hb_position_t>((v) * (1 << 16))
-
-RefPtr<SimpleFontData> SimpleFontData::create(cairo_scaled_font_t* font, FcCharSet* charSet, FontFeatureList features)
+RefPtr<SimpleFontData> SimpleFontData::create(plutogfx_font_t* font, FontFeatureList features)
 {
-    auto ftFace = cairo_ft_scaled_font_lock_face(font);
-    if(ftFace == nullptr) {
-        cairo_scaled_font_destroy(font);
-        FcCharSetDestroy(charSet);
-        return nullptr;
-    }
-
-    auto zeroGlyph = FcFreeTypeCharIndex(ftFace, '0');
-    auto spaceGlyph = FcFreeTypeCharIndex(ftFace, ' ');
-    auto capGlyph = FcFreeTypeCharIndex(ftFace, 'T');
-    auto xGlyph = FcFreeTypeCharIndex(ftFace, 'x');
-    auto ideogramGlyph = FcFreeTypeCharIndex(ftFace, 0x6C34);
-    auto glyph_extents = [font](unsigned long index) {
-        cairo_glyph_t glyph = { index, 0, 0 };
-        cairo_text_extents_t extents = {0};
-        if(index) cairo_scaled_font_glyph_extents(font, &glyph, 1, &extents);
-        return extents;
+    auto zeroGlyph = plutogfx_font_get_glyph(font, '0');
+    auto spaceGlyph = plutogfx_font_get_glyph(font, ' ');
+    auto ideogramGlyph = plutogfx_font_get_glyph(font, 0x6C34);
+    auto glyph_advance = [font](uint32_t glyph) {
+        return glyph ? plutogfx_font_get_glyph_advance(font, glyph) : 0.f;
     };
 
-    cairo_font_extents_t font_extents;
-    cairo_scaled_font_extents(font, &font_extents);
+    plutogfx_font_metrics_t font_metrics;
+    plutogfx_font_get_metrics(font, &font_metrics);
 
     FontDataInfo info;
-    info.ascent = round(font_extents.ascent);
-    info.descent = round(font_extents.descent);
-    info.lineHeight = round(font_extents.height);
-    info.xHeight = glyph_extents(xGlyph).height;
-    info.capHeight = glyph_extents(capGlyph).height;
-    info.spaceWidth = glyph_extents(spaceGlyph).x_advance;
-    info.zeroWidth = glyph_extents(zeroGlyph).x_advance;
-    info.ideogramWidth = glyph_extents(ideogramGlyph).x_advance;
+    info.ascent = round(font_metrics.ascent);
+    info.descent = round(font_metrics.descent);
+    info.lineHeight = round(font_metrics.ascent + font_metrics.descent + font_metrics.line_gap);
+    info.xHeight = font_metrics.x_height;
+    info.capHeight = font_metrics.cap_height;
+    info.spaceWidth = glyph_advance(spaceGlyph);
+    info.zeroWidth = glyph_advance(zeroGlyph);
+    info.ideogramWidth = glyph_advance(ideogramGlyph);
     info.zeroGlyph = zeroGlyph;
     info.spaceGlyph = spaceGlyph;
     info.ideogramGlyph = ideogramGlyph;
-    info.hasKerning = FT_HAS_KERNING(ftFace);
-    info.hasColor = FT_HAS_COLOR(ftFace);
+    info.hasColor = plutogfx_font_face_has_color(plutogfx_font_get_face(font));
 
-    auto hbFace = hb_ft_face_create_referenced(ftFace);
-    auto hbFont = hb_font_create(hbFace);
-
-    cairo_matrix_t scale_matrix;
-    cairo_scaled_font_get_scale_matrix(font, &scale_matrix);
-    hb_font_set_scale(hbFont, FLT_TO_HB(scale_matrix.xx), FLT_TO_HB(scale_matrix.yy));
-
-    if(FT_MM_Var* ftMMVar; !FT_Get_MM_Var(ftFace, &ftMMVar)) {
-        std::vector<FT_Fixed> coords(ftMMVar->num_axis);
-        if(!FT_Get_Var_Design_Coordinates(ftFace, coords.size(), coords.data())) {
-            std::vector<hb_variation_t> variations(coords.size());
-            for(FT_UInt i = 0; i < ftMMVar->num_axis; ++i) {
-                variations[i].tag = ftMMVar->axis[i].tag;
-                variations[i].value = coords[i] / 65536.f;
-            }
-
-            hb_font_set_variations(hbFont, variations.data(), variations.size());
-        }
-
-        FT_Done_MM_Var(ftFace->glyph->library, ftMMVar);
-    }
-
-    static hb_font_funcs_t* hbFunctions = []() {
-        auto nominal_glyph_func = [](hb_font_t*, void* context, hb_codepoint_t unicode, hb_codepoint_t* glyph, void*) -> hb_bool_t {
-            auto font = static_cast<cairo_scaled_font_t*>(context);
-            if(auto face = cairo_ft_scaled_font_lock_face(font)) {
-                *glyph = FcFreeTypeCharIndex(face, unicode);
-                cairo_ft_scaled_font_unlock_face(font);
-                return !!*glyph;
-            }
-
-            return false;
-        };
-
-        auto variation_glyph_func = [](hb_font_t*, void* context, hb_codepoint_t unicode, hb_codepoint_t variation, hb_codepoint_t* glyph, void*) -> hb_bool_t {
-            auto font = static_cast<cairo_scaled_font_t*>(context);
-            if(auto face = cairo_ft_scaled_font_lock_face(font)) {
-                *glyph = FT_Face_GetCharVariantIndex(face, unicode, variation);
-                cairo_ft_scaled_font_unlock_face(font);
-                return !!*glyph;
-            }
-
-            return false;
-        };
-
-        auto glyph_h_advance_func = [](hb_font_t*, void* context, hb_codepoint_t index, void*) -> hb_position_t {
-            auto font = static_cast<cairo_scaled_font_t*>(context);
-            cairo_text_extents_t extents;
-            cairo_glyph_t glyph = {index, 0, 0};
-            cairo_scaled_font_glyph_extents(font, &glyph, 1, &extents);
-            return FLT_TO_HB(extents.x_advance);
-        };
-
-        auto glyph_extents_func = [](hb_font_t*, void* context, hb_codepoint_t index, hb_glyph_extents_t* extents, void*) -> hb_bool_t {
-            auto font = static_cast<cairo_scaled_font_t*>(context);
-            cairo_text_extents_t glyph_extents;
-            cairo_glyph_t glyph = {index, 0, 0};
-            cairo_scaled_font_glyph_extents(font, &glyph, 1, &glyph_extents);
-
-            extents->x_bearing = FLT_TO_HB(glyph_extents.x_bearing);
-            extents->y_bearing = FLT_TO_HB(glyph_extents.y_bearing);
-            extents->width = FLT_TO_HB(glyph_extents.width);
-            extents->height = FLT_TO_HB(glyph_extents.height);
-            return true;
-        };
-
-        auto hbFunctions = hb_font_funcs_create();
-        hb_font_funcs_set_nominal_glyph_func(hbFunctions, nominal_glyph_func, nullptr, nullptr);
-        hb_font_funcs_set_variation_glyph_func(hbFunctions, variation_glyph_func, nullptr, nullptr);
-        hb_font_funcs_set_glyph_h_advance_func(hbFunctions, glyph_h_advance_func, nullptr, nullptr);
-        hb_font_funcs_set_glyph_extents_func(hbFunctions, glyph_extents_func, nullptr, nullptr);
-        hb_font_funcs_make_immutable(hbFunctions);
-        return hbFunctions;
-    }();
-
-    hb_font_set_funcs(hbFont, hbFunctions, font, nullptr);
-    hb_font_make_immutable(hbFont);
-    hb_face_destroy(hbFace);
-    cairo_ft_scaled_font_unlock_face(font);
-
-    return adoptPtr(new SimpleFontData(font, hbFont, charSet, info, std::move(features)));
+    return adoptPtr(new SimpleFontData(font, info, std::move(features)));
 }
 
 const SimpleFontData* SimpleFontData::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
@@ -476,16 +321,14 @@ const SimpleFontData* SimpleFontData::fontDataForCharacter(uint32_t codepoint, E
         return nullptr;
     }
 
-    if(FcCharSetHasChar(m_charSet, codepoint))
+    if(plutogfx_font_get_glyph(m_font, codepoint))
         return this;
     return nullptr;
 }
 
 SimpleFontData::~SimpleFontData()
 {
-    hb_font_destroy(m_hbFont);
-    cairo_scaled_font_destroy(m_font);
-    FcCharSetDestroy(m_charSet);
+    plutogfx_font_destroy(m_font);
 }
 
 const SimpleFontData* FontDataRange::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
@@ -561,6 +404,15 @@ static RefPtr<SimpleFontData> createFontDataFromPattern(FcPattern* pattern, cons
 {
     if(pattern == nullptr)
         return nullptr;
+    FcChar8* filename = nullptr;
+    if(FcPatternGetString(pattern, FC_FILE, 0, &filename) != FcResultMatch) {
+        FcPatternDestroy(pattern);
+        return nullptr;
+    }
+
+    int index = 0;
+    FcPatternGetInteger(pattern, FC_INDEX, 0, &index);
+
     FcMatrix matrix;
     FcMatrixInit(&matrix);
 
@@ -571,21 +423,8 @@ static RefPtr<SimpleFontData> createFontDataFromPattern(FcPattern* pattern, cons
         ++matchMatrixIndex;
     }
 
-    int matchCharSetIndex = 0;
-    FcCharSet* matchCharSet = nullptr;
-
-    auto charSet = FcCharSetCreate();
-    while(FcPatternGetCharSet(pattern, FC_CHARSET, matchCharSetIndex, &matchCharSet) == FcResultMatch) {
-        FcCharSetMerge(charSet, matchCharSet, nullptr);
-        ++matchCharSetIndex;
-    }
-
-    cairo_matrix_t ctm;
-    cairo_matrix_init_identity(&ctm);
-
-    cairo_matrix_t ftm;
-    cairo_matrix_init(&ftm, 1.0, -matrix.yx, -matrix.xy, 1.0, 0.0, 0.0);
-    cairo_matrix_scale(&ftm, description.size, description.size);
+    FcBool embolden = FcFalse;
+    FcPatternGetBool(pattern, FC_EMBOLDEN, 0, &embolden);
 
     FontFeatureList featureSettings;
     FontVariationList variationSettings;
@@ -593,8 +432,8 @@ static RefPtr<SimpleFontData> createFontDataFromPattern(FcPattern* pattern, cons
     int matchFeatureIndex = 0;
     char* matchFeatureName = nullptr;
     while(FcPatternGetString(pattern, FC_FONT_FEATURES, matchFeatureIndex, (FcChar8**)(&matchFeatureName)) == FcResultMatch) {
-        hb_feature_t feature;
-        if(hb_feature_from_string(matchFeatureName, -1, &feature))
+        plutogfx_font_feature_t feature;
+        if(plutogfx_font_feature_from_string(matchFeatureName, -1, &feature))
             featureSettings.emplace_front(feature.tag, feature.value);
         ++matchFeatureIndex;
     }
@@ -602,25 +441,21 @@ static RefPtr<SimpleFontData> createFontDataFromPattern(FcPattern* pattern, cons
     int matchVariationIndex = 0;
     char* matchVariationName = nullptr;
     while(FcPatternGetString(pattern, FC_FONT_VARIATIONS, matchVariationIndex, (FcChar8**)(&matchVariationName)) == FcResultMatch) {
-        hb_variation_t variation;
-        if(hb_variation_from_string(matchVariationName, -1, &variation))
+        plutogfx_font_variation_t variation;
+        if(plutogfx_font_variation_from_string(matchVariationName, -1, &variation))
             variationSettings.emplace_front(variation.tag, variation.value);
         ++matchVariationIndex;
     }
 
-    auto options = cairo_font_options_create();
     auto variations = buildVariationSettings(description, variationSettings);
-    cairo_font_options_set_variations(options, variations.data());
-    cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
+    auto face = plutogfx_font_face_create_from_file((const char*)(filename), index);
+    auto font = plutogfx_font_create(face, description.size, matrix.xy, embolden ? 1.f / 24.f : 0.f, variations.data(), variations.size());
 
-    auto face = cairo_ft_font_face_create_for_pattern(pattern);
-    auto font = cairo_scaled_font_create(face, &ftm, &ctm, options);
-
-    cairo_font_face_destroy(face);
-    cairo_font_options_destroy(options);
+    plutogfx_font_face_destroy(face);
     FcPatternDestroy(pattern);
-
-    return SimpleFontData::create(font, charSet, std::move(featureSettings));
+    if(font == nullptr)
+        return nullptr;
+    return SimpleFontData::create(font, std::move(featureSettings));
 }
 
 constexpr bool isGenericFamilyName(std::string_view familyName)

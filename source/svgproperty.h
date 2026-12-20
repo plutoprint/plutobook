@@ -12,6 +12,7 @@
 #include "geometry.h"
 
 #include <string>
+#include <vector>
 
 namespace plutobook {
 
@@ -70,9 +71,9 @@ template<>
 const SVGEnumerationEntries& getEnumerationEntries<SVGMarkerUnitsType>();
 
 enum SVGSpreadMethodType {
-    SVGSpreadMethodTypePad,
-    SVGSpreadMethodTypeReflect,
-    SVGSpreadMethodTypeRepeat
+    SVGSpreadMethodTypePad = PLUTOGFX_SPREAD_METHOD_PAD,
+    SVGSpreadMethodTypeReflect = PLUTOGFX_SPREAD_METHOD_REFLECT,
+    SVGSpreadMethodTypeRepeat = PLUTOGFX_SPREAD_METHOD_REPEAT
 };
 
 template<>

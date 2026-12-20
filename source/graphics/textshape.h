@@ -12,6 +12,7 @@
 #include "pointer.h"
 #include "heapstring.h"
 #include "ustring.h"
+#include "plutogfx.h"
 
 #include <memory>
 #include <utility>
@@ -104,6 +105,7 @@ private:
 
 class GraphicsContext;
 class StrokeData;
+class Paint;
 class Point;
 
 class TextShapeView {
@@ -128,11 +130,15 @@ public:
     uint32_t expansionOpportunityCount() const;
     void maxAscentAndDescent(float& maxAscent, float& maxDescent) const;
     float width(float expansion = 0.f) const;
-    float draw(GraphicsContext& context, const Point& origin, float expansion, bool stroke) const;
+
+    float fill(GraphicsContext& context, const Point& origin, float expansion, const Paint& paint) const;
+    float stroke(GraphicsContext& context, const Point& origin, float expansion, const StrokeData& strokeData, const Paint& paint) const;
 
     void serialize(std::ostream& o) const;
 
 private:
+    float draw(GraphicsContext& context, const Point& origin, float expansion,
+        const plutogfx_stroke_data_t* stroke, const plutogfx_paint_t* paint) const;
     RefPtr<TextShape> m_shape;
     uint32_t m_startOffset{0};
     uint32_t m_endOffset{0};

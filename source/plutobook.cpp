@@ -44,27 +44,14 @@ bool FileOutputStream::write(const char* data, size_t length)
     return m_file && length == fwrite(data, 1, length, m_file.get());
 }
 
-static plutobook_stream_status_t stream_write_func(void* closure, const char* data, unsigned int length)
+static bool stream_write_func(void* closure, const void* data, unsigned int length)
 {
-    auto output = static_cast<OutputStream*>(closure);
-    if(output->write(data, length))
-        return PLUTOBOOK_STREAM_STATUS_SUCCESS;
-    return PLUTOBOOK_STREAM_STATUS_WRITE_ERROR;
+    return static_cast<OutputStream*>(closure)->write(static_cast<const char*>(data), length);
 }
 
 Canvas::~Canvas()
 {
     plutobook_canvas_destroy(m_canvas);
-}
-
-void Canvas::flush()
-{
-    plutobook_canvas_flush(m_canvas);
-}
-
-bool Canvas::finish()
-{
-    return plutobook_canvas_finish(m_canvas);
 }
 
 void Canvas::translate(float tx, float ty)
@@ -117,27 +104,12 @@ void Canvas::restoreState()
     plutobook_canvas_restore_state(m_canvas);
 }
 
-cairo_surface_t* Canvas::surface() const
-{
-    return plutobook_canvas_get_surface(m_canvas);
-}
-
-cairo_t* Canvas::context() const
-{
-    return plutobook_canvas_get_context(m_canvas);
-}
-
-ImageCanvas::ImageCanvas(int width, int height, ImageFormat format)
-    : Canvas(plutobook_image_canvas_create(width, height, (plutobook_image_format_t)(format)))
+ImageCanvas::ImageCanvas(int width, int height)
+    : Canvas(plutobook_image_canvas_create(width, height))
 {
 }
 
-ImageCanvas::ImageCanvas(uint8_t* data, int width, int height, int stride, ImageFormat format)
-    : Canvas(plutobook_image_canvas_create_for_data(data, width, height, stride, (plutobook_image_format_t)(format)))
-{
-}
-
-uint8_t* ImageCanvas::data() const
+const uint8_t* ImageCanvas::data() const
 {
     return plutobook_image_canvas_get_data(m_canvas);
 }
@@ -157,27 +129,19 @@ int ImageCanvas::stride() const
     return plutobook_image_canvas_get_stride(m_canvas);
 }
 
-ImageFormat ImageCanvas::format() const
+bool ImageCanvas::writeToFile(const std::string& filename, ImageFormat format, int quality) const
 {
-    return (ImageFormat)(plutobook_image_canvas_get_format(m_canvas));
+    return plutobook_image_canvas_write_to_file(m_canvas, filename.data(), (plutobook_image_format_t)(format), quality);
 }
 
-bool ImageCanvas::writeToPng(const std::string& filename) const
+bool ImageCanvas::writeToStream(OutputStream& output, ImageFormat format, int quality) const
 {
-    FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    return writeToPng(output);
+    return writeToStream(stream_write_func, &output, format, quality);
 }
 
-bool ImageCanvas::writeToPng(OutputStream& output) const
+bool ImageCanvas::writeToStream(plutobook_stream_write_func_t write_func, void* closure, ImageFormat format, int quality) const
 {
-    return writeToPng(stream_write_func, &output);
-}
-
-bool ImageCanvas::writeToPng(plutobook_stream_write_callback_t callback, void* closure) const
-{
-    return plutobook_image_canvas_write_to_png_stream(m_canvas, callback, closure);
+    return plutobook_image_canvas_write_to_stream(m_canvas, write_func, closure, (plutobook_image_format_t)(format), quality);
 }
 
 PDFString::PDFString(std::nullptr_t) {}
@@ -222,19 +186,34 @@ size_t PDFString::length(const char* data)
     return data == nullptr ? 0 : std::strlen(data);
 }
 
-PDFCanvas::PDFCanvas(const std::string& filename, const PageSize& pageSize)
-    : Canvas(plutobook_pdf_canvas_create(filename.data(), (plutobook_page_size_t)(pageSize)))
+PDFCanvas::PDFCanvas(const std::string& filename, PdfProfile profile)
+    : Canvas(plutobook_pdf_canvas_create(filename.data(), (plutobook_pdf_profile_t)(profile)))
 {
 }
 
-PDFCanvas::PDFCanvas(OutputStream& output, const PageSize& pageSize)
-    : PDFCanvas(stream_write_func, &output, pageSize)
+PDFCanvas::PDFCanvas(OutputStream& output, PdfProfile profile)
+    : PDFCanvas(stream_write_func, nullptr, &output, profile)
 {
 }
 
-PDFCanvas::PDFCanvas(plutobook_stream_write_callback_t callback, void* closure, const PageSize& pageSize)
-    : Canvas(plutobook_pdf_canvas_create_for_stream(callback, closure, pageSize))
+PDFCanvas::PDFCanvas(plutobook_stream_write_func_t write_func, plutobook_stream_close_func_t close_func, void* closure, PdfProfile profile)
+    : Canvas(plutobook_pdf_canvas_create_for_stream(write_func, close_func, closure, (plutobook_pdf_profile_t)(profile)))
 {
+}
+
+void PDFCanvas::beginPage(const PageSize& pageSize, int resolution)
+{
+    plutobook_pdf_canvas_begin_page(m_canvas, pageSize, resolution);
+}
+
+void PDFCanvas::endPage()
+{
+    plutobook_pdf_canvas_end_page(m_canvas);
+}
+
+bool PDFCanvas::finish()
+{
+    return plutobook_pdf_canvas_finish(m_canvas);
 }
 
 void PDFCanvas::setTitle(const PDFString& title)
@@ -272,14 +251,14 @@ void PDFCanvas::setModificationDate(const PDFString& modificationDate)
     plutobook_pdf_canvas_set_metadata(m_canvas, PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE, modificationDate.data());
 }
 
-void PDFCanvas::setPageSize(const PageSize& pageSize)
+void PDFCanvas::setCompressionLevel(int level)
 {
-    plutobook_pdf_canvas_set_size(m_canvas, pageSize);
+    plutobook_pdf_canvas_set_compression_level(m_canvas, level);
 }
 
-void PDFCanvas::showPage()
+void PDFCanvas::setImageQuality(int quality)
 {
-    plutobook_pdf_canvas_show_page(m_canvas);
+    plutobook_pdf_canvas_set_image_quality(m_canvas, quality);
 }
 
 ResourceData::ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding)
@@ -287,13 +266,14 @@ ResourceData::ResourceData(const char* content, size_t contentLength, const std:
 {
 }
 
-ResourceData::ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding, plutobook_resource_destroy_callback_t destroyCallback, void* closure)
-    : m_resource(plutobook_resource_data_create_without_copy(content, contentLength, mimeType.data(), textEncoding.data(), destroyCallback, closure))
+ResourceData::ResourceData(const char* content, size_t contentLength, const std::string& mimeType, const std::string& textEncoding,
+    plutobook_destroy_func_t destroyFunc, void* closure)
+    : m_resource(plutobook_resource_data_create_without_copy(content, contentLength, mimeType.data(), textEncoding.data(), destroyFunc, closure))
 {
 }
 
 ResourceData::ResourceData(const ResourceData& resource)
-    : m_resource(plutobook_resource_data_reference(resource.get()))
+    : m_resource(plutobook_resource_data_reference(resource.m_resource))
 {
 }
 
@@ -308,20 +288,20 @@ ResourceData& ResourceData::operator=(const ResourceData& resource)
     return *this;
 }
 
-ResourceData& ResourceData::operator=(ResourceData&& resource)
+ResourceData& ResourceData::operator=(ResourceData&& resource) noexcept
 {
     ResourceData(std::move(resource)).swap(*this);
     return *this;
 }
 
-void ResourceData::swap(ResourceData& resource)
+void ResourceData::swap(ResourceData& resource) noexcept
 {
     std::swap(m_resource, resource.m_resource);
 }
 
 const char* ResourceData::content() const
 {
-    return plutobook_resource_data_get_content(m_resource);
+    return static_cast<const char*>(plutobook_resource_data_get_content(m_resource));
 }
 
 size_t ResourceData::contentLength() const
@@ -339,7 +319,7 @@ std::string_view ResourceData::textEncoding() const
     return plutobook_resource_data_get_text_encoding(m_resource);
 }
 
-plutobook_resource_data_t* ResourceData::release()
+plutobook_resource_data_t* ResourceData::release() noexcept
 {
     return std::exchange(m_resource, nullptr);
 }
@@ -396,9 +376,8 @@ bool Book::loadUrl(std::string_view url, std::string_view userStyle, std::string
 {
     auto completeUrl = ResourceLoader::completeUrl(url);
     auto resource = ResourceLoader::loadUrl(completeUrl, m_customResourceFetcher);
-    if(resource.isNull())
-        return false;
-    if(loadData(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.base())) {
+    if(!resource.isNull() && loadData(resource.content(), resource.contentLength(),
+        resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.base())) {
         return true;
     }
 
@@ -433,11 +412,13 @@ bool Book::loadImage(const char* data, size_t length, std::string_view mimeType,
     auto box = imageElement->box();
     if(box == nullptr) {
         plutobook_set_error_message("image element has no associated layout box");
+        clearContent();
         return false;
     }
 
     auto image = ImageResource::decode(this, data, length, mimeType, textEncoding, baseUrl);
     if(image == nullptr) {
+        clearContent();
         return false;
     }
 
@@ -471,76 +452,53 @@ void Book::clearContent()
 
 void Book::renderPage(Canvas& canvas, uint32_t pageIndex) const
 {
-    if(auto context = canvas.context()) {
+    if(auto context = canvas.get()) {
         renderPage(context, pageIndex);
     }
 }
 
 void Book::renderPage(plutobook_canvas_t* canvas, uint32_t pageIndex) const
 {
-    if(auto context = plutobook_canvas_get_context(canvas)) {
-        renderPage(context, pageIndex);
-    }
-}
-
-void Book::renderPage(cairo_t* context, uint32_t pageIndex) const
-{
     if(auto document = paginateIfNeeded()) {
-        GraphicsContext gc(context);
-        document->renderPage(gc, pageIndex);
+        GraphicsContext context(canvas);
+        document->renderPage(context, pageIndex);
     }
 }
 
 void Book::renderDocument(Canvas& canvas) const
 {
-    if(auto context = canvas.context()) {
+    if(auto context = canvas.get()) {
         renderDocument(context);
     }
 }
 
 void Book::renderDocument(Canvas& canvas, float x, float y, float width, float height) const
 {
-    if(auto context = canvas.context()) {
+    if(auto context = canvas.get()) {
         renderDocument(context, x, y, width, height);
     }
 }
 
 void Book::renderDocument(plutobook_canvas_t* canvas) const
 {
-    if(auto context = plutobook_canvas_get_context(canvas)) {
-        renderDocument(context);
+    if(auto document = layoutIfNeeded()) {
+        GraphicsContext context(canvas);
+        document->render(context, Rect::Infinite);
     }
 }
 
 void Book::renderDocument(plutobook_canvas_t* canvas, float x, float y, float width, float height) const
 {
-    if(auto context = plutobook_canvas_get_context(canvas)) {
-        renderDocument(context, x, y, width, height);
-    }
-}
-
-void Book::renderDocument(cairo_t* context) const
-{
     if(auto document = layoutIfNeeded()) {
-        GraphicsContext gc(context);
-        document->render(gc, Rect::Infinite);
-    }
-}
-
-void Book::renderDocument(cairo_t* context, float x, float y, float width, float height) const
-{
-    if(auto document = layoutIfNeeded()) {
-        GraphicsContext gc(context);
-        document->render(gc, Rect(x, y, width, height));
+        GraphicsContext context(canvas);
+        document->render(context, Rect(x, y, width, height));
     }
 }
 
 bool Book::writeToPdf(const std::string& filename, uint32_t pageStart, uint32_t pageEnd, int pageStep) const
 {
     FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    if(writeToPdf(output, pageStart, pageEnd, pageStep)) {
+    if(output.isOpen() && writeToPdf(output, pageStart, pageEnd, pageStep)) {
         return true;
     }
 
@@ -553,7 +511,7 @@ bool Book::writeToPdf(OutputStream& output, uint32_t pageStart, uint32_t pageEnd
     return writeToPdf(stream_write_func, &output, pageStart, pageEnd, pageStep);
 }
 
-bool Book::writeToPdf(plutobook_stream_write_callback_t callback, void* closure, uint32_t pageStart, uint32_t pageEnd, int pageStep) const
+bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, uint32_t pageStart, uint32_t pageEnd, int pageStep) const
 {
     if(pageStep == 0) {
         plutobook_set_error_message("invalid page range: step cannot be zero");
@@ -567,15 +525,14 @@ bool Book::writeToPdf(plutobook_stream_write_callback_t callback, void* closure,
         return false;
     }
 
-    PDFCanvas canvas(callback, closure, pageSizeAt(pageStart - 1));
+    PDFCanvas canvas(write_func, nullptr, closure);
     if(canvas.isNull())
         return false;
-    canvas.scale(PLUTOBOOK_UNITS_PX, PLUTOBOOK_UNITS_PX);
     canvas.setTitle(m_title);
     canvas.setSubject(m_subject);
     canvas.setAuthor(m_author);
     canvas.setKeywords(m_keywords);
-    canvas.setCreator("PlutoBook " PLUTOBOOK_VERSION_STRING " (https://github.com/plutoprint)");
+    canvas.setCreator(m_creator);
 
     if(!m_creationDate.isNull())
         canvas.setCreationDate(m_creationDate);
@@ -584,33 +541,31 @@ bool Book::writeToPdf(plutobook_stream_write_callback_t callback, void* closure,
     }
 
     for(auto pageNum = pageStart; pageStep > 0 ? pageNum <= pageEnd : pageNum >= pageEnd; pageNum += pageStep) {
-        canvas.setPageSize(pageSizeAt(pageNum - 1));
+        canvas.beginPage(pageSizeAt(pageNum - 1));
         renderPage(canvas, pageNum - 1);
-        canvas.showPage();
+        canvas.endPage();
     }
 
     return canvas.finish();
 }
 
-bool Book::writeToPng(const std::string& filename, int width, int height) const
+bool Book::writeToImage(const std::string& filename, int width, int height, ImageFormat format, int quality) const
 {
     FileOutputStream output(filename);
-    if(!output.isOpen())
-        return false;
-    if(writeToPng(output, width, height)) {
+    if(output.isOpen() && writeToImage(output, width, height, format, quality)) {
         return true;
     }
 
-    plutobook_set_error_message("Unable to write PNG '%s': %s", filename.data(), plutobook_get_error_message());
+    plutobook_set_error_message("Unable to write image '%s': %s", filename.data(), plutobook_get_error_message());
     return false;
 }
 
-bool Book::writeToPng(OutputStream& output, int width, int height) const
+bool Book::writeToImage(OutputStream& output, int width, int height, ImageFormat format, int quality) const
 {
-    return writeToPng(stream_write_func, &output, width, height);
+    return writeToImage(stream_write_func, &output, width, height, format, quality);
 }
 
-bool Book::writeToPng(plutobook_stream_write_callback_t callback, void* closure, int width, int height) const
+bool Book::writeToImage(plutobook_stream_write_func_t write_func, void* closure, int width, int height, ImageFormat format, int quality) const
 {
     const auto docWidth = documentWidth();
     const auto docHeight = documentHeight();
@@ -631,12 +586,12 @@ bool Book::writeToPng(plutobook_stream_write_callback_t callback, void* closure,
     const auto xScale = width / docWidth;
     const auto yScale = height / docHeight;
 
-    ImageCanvas canvas(width, height, ImageFormat::ARGB32);
+    ImageCanvas canvas(width, height);
     if(canvas.isNull())
         return false;
     canvas.scale(xScale, yScale);
     renderDocument(canvas, 0, 0, docWidth, docHeight);
-    return canvas.writeToPng(callback, closure);
+    return canvas.writeToStream(write_func, closure, format, quality);
 }
 
 template<typename DocumentType>

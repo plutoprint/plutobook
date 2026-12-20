@@ -9,9 +9,10 @@
 #ifndef PLUTOBOOK_GEOMETRY_H
 #define PLUTOBOOK_GEOMETRY_H
 
+#include "plutogfx.h"
+
 #include <array>
 #include <algorithm>
-#include <vector>
 #include <cstdint>
 
 namespace plutobook {
@@ -36,19 +37,15 @@ constexpr auto kSqrt2 = 1.41421356237309504880f;
 constexpr float deg2rad(float deg) { return deg * kPi / 180.f; }
 constexpr float rad2deg(float rad) { return rad * 180.f / kPi; }
 
-class Point {
+class Point : public plutogfx_point_t {
 public:
-    constexpr Point() = default;
-    constexpr Point(float x, float y) : x(x), y(y) {}
+    constexpr Point() : Point(0, 0) {}
+    constexpr Point(float x, float y) : plutogfx_point_t{x, y} {}
 
     constexpr void translate(float dx, float dy) { x += dx; y += dy; }
     constexpr void translate(const Point& p) { translate(p.x, p.y); }
 
     constexpr Point operator-() const { return Point(-x, -y); }
-
-public:
-    float x{0};
-    float y{0};
 };
 
 constexpr Point operator+(const Point& a, const Point& b)
@@ -138,13 +135,13 @@ public:
     float l{0};
 };
 
-class Rect {
+class Rect : public plutogfx_rect_t {
 public:
-    constexpr Rect() = default;
+    constexpr Rect() : Rect(0, 0, 0, 0) {}
     constexpr explicit Rect(const Size& size) : Rect(size.w, size.h) {}
     constexpr Rect(float width, float height) : Rect(0, 0, width, height) {}
     constexpr Rect(const Point& origin, const Size& size) : Rect(origin.x, origin.y, size.w, size.h) {}
-    constexpr Rect(float x, float y, float w, float h) : x(x), y(y), w(w), h(h) {}
+    constexpr Rect(float x, float y, float w, float h) : plutogfx_rect_t{x, y, w, h} {}
 
     constexpr void expand(float t, float r, float b, float l) { x -= l; y -= t; w += l + r; h += t + b; }
     constexpr void shrink(float t, float r, float b, float l) { expand(-t, -r, -b, -l); }
@@ -194,12 +191,6 @@ public:
     static const Rect Empty;
     static const Rect Invalid;
     static const Rect Infinite;
-
-public:
-    float x{0};
-    float y{0};
-    float w{0};
-    float h{0};
 };
 
 constexpr Rect Rect::intersected(const Rect& rect) const
@@ -414,9 +405,9 @@ constexpr RoundedRect& operator-=(RoundedRect& rect, const RectOutsets& outsets)
     return rect;
 }
 
-class Transform {
+class Transform : public plutogfx_matrix_t {
 public:
-    Transform() = default;
+    Transform() : Transform(1, 0, 0, 1, 0, 0) {}
     Transform(float a, float b, float c, float d, float e, float f);
 
     Transform inverted() const;
@@ -459,11 +450,12 @@ public:
     Rect mapRect(const Rect& rect) const;
 
     float determinant() const { return (a * d - b * c); }
+    bool isInvertible() const;
 
     float xScale() const;
     float yScale() const;
 
-    bool isInvertible() const;
+    bool parse(const char* data, size_t length);
 
     static Transform makeRotate(float angle);
     static Transform makeRotate(float angle, float cx, float cy);
@@ -472,28 +464,26 @@ public:
     static Transform makeTranslate(float tx, float ty);
 
     static const Transform Identity;
-
-public:
-    float a{1};
-    float b{0};
-    float c{0};
-    float d{1};
-    float e{0};
-    float f{0};
 };
 
 enum class PathCommand : uint8_t {
-    MoveTo,
-    LineTo,
-    CubicTo,
-    Close
+    MoveTo = PLUTOGFX_PATH_COMMAND_MOVE_TO,
+    LineTo = PLUTOGFX_PATH_COMMAND_LINE_TO,
+    CubicTo = PLUTOGFX_PATH_COMMAND_CUBIC_TO,
+    Close = PLUTOGFX_PATH_COMMAND_CLOSE
 };
-
-using PointAndTangent = std::pair<Point, float>;
 
 class Path {
 public:
-    Path() = default;
+    Path();
+    Path(Path&& path);
+    ~Path();
+
+    Path(const Path&) = delete;
+    Path& operator=(const Path&) = delete;
+    Path& operator=(Path&& path);
+
+    Path transformed(const Transform& transform) const;
 
     void moveTo(float x1, float y1);
     void lineTo(float x1, float y1);
@@ -505,40 +495,45 @@ public:
     void addRoundedRect(const Rect& rect, const RectRadii& radii);
     void addRect(const Rect& rect);
 
-    float length() const;
-    PointAndTangent pointAndNormalAtLength(float length) const;
+    void reset();
+
     Rect boundingRect() const;
+    bool parse(const char* data, size_t length);
 
-    Path& transform(const Transform& transform);
-    Path transformed(const Transform& transform) const;
-
-    bool isEmpty() const { return m_commands.empty(); }
-
-    const std::vector<PathCommand>& commands() const { return m_commands; }
-    const std::vector<Point>& points() const { return m_points; }
-
-    void clear();
+    plutogfx_path_t* get() const { return m_path; }
 
 private:
-    void reserve(size_t commands, size_t points);
-    std::vector<PathCommand> m_commands;
-    std::vector<Point> m_points;
+    explicit Path(plutogfx_path_t* path) : m_path(path) {}
+    plutogfx_path_t* m_path;
 };
 
 class PathIterator {
 public:
     explicit PathIterator(const Path& path);
 
-    PathCommand currentSegment(std::array<Point, 3>& points) const;
-    bool isDone() const;
-    void next();
+    bool hasNext() const;
+    PathCommand next(std::array<Point, 3>& points);
 
 private:
-    mutable Point m_startPoint;
-    const std::vector<PathCommand>& m_commands;
-    const std::vector<Point>& m_points;
-    size_t m_commandIndex{0};
-    size_t m_pointIndex{0};
+    plutogfx_path_iterator_t m_iterator;
+};
+
+class PathMeasure {
+public:
+    PathMeasure();
+    ~PathMeasure();
+
+    void addPath(const Path& path);
+
+    float length() const;
+    bool pointAtLength(float distance, Point& point, float& angle) const;
+
+    void reset();
+
+private:
+    PathMeasure(const PathMeasure&) = delete;
+    PathMeasure& operator=(const PathMeasure&) = delete;
+    plutogfx_path_measure_t* m_measure;
 };
 
 } // namespace plutobook

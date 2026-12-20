@@ -130,7 +130,8 @@ TextBox* TextLineBox::box() const
     return static_cast<TextBox*>(m_box);
 }
 
-static void paintTextDecoration(GraphicsContext& context, const Point& origin, float width, float thickness, float doubleOffset, int wavyOffsetFactor, TextDecorationStyle style)
+static void paintTextDecoration(GraphicsContext& context, const Point& origin, float width, float thickness,
+    float doubleOffset, int wavyOffsetFactor, TextDecorationStyle style, const Color& color)
 {
     float x1 = origin.x;
     float y1 = origin.y;
@@ -161,13 +162,13 @@ static void paintTextDecoration(GraphicsContext& context, const Point& origin, f
     }
 
     StrokeData strokeData(thickness);
-    if(style == TextDecorationStyle::Dashed)
+    if(style == TextDecorationStyle::Dashed) {
         strokeData.setDashArray({thickness * 3.f});
-    else if(style == TextDecorationStyle::Dotted) {
+    } else if(style == TextDecorationStyle::Dotted) {
         strokeData.setDashArray({thickness});
     }
 
-    context.strokePath(path, strokeData);
+    context.strokePath(path, strokeData, color);
 }
 
 static void paintTextDecorations(GraphicsContext& context, const Point& offset, float width, const BoxStyle* style)
@@ -179,18 +180,18 @@ static void paintTextDecorations(GraphicsContext& context, const Point& offset, 
     auto thickness = style->fontSize() / 16.f;
     auto doubleOffset = thickness + 1.f;
     auto decorationStyle = style->textDecorationStyle();
-    context.setColor(style->textDecorationColor());
+    auto decorationColor = style->textDecorationColor();
     if(decorations.contains(TextDecorationLine::Underline)) {
         auto gap = std::max(1.f, std::ceil(thickness / 2.f));
         Point origin(offset.x, offset.y + baseline + gap);
-        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle);
+        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle, decorationColor);
     }
 
     if(decorations.contains(TextDecorationLine::Overline))
-        paintTextDecoration(context, offset, width, thickness, -doubleOffset, 1, decorationStyle);
+        paintTextDecoration(context, offset, width, thickness, -doubleOffset, 1, decorationStyle, decorationColor);
     if(decorations.contains(TextDecorationLine::LineThrough)) {
         Point origin(offset.x, offset.y + 2.f * baseline / 3.f);
-        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle);
+        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle, decorationColor);
     }
 }
 
@@ -205,9 +206,8 @@ void TextLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
         origin.x += std::max(0.f, m_width - (m_shapeWidth * repeatCount));
     }
 
-    info->setColor(style()->color());
     for(int i = 0; i < repeatCount; ++i) {
-        origin.x += m_shape.draw(*info, origin, m_expansion, false);
+        origin.x += m_shape.fill(*info, origin, m_expansion, style()->color());
     }
 
     paintTextDecorations(*info, adjustedOffset, m_width, style());

@@ -113,7 +113,7 @@ private:
     const LineItemsData& m_data;
     const SVGCharacterPositions& m_positions;
 
-    Path m_textPath;
+    PathMeasure m_textPathMeasure;
     float m_textPathLength = 0;
     float m_textPathStartOffset = 0;
     float m_textPathCurrentOffset = 0;

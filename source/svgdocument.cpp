@@ -169,7 +169,7 @@ SVGResourcePaintServerBox* SVGGraphicsElement::getPainter(std::string_view id) c
     return to<SVGResourcePaintServerBox>(getResourceById(id));
 }
 
-SVGPaintServer SVGGraphicsElement::getPaintServer(const Paint& paint, float opacity) const
+SVGPaintServer SVGGraphicsElement::getPaintServer(const SVGPaint& paint, float opacity) const
 {
     return SVGPaintServer(getPainter(paint.uri()), paint.color(), opacity);
 }

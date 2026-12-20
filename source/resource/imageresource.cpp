@@ -14,25 +14,6 @@
 
 #include "plutobook.hpp"
 
-#include <cairo.h>
-#ifdef PLUTOBOOK_HAS_WEBP
-#include <webp/decode.h>
-#endif
-
-#ifdef PLUTOBOOK_HAS_TURBOJPEG
-#define STBI_NO_JPEG
-#include <turbojpeg.h>
-#endif
-
-#ifdef CAIRO_HAS_PNG_FUNCTIONS
-#define STBI_NO_PNG
-#endif
-
-#define STB_IMAGE_IMPLEMENTATION
-#define STBI_NO_STDIO
-#include "stb_image.h"
-
-#include <cstring>
 #include <cmath>
 
 namespace plutobook {
@@ -40,15 +21,14 @@ namespace plutobook {
 RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull())
-        return nullptr;
-    auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base());
-    if(image == nullptr) {
-        plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
+    if(!resource.isNull()) {
+        if(auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base())) {
+            return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
+        }
     }
 
-    return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
+    plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
+    return nullptr;
 }
 
 RefPtr<Image> ImageResource::decode(Book* book, const char* data, size_t size, std::string_view mimeType, std::string_view textEncoding, std::string_view baseUrl)
@@ -70,218 +50,15 @@ bool ImageResource::supportsMimeType(std::string_view mimeType)
         || equalsIgnoringCase(mimeType, "image/bmp");
 }
 
-static cairo_surface_t* createImageSurface(cairo_format_t format, int width, int height)
-{
-    auto surface = cairo_image_surface_create(format, width, height);
-    if(auto status = cairo_surface_status(surface)) {
-        plutobook_set_error_message("image decode error: %s", cairo_status_to_string(status));
-        return nullptr;
-    }
-
-    return surface;
-}
-
-inline bool matchesPngSignature(const char* data, size_t size)
-{
-    return size >= 8 && std::memcmp(data, "\x89PNG\r\n\x1A\n", 8) == 0;
-}
-
-inline bool matchesJpegSignature(const char* data, size_t size)
-{
-    return size >= 3 && std::memcmp(data, "\xFF\xD8\xFF", 3) == 0;
-}
-
-inline bool matchesWebpSignature(const char* data, size_t size)
-{
-    return size >= 14 && std::memcmp(data, "RIFF", 4) == 0 && std::memcmp(data + 8, "WEBPVP", 6) == 0;
-}
-
-static void attachMimeData(cairo_surface_t* surface, const char* data, size_t size)
-{
-    if(!matchesJpegSignature(data, size))
-        return;
-    auto destroy_func = [](void* data) {
-        delete[] static_cast<uint8_t*>(data);
-    };
-
-    auto mimeData = new uint8_t[size];
-    std::memcpy(mimeData, data, size);
-    if(cairo_surface_set_mime_data(surface, CAIRO_MIME_TYPE_JPEG, mimeData, size, destroy_func, mimeData)) {
-        destroy_func(mimeData);
-    }
-}
-
-#ifdef CAIRO_HAS_PNG_FUNCTIONS
-static cairo_surface_t* decodePngImage(const char* data, size_t size)
-{
-    struct ReadStream {
-        const char* data;
-        size_t size;
-    } stream = { data, size };
-
-    auto read_func = [](void* closure, uint8_t* data, uint32_t length) -> cairo_status_t {
-        auto stream = static_cast<ReadStream*>(closure);
-        if(length > stream->size)
-            return CAIRO_STATUS_READ_ERROR;
-        std::memcpy(data, stream->data, length);
-        stream->data += length;
-        stream->size -= length;
-        return CAIRO_STATUS_SUCCESS;
-    };
-
-    return cairo_image_surface_create_from_png_stream(read_func, &stream);
-}
-#endif // CAIRO_HAS_PNG_FUNCTIONS
-
-#ifdef PLUTOBOOK_HAS_TURBOJPEG
-static cairo_surface_t* decodeJpegImage(const char* data, size_t size)
-{
-    auto tj = tjInitDecompress();
-    if(tj == nullptr) {
-        plutobook_set_error_message("image decode error: %s", tjGetErrorStr());
-        return nullptr;
-    }
-
-    int width, height;
-    if(tjDecompressHeader(tj, (uint8_t*)(data), size, &width, &height) == -1) {
-        plutobook_set_error_message("image decode error: %s", tjGetErrorStr());
-        tjDestroy(tj);
-        return nullptr;
-    }
-
-    auto surface = createImageSurface(CAIRO_FORMAT_RGB24, width, height);
-    if(surface == nullptr) {
-        tjDestroy(tj);
-        return nullptr;
-    }
-
-    auto pixels = cairo_image_surface_get_data(surface);
-    auto stride = cairo_image_surface_get_stride(surface);
-    if(tjDecompress2(tj, (uint8_t*)(data), size, pixels, width, stride, height, TJPF_BGRX, 0) == -1) {
-        plutobook_set_error_message("image decode error: %s", tjGetErrorStr());
-        cairo_surface_destroy(surface);
-        tjDestroy(tj);
-        return nullptr;
-    }
-
-    cairo_surface_mark_dirty(surface);
-    attachMimeData(surface, data, size);
-    tjDestroy(tj);
-    return surface;
-}
-#endif // PLUTOBOOK_HAS_TURBOJPEG
-
-#ifdef PLUTOBOOK_HAS_WEBP
-static cairo_surface_t* decodeWebpImage(const char* data, size_t size)
-{
-    WebPDecoderConfig config;
-    if(!WebPInitDecoderConfig(&config)) {
-        plutobook_set_error_message("image decode error: WebPInitDecoderConfig failed");
-        return nullptr;
-    }
-
-    if(WebPGetFeatures((const uint8_t*)(data), size, &config.input) != VP8_STATUS_OK) {
-        plutobook_set_error_message("image decode error: WebPGetFeatures failed");
-        return nullptr;
-    }
-
-    auto surface = createImageSurface(CAIRO_FORMAT_ARGB32, config.input.width, config.input.height);
-    if(surface == nullptr)
-        return nullptr;
-    auto surfaceData = cairo_image_surface_get_data(surface);
-    auto surfaceWidth = cairo_image_surface_get_width(surface);
-    auto surfaceHeight = cairo_image_surface_get_height(surface);
-    auto surfaceStride = cairo_image_surface_get_stride(surface);
-
-    config.output.colorspace = MODE_bgrA;
-    config.output.u.RGBA.rgba = surfaceData;
-    config.output.u.RGBA.stride = surfaceStride;
-    config.output.u.RGBA.size = surfaceStride * surfaceHeight;
-    config.output.width = surfaceWidth;
-    config.output.height = surfaceHeight;
-    config.output.is_external_memory = 1;
-    if(WebPDecode((const uint8_t*)(data), size, &config) != VP8_STATUS_OK) {
-        plutobook_set_error_message("image decode error: WebPDecode failed");
-        cairo_surface_destroy(surface);
-        return nullptr;
-    }
-
-    cairo_surface_mark_dirty(surface);
-    return surface;
-}
-#endif // PLUTOBOOK_HAS_WEBP
-
-static cairo_surface_t* decodeGenericImage(const char* data, size_t size)
-{
-    int width, height, channels;
-    auto imageData = stbi_load_from_memory((const stbi_uc*)(data), size, &width, &height, &channels, STBI_rgb_alpha);
-    if(imageData == nullptr) {
-        plutobook_set_error_message("image decode error: %s", stbi_failure_reason());
-        return nullptr;
-    }
-
-    auto surface = createImageSurface(CAIRO_FORMAT_ARGB32, width, height);
-    if(surface == nullptr) {
-        stbi_image_free(imageData);
-        return nullptr;
-    }
-
-    auto surfaceData = cairo_image_surface_get_data(surface);
-    auto surfaceStride = cairo_image_surface_get_stride(surface);
-
-    const auto imageStride = width * 4;
-    for(int y = 0; y < height; y++) {
-        auto src = (const uint32_t*)(imageData + imageStride * y);
-        auto dst = (uint32_t*)(surfaceData + surfaceStride * y);
-        for(int x = 0; x < width; x++) {
-            uint32_t pixel = src[x];
-            uint32_t r = (pixel >> 0) & 0xFF;
-            uint32_t g = (pixel >> 8) & 0xFF;
-            uint32_t b = (pixel >> 16) & 0xFF;
-            uint32_t a = (pixel >> 24) & 0xFF;
-
-            uint32_t pr = (r * a) / 255;
-            uint32_t pg = (g * a) / 255;
-            uint32_t pb = (b * a) / 255;
-            dst[x] = (a << 24) | (pr << 16) | (pg << 8) | pb;
-        }
-    }
-
-    cairo_surface_mark_dirty(surface);
-    attachMimeData(surface, data, size);
-    stbi_image_free(imageData);
-    return surface;
-}
-
-static cairo_surface_t* decodeBitmapImage(const char* data, size_t size)
-{
-#ifdef CAIRO_HAS_PNG_FUNCTIONS
-    if(matchesPngSignature(data, size))
-        return decodePngImage(data, size);
-#endif
-#ifdef PLUTOBOOK_HAS_TURBOJPEG
-    if(matchesJpegSignature(data, size))
-        return decodeJpegImage(data, size);
-#endif
-#ifdef PLUTOBOOK_HAS_WEBP
-    if(matchesWebpSignature(data, size))
-        return decodeWebpImage(data, size);
-#endif
-    return decodeGenericImage(data, size);
-}
-
 RefPtr<BitmapImage> BitmapImage::create(Book* book, const char* data, size_t size)
 {
-    auto surface = decodeBitmapImage(data, size);
-    if(surface == nullptr)
-        return nullptr;
-    if(auto status = cairo_surface_status(surface)) {
-        plutobook_set_error_message("image decode error: %s", cairo_status_to_string(status));
-        cairo_surface_destroy(surface);
+    auto image = plutogfx_image_load_from_data(data, size);
+    if(image == NULL) {
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
         return nullptr;
     }
 
-    return adoptPtr(new (book->heap()) BitmapImage(surface));
+    return adoptPtr(new (book->heap()) BitmapImage(image));
 }
 
 void Image::drawTiled(GraphicsContext& context, const Rect& destRect, const Rect& tileRect)
@@ -301,7 +78,7 @@ void Image::drawTiled(GraphicsContext& context, const Rect& destRect, const Rect
 
     const Size scale(tileRect.w / imageSize.w, tileRect.h / imageSize.h);
     if(!oneTileRect.contains(destRect)) {
-        drawPattern(context, destRect, imageSize, scale, oneTileRect.origin());
+        drawPattern(context, destRect, scale, oneTileRect.origin());
         return;
     }
 
@@ -370,51 +147,27 @@ void BitmapImage::draw(GraphicsContext& context, const Rect& dstRect, const Rect
         return;
     }
 
-    auto xScale = srcRect.w / dstRect.w;
-    auto yScale = srcRect.h / dstRect.h;
-    cairo_matrix_t matrix = {xScale, 0, 0, yScale, srcRect.x, srcRect.y};
-
-    auto pattern = cairo_pattern_create_for_surface(m_surface);
-    cairo_pattern_set_matrix(pattern, &matrix);
-    cairo_pattern_set_extend(pattern, CAIRO_EXTEND_NONE);
-
-    auto canvas = context.canvas();
-    cairo_save(canvas);
-    cairo_set_fill_rule(canvas, CAIRO_FILL_RULE_WINDING);
-    cairo_translate(canvas, dstRect.x, dstRect.y);
-    cairo_rectangle(canvas, 0, 0, dstRect.w, dstRect.h);
-    cairo_set_source(canvas, pattern);
-    cairo_fill(canvas);
-    cairo_restore(canvas);
-    cairo_pattern_destroy(pattern);
+    plutogfx_canvas_draw_image(context.canvas(), m_image, &srcRect, &dstRect, 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
 }
 
-void BitmapImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase)
+void BitmapImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase)
 {
-    assert(!destRect.isEmpty() && !size.isEmpty() && !scale.isEmpty());
+    assert(!destRect.isEmpty() && !scale.isEmpty());
 
-    cairo_matrix_t matrix;
-    cairo_matrix_init(&matrix, scale.w, 0, 0, scale.h, phase.x, phase.y);
-    cairo_matrix_invert(&matrix);
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_init(&matrix, scale.w, 0, 0, scale.h, phase.x, phase.y);
 
-    auto pattern = cairo_pattern_create_for_surface(m_surface);
-    cairo_pattern_set_matrix(pattern, &matrix);
-    cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REPEAT);
+    auto shader = plutogfx_shader_create_for_image(m_image, PLUTOGFX_TILE_MODE_REPEAT, &matrix);
+    plutogfx_paint_t paint = {PLUTOGFX_BLACK_COLOR, shader, 1.f, PLUTOGFX_BLEND_MODE_NORMAL};
 
-    auto canvas = context.canvas();
-    cairo_save(canvas);
-    cairo_set_fill_rule(canvas, CAIRO_FILL_RULE_WINDING);
-    cairo_rectangle(canvas, destRect.x, destRect.y, destRect.w, destRect.h);
-    cairo_set_source(canvas, pattern);
-    cairo_fill(canvas);
-    cairo_restore(canvas);
-    cairo_pattern_destroy(pattern);
+    plutogfx_canvas_draw_rect(context.canvas(), &destRect, nullptr, &paint);
+    plutogfx_shader_destroy(shader);
 }
 
 void BitmapImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio)
 {
-    intrinsicWidth = cairo_image_surface_get_width(m_surface);
-    intrinsicHeight = cairo_image_surface_get_height(m_surface);
+    intrinsicWidth = plutogfx_image_get_width(m_image);
+    intrinsicHeight = plutogfx_image_get_height(m_image);
     if(intrinsicHeight > 0) {
         intrinsicRatio = intrinsicWidth / intrinsicHeight;
     } else {
@@ -424,19 +177,19 @@ void BitmapImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intri
 
 Size BitmapImage::size() const
 {
-    auto width = cairo_image_surface_get_width(m_surface);
-    auto height = cairo_image_surface_get_height(m_surface);
+    auto width = plutogfx_image_get_width(m_image);
+    auto height = plutogfx_image_get_height(m_image);
 
     return Size(width, height);
 }
 
 BitmapImage::~BitmapImage()
 {
-    cairo_surface_destroy(m_surface);
+    plutogfx_image_destroy(m_image);
 }
 
-BitmapImage::BitmapImage(cairo_surface_t* surface)
-    : m_surface(surface)
+BitmapImage::BitmapImage(plutogfx_image_t* image)
+    : m_image(image)
 {
 }
 
@@ -469,44 +222,22 @@ void SVGImage::draw(GraphicsContext& context, const Rect& dstRect, const Rect& s
     context.clipRect(dstRect);
     context.translate(xOffset, yOffset);
     context.scale(xScale, yScale);
-    m_document->render(context, srcRect);
+    plutogfx_canvas_draw_picture(context.canvas(), picture(), 1.f, PLUTOGFX_BLEND_MODE_NORMAL);
     context.restore();
 }
 
-void SVGImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase)
+void SVGImage::drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase)
 {
-    assert(!destRect.isEmpty() && !size.isEmpty() && !scale.isEmpty());
+    assert(!destRect.isEmpty() && !scale.isEmpty());
 
-    const Size tileSize(size.w * scale.w, size.h * scale.h);
-    const Size patternSize(std::ceil(tileSize.w), std::ceil(tileSize.h));
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_init(&matrix, scale.w, 0, 0, scale.h, phase.x, phase.y);
 
-    cairo_matrix_t pattern_matrix;
-    cairo_matrix_init(&pattern_matrix, tileSize.w / patternSize.w, 0, 0, tileSize.h / patternSize.h, phase.x, phase.y);
-    cairo_matrix_invert(&pattern_matrix);
+    auto shader = plutogfx_shader_create_for_picture(picture(), PLUTOGFX_TILE_MODE_REPEAT, &matrix);
+    plutogfx_paint_t paint = {PLUTOGFX_BLACK_COLOR, shader, 1.f, PLUTOGFX_BLEND_MODE_NORMAL};
 
-    cairo_rectangle_t pattern_rectangle = {0, 0, patternSize.w, patternSize.h};
-    auto pattern_surface = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &pattern_rectangle);
-    auto pattern_canvas = cairo_create(pattern_surface);
-
-    auto pattern = cairo_pattern_create_for_surface(pattern_surface);
-    cairo_pattern_set_matrix(pattern, &pattern_matrix);
-    cairo_pattern_set_extend(pattern, CAIRO_EXTEND_REPEAT);
-
-    GraphicsContext pattern_context(pattern_canvas);
-    pattern_context.scale(patternSize.w / size.w, patternSize.h / size.h);
-    m_document->render(pattern_context, Rect::Infinite);
-
-    auto canvas = context.canvas();
-    cairo_save(canvas);
-    cairo_set_fill_rule(canvas, CAIRO_FILL_RULE_WINDING);
-    cairo_rectangle(canvas, destRect.x, destRect.y, destRect.w, destRect.h);
-    cairo_set_source(canvas, pattern);
-    cairo_fill(canvas);
-    cairo_restore(canvas);
-
-    cairo_pattern_destroy(pattern);
-    cairo_destroy(pattern_canvas);
-    cairo_surface_destroy(pattern_surface);
+    plutogfx_canvas_draw_rect(context.canvas(), &destRect, nullptr, &paint);
+    plutogfx_shader_destroy(shader);
 }
 
 void SVGImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio)
@@ -517,7 +248,8 @@ void SVGImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsi
 void SVGImage::setContainerSize(const Size& size)
 {
     if(m_document->setContainerSize(size.w, size.h)) {
-        m_document->layout(nullptr);
+        plutogfx_picture_destroy(m_picture);
+        m_picture = nullptr;
     }
 }
 
@@ -526,7 +258,10 @@ Size SVGImage::size() const
     return Size(m_document->containerWidth(), m_document->containerHeight());
 }
 
-SVGImage::~SVGImage() = default;
+SVGImage::~SVGImage()
+{
+    plutogfx_picture_destroy(m_picture);
+}
 
 SVGImage::SVGImage(std::unique_ptr<SVGDocument> document)
     : m_document(std::move(document))
@@ -539,6 +274,24 @@ SVGSVGElement* SVGImage::rootElement() const
     auto element = m_document->rootElement();
     assert(element && element->isOfType(svgNs, svgTag));
     return static_cast<SVGSVGElement*>(element);
+}
+
+plutogfx_picture_t* SVGImage::picture()
+{
+    if(m_picture == nullptr) {
+        m_document->layout(nullptr);
+
+        plutogfx_rect_t extents;
+        plutogfx_rect_init(&extents, 0, 0, m_document->containerWidth(), m_document->containerHeight());
+
+        auto canvas = plutogfx_recording_canvas_create(&extents);
+        GraphicsContext context(canvas);
+        m_document->render(context, Rect::Infinite);
+        m_picture = plutogfx_recording_canvas_finish(canvas);
+        plutogfx_canvas_destroy(canvas);
+    }
+
+    return m_picture;
 }
 
 } // namespace plutobook

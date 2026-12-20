@@ -14,8 +14,6 @@
 
 #include <memory>
 
-typedef struct _cairo_surface cairo_surface_t;
-
 namespace plutobook {
 
 class Image;
@@ -53,7 +51,7 @@ public:
     void drawTiled(GraphicsContext& context, const Rect& destRect, const Rect& tileRect);
 
     virtual void draw(GraphicsContext& context, const Rect& dstRect, const Rect& srcRect) = 0;
-    virtual void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase) = 0;
+    virtual void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase) = 0;
     virtual void computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio) = 0;
 
     Size computeConcreteSize(const Size& defaultObjectSize);
@@ -71,7 +69,7 @@ public:
     bool isBitmapImage() const final { return true; }
 
     void draw(GraphicsContext& context, const Rect& dstRect, const Rect& srcRect) final;
-    void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase) final;
+    void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase) final;
     void computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio) final;
 
     void setContainerSize(const Size& size) final {};
@@ -80,8 +78,8 @@ public:
     ~BitmapImage() final;
 
 private:
-    BitmapImage(cairo_surface_t* surface);
-    cairo_surface_t* m_surface;
+    BitmapImage(plutogfx_image_t* image);
+    plutogfx_image_t* m_image;
 };
 
 template<>
@@ -99,7 +97,7 @@ public:
     bool isSVGImage() const final { return true; }
 
     void draw(GraphicsContext& context, const Rect& dstRect, const Rect& srcRect) final;
-    void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& size, const Size& scale, const Point& phase) final;
+    void drawPattern(GraphicsContext& context, const Rect& destRect, const Size& scale, const Point& phase) final;
     void computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsicHeight, float& intrinsicRatio) final;
 
     void setContainerSize(const Size& size) final;
@@ -110,7 +108,9 @@ public:
 private:
     SVGImage(std::unique_ptr<SVGDocument> document);
     SVGSVGElement* rootElement() const;
+    plutogfx_picture_t* picture();
     std::unique_ptr<SVGDocument> m_document;
+    plutogfx_picture_t* m_picture = nullptr;
 };
 
 template<>
