@@ -12,6 +12,10 @@ freetype      licenses/freetype
 harfbuzz      licenses/harfbuzz
 icu           licenses/icu
 libjpeg-turbo licenses/libjpeg-turbo
+libpng        licenses/libpng
 libwebp       licenses/libwebp
+openssl       licenses/openssl
+pixman        licenses/pixman
 qrcodegen     licenses/qrcodegen
 stb           licenses/stb
+zlib          licenses/zlib

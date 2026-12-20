@@ -112,7 +112,7 @@ Example output:
 
 ## Page Rendering
 
-PlutoBook supports precise page-level rendering, allowing individual pages to be drawn onto different canvas types, including bitmap canvases and PDF outputs. For custom rendering workflows, it integrates directly with Cairo, enabling advanced use cases like drawing onto custom surfaces or embedding within existing rendering pipelines. This page-specific approach improves efficiency by avoiding full document processing and is well-suited for previews, selective exports, and on-demand rendering.
+PlutoBook supports precise page-level rendering, allowing individual pages to be drawn onto different canvas types, including image canvases and PDF outputs. This page-specific approach improves efficiency by avoiding full document processing and is well-suited for previews, selective exports, and on-demand rendering.
 
 This example loads [**Alice’s Adventures in Wonderland**](https://www.gutenberg.org/ebooks/11) from Project Gutenberg, renders the first three pages as PNG images, and also exports them as a PDF.
 
@@ -182,11 +182,7 @@ int main()
     int page_height = (int)ceilf(page_size.height / PLUTOBOOK_UNITS_PX);
 
     // Create a canvas to render pages as images
-    plutobook_canvas_t* canvas = plutobook_image_canvas_create(
-        page_width,
-        page_height,
-        PLUTOBOOK_IMAGE_FORMAT_ARGB32
-    );
+    plutobook_canvas_t* canvas = plutobook_image_canvas_create(page_width, page_height);
 
     // Render the first 3 pages to PNG files
     for(int page_index = 0; page_index < 3; ++page_index) {
@@ -225,7 +221,7 @@ Example output:
 
 ## Document Rendering
 
-PlutoBook supports full-document rendering, drawing the entire content flow as a single continuous layout. This is ideal for generating scrollable previews, long-form visual exports, or cases where the overall structure needs to be viewed or processed at once. It also supports rendering specific rectangular regions of the document, which is useful for partial redraws or focused exports. Both full and partial rendering are available across all supported canvas types, including bitmap outputs, PDF surfaces, and Cairo contexts.
+PlutoBook supports full-document rendering, drawing the entire content flow as a single continuous layout. This is ideal for generating scrollable previews, long-form visual exports, or cases where the overall structure needs to be viewed or processed at once. It also supports rendering specific rectangular regions of the document, which is useful for partial redraws or focused exports. Both full and partial rendering are available across all supported canvas types, including image canvases and PDF outputs.
 
 The example below demonstrates how to perform a full-document render of an HTML file into a bitmap image. The document's actual rendered dimensions are measured first, and then a canvas of that size is created to ensure the entire layout is captured without clipping. Finally, the rendered result is saved as a PNG image.
 
@@ -353,7 +349,7 @@ int main()
     int height = (int)ceilf(plutobook_get_document_height(book));
 
     // Create a canvas large enough to render the entire document at once
-    plutobook_canvas_t* canvas = plutobook_image_canvas_create(width, height, PLUTOBOOK_IMAGE_FORMAT_ARGB32);
+    plutobook_canvas_t* canvas = plutobook_image_canvas_create(width, height);
 
     // Render the full document content to the canvas
     plutobook_render_document(book, canvas);
@@ -378,7 +374,7 @@ Example output:
 
 ## Features
 
-**PlutoBook** is a high-performance document renderer designed for static layout and print-ready output. It supports a broad set of modern web standards, including most of `CSS 3` and parts of `CSS 4`, with input from `HTML5`, `XHTML`, `SVG`, and common image formats like `JPG`, `PNG`, `WEBP`, `GIF`, `BMP`, and `TGA`. Output can be saved directly to `PDF`, image files, or any format supported by `Cairo` (e.g. `SVG`, `PostScript`). It includes robust support for international text layout via `ICU` and `HarfBuzz`, including Arabic, Hebrew, Hindi, and more. Emoji rendering (bitmap and vector) is fully supported. Font handling is powered by `Fontconfig` and `FreeType`, enabling access to all installed system fonts and major font formats. PlutoBook supports `file:` and `data:` URLs out of the box. Remote resources over `http`, `https`, and `ftp` are supported via `libcurl`, and you can plug in a custom fetcher for full control over resource loading.
+**PlutoBook** is a high-performance document renderer designed for static layout and print-ready output. It supports a broad set of modern web standards, including most of `CSS 3` and parts of `CSS 4`, with input from `HTML5`, `XHTML`, `SVG`, and common image formats like `JPG`, `PNG`, `WEBP`, `GIF`, `BMP`, and `TGA`. Output can be saved directly to `PDF`, or to `PNG`, `JPEG`, and `WEBP` images. Rendering is done by `plutogfx`, PlutoBook's own graphics library, which writes PDF files directly with embedded font subsets and uses `Cairo` only to rasterize image output. It includes robust support for international text layout via `ICU` and `HarfBuzz`, including Arabic, Hebrew, Hindi, and more. Emoji rendering (bitmap and vector) is fully supported. Font handling is powered by `HarfBuzz` and `Fontconfig`, enabling access to all installed system fonts and major font formats. PlutoBook supports `file:` and `data:` URLs out of the box. Remote resources over `http`, `https`, and `ftp` are supported via `libcurl`, and you can plug in a custom fetcher for full control over resource loading.
 
 For a full breakdown of supported features, see [`FEATURES.md`](FEATURES.md):
 
@@ -466,7 +462,7 @@ To build and install **PlutoBook**, you will need [Meson](http://mesonbuild.com)
 PlutoBook depends on the following external libraries:
 
 - **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`
-- **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl`, `webp` (enable additional features)
+- **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl` (remote resources), `webp` (WebP images)
 
 > [!NOTE]
 > For faster builds, it is recommended to install precompiled versions of these libraries through your system's package manager. Otherwise, Meson will build them from source, which may significantly increase build time.
