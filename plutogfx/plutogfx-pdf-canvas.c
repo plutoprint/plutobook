@@ -1566,7 +1566,7 @@ static void write_pdf_text_glyphs(plutogfx_output_stream_t* stream, const plutog
         float adjustment = (glyph->x - pen->x) / text_scale;
         if(!pen->started || glyph->y != pen->y || fabsf(adjustment) > PDF_TEXT_MAX_ADJUSTMENT) {
             if(in_array) {
-                plutogfx_output_stream_printf(stream, ">] TJ\n");
+                plutogfx_output_stream_printf(stream, ")] TJ\n");
                 in_array = false;
             }
 
@@ -1582,20 +1582,20 @@ static void write_pdf_text_glyphs(plutogfx_output_stream_t* stream, const plutog
             plutogfx_output_stream_printf(stream, "[");
             if(adjust)
                 plutogfx_output_stream_printf(stream, "%g", -adjustment);
-            plutogfx_output_stream_printf(stream, "<");
+            plutogfx_output_stream_printf(stream, "(");
             in_array = true;
         } else if(adjust) {
-            plutogfx_output_stream_printf(stream, ">%g<", -adjustment);
+            plutogfx_output_stream_printf(stream, ")%g(", -adjustment);
         }
 
         if(adjust)
             pen->x += adjustment * text_scale;
-        plutogfx_output_stream_printf(stream, "%04X", plutogfx_font_subset_map_glyph(subset, glyph->index));
+        plutogfx_output_stream_write_pdf_u16_escaped(stream, plutogfx_font_subset_map_glyph(subset, glyph->index));
         pen->x += plutogfx_unscaled_font_get_glyph_advance(subset->unscaled, glyph->index) * font_scale;
     }
 
     if(in_array) {
-        plutogfx_output_stream_printf(stream, ">] TJ\n");
+        plutogfx_output_stream_printf(stream, ")] TJ\n");
     }
 }
 
@@ -1633,7 +1633,7 @@ static void pdf_canvas_write_glyph_run(plutogfx_pdf_canvas_t* canvas, const plut
 
         plutogfx_output_stream_printf(stream, "/Span << /ActualText <FEFF");
         for(int i = 0; i < cluster.text_length; i++)
-            plutogfx_output_stream_printf(stream, "%04X", cluster.text[i]);
+            plutogfx_output_stream_write_pdf_u16_hex(stream, cluster.text[i]);
         plutogfx_output_stream_printf(stream, "> >> BDC\n");
         write_pdf_text_glyphs(stream, subset, glyphs + cluster.glyph_index, cluster.num_glyphs, size, slant, &pen);
         plutogfx_output_stream_printf(stream, "EMC\n");
@@ -1801,11 +1801,11 @@ static void pdf_canvas_add_link(void* closure, const plutogfx_canvas_state_t* st
     plutogfx_output_stream_printf(canvas->output, "/Border [0 0 0]\n");
     if(url[0] == '#') {
         plutogfx_output_stream_printf(canvas->output, "/Dest ");
-        plutogfx_output_stream_write_pdf_byte_string(canvas->output, url + 1);
+        plutogfx_output_stream_write_pdf_string(canvas->output, url + 1);
         plutogfx_output_stream_printf(canvas->output, "\n");
     } else {
         plutogfx_output_stream_printf(canvas->output, "/A <<\n/Type /Action\n/S /URI\n/URI ");
-        plutogfx_output_stream_write_pdf_uri_string(canvas->output, url);
+        plutogfx_output_stream_write_pdf_uri(canvas->output, url);
         plutogfx_output_stream_printf(canvas->output, "\n>>\n");
     }
 
@@ -1897,7 +1897,7 @@ static int pdf_canvas_write_dests_root(plutogfx_pdf_canvas_t* canvas)
         const pdf_named_dest_t* named_dest = &named_dests->data[i];
         if(prev_name && strcmp(prev_name, named_dest->name) == 0)
             continue;
-        plutogfx_output_stream_write_pdf_byte_string(canvas->output, named_dest->name);
+        plutogfx_output_stream_write_pdf_string(canvas->output, named_dest->name);
         plutogfx_output_stream_printf(canvas->output, " [%d 0 R /XYZ %g %g 0]\n",
                                       named_dest->page_object, named_dest->location.x, named_dest->location.y);
         prev_name = named_dest->name;
@@ -2019,9 +2019,11 @@ static int pdf_canvas_write_to_unicode(plutogfx_pdf_canvas_t* canvas, const plut
                                           remaining < PDF_CMAP_MAX_ENTRIES ? remaining : PDF_CMAP_MAX_ENTRIES);
         }
 
-        plutogfx_output_stream_printf(cmap, "<%04X> <", glyph);
+        plutogfx_output_stream_printf(cmap, "<");
+        plutogfx_output_stream_write_pdf_u16_hex(cmap, glyph);
+        plutogfx_output_stream_printf(cmap, "> <");
         for(int i = 0; i < length; i++)
-            plutogfx_output_stream_printf(cmap, "%04X", text[i]);
+            plutogfx_output_stream_write_pdf_u16_hex(cmap, text[i]);
         plutogfx_output_stream_printf(cmap, ">\n");
         written++;
         if(written % PDF_CMAP_MAX_ENTRIES == 0 || written == num_entries) {

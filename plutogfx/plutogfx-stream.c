@@ -192,125 +192,6 @@ void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const
     plutogfx_output_stream_write(stream, value, strlen(value));
 }
 
-#define BUFFER_SIZE 512
-
-static char* flush_buffer(plutogfx_output_stream_t* stream, char* buffer, char* buf)
-{
-    plutogfx_output_stream_write(stream, buffer, buf - buffer);
-    return buffer;
-}
-
-static char* ensure_buffer(plutogfx_output_stream_t* stream, char* buffer, char* buf, int length)
-{
-    if(buf + length > buffer + BUFFER_SIZE)
-        return flush_buffer(stream, buffer, buf);
-    return buf;
-}
-
-static char* write_byte(char* buf, char cc)
-{
-    if(cc == '(' || cc == ')' || cc == '\\') {
-        *buf++ = '\\';
-        *buf++ = cc;
-    } else if(cc == '\r') {
-        *buf++ = '\\';
-        *buf++ = 'r';
-    } else {
-        *buf++ = cc;
-    }
-
-    return buf;
-}
-
-void plutogfx_output_stream_write_pdf_text_string(plutogfx_output_stream_t* stream, const char* value)
-{
-    char buffer[BUFFER_SIZE];
-    char* buf = buffer;
-
-    bool ascii = true;
-    for(const char* p = value; *p; ++p) {
-        if((uint8_t)(*p) & 0x80) {
-            ascii = false;
-            break;
-        }
-    }
-
-    *buf++ = '(';
-    if(ascii) {
-        for(const char* p = value; *p; ++p) {
-            buf = ensure_buffer(stream, buffer, buf, 2 + 1);
-            buf = write_byte(buf, *p);
-        }
-    } else {
-        *buf++ = (char)(0xFE);
-        *buf++ = (char)(0xFF);
-
-        plutogfx_text_iterator_t it;
-        plutogfx_text_iterator_init(&it, value, -1, PLUTOGFX_TEXT_ENCODING_UTF8);
-        while(plutogfx_text_iterator_has_next(&it)) {
-            plutogfx_codepoint_t cc = plutogfx_text_iterator_next(&it);
-
-            uint16_t utf16[2];
-            int length = plutogfx_codepoint_to_utf16(cc, utf16);
-            for(int i = 0; i < length; i++) {
-                buf = ensure_buffer(stream, buffer, buf, 4 + 1);
-                buf = write_byte(buf, (char)(utf16[i] >> 8));
-                buf = write_byte(buf, (char)(utf16[i] & 0xFF));
-            }
-        }
-    }
-
-    *buf++ = ')';
-    plutogfx_output_stream_write(stream, buffer, buf - buffer);
-}
-
-void plutogfx_output_stream_write_pdf_byte_string(plutogfx_output_stream_t* stream, const char* value)
-{
-    char buffer[BUFFER_SIZE];
-    char* buf = buffer;
-
-    *buf++ = '(';
-    for(const char* p = value; *p; ++p) {
-        const uint8_t cc = *p;
-        buf = ensure_buffer(stream, buffer, buf, 4 + 1);
-        if(cc < 32 || cc > 126) {
-            *buf++ = '\\';
-            *buf++ = '0' + (cc >> 6);
-            *buf++ = '0' + ((cc >> 3) & 7);
-            *buf++ = '0' + (cc & 7);
-        } else {
-            buf = write_byte(buf, *p);
-        }
-    }
-
-    *buf++ = ')';
-    plutogfx_output_stream_write(stream, buffer, buf - buffer);
-}
-
-void plutogfx_output_stream_write_pdf_uri_string(plutogfx_output_stream_t* stream, const char* value)
-{
-    static const char hex[] = "0123456789ABCDEF";
-
-    char buffer[BUFFER_SIZE];
-    char* buf = buffer;
-
-    *buf++ = '(';
-    for(const char* p = value; *p; ++p) {
-        const uint8_t cc = *p;
-        buf = ensure_buffer(stream, buffer, buf, 3 + 1);
-        if(cc <= 32 || cc > 126) {
-            *buf++ = '%';
-            *buf++ = hex[cc >> 4];
-            *buf++ = hex[cc & 15];
-        } else {
-            buf = write_byte(buf, *p);
-        }
-    }
-
-    *buf++ = ')';
-    plutogfx_output_stream_write(stream, buffer, buf - buffer);
-}
-
 static double power_of_ten(int exponent)
 {
     static const double powers[] = {
@@ -401,6 +282,138 @@ void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float 
     plutogfx_output_stream_write(stream, buffer, format_float(buffer, value));
 }
 
+static char* escape_byte(char* buf, char cc)
+{
+    if(cc == '(' || cc == ')' || cc == '\\') {
+        *buf++ = '\\';
+        *buf++ = cc;
+    } else if(cc == '\r') {
+        *buf++ = '\\';
+        *buf++ = 'r';
+    } else {
+        *buf++ = cc;
+    }
+
+    return buf;
+}
+
+static char* escape_u16(char* buf, uint16_t value)
+{
+    buf = escape_byte(buf, (char)(value >> 8));
+    return escape_byte(buf, (char)(value & 0xFF));
+}
+
+void plutogfx_output_stream_write_pdf_u16_hex(plutogfx_output_stream_t* stream, uint16_t value)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    const char buffer[4] = {
+        hex[value >> 12], hex[(value >> 8) & 15],
+        hex[(value >> 4) & 15], hex[value & 15]
+    };
+
+    plutogfx_output_stream_write(stream, buffer, sizeof(buffer));
+}
+
+void plutogfx_output_stream_write_pdf_u16_escaped(plutogfx_output_stream_t* stream, uint16_t value)
+{
+    char buffer[4];
+    char* buf = escape_u16(buffer, value);
+    plutogfx_output_stream_write(stream, buffer, buf - buffer);
+}
+
+#define BUFFER_SIZE 512
+
+static char* flush_buffer(plutogfx_output_stream_t* stream, char* buffer, char* buf)
+{
+    plutogfx_output_stream_write(stream, buffer, buf - buffer);
+    return buffer;
+}
+
+static char* ensure_buffer(plutogfx_output_stream_t* stream, char* buffer, char* buf, int length)
+{
+    if(buf + length > buffer + BUFFER_SIZE)
+        return flush_buffer(stream, buffer, buf);
+    return buf;
+}
+
+void plutogfx_output_stream_write_pdf_text(plutogfx_output_stream_t* stream, const char* value)
+{
+    char buffer[BUFFER_SIZE];
+    char* buf = buffer;
+
+    bool ascii = true;
+    for(const char* p = value; *p; ++p) {
+        if((uint8_t)(*p) & 0x80) {
+            ascii = false;
+            break;
+        }
+    }
+
+    if(ascii) {
+        plutogfx_output_stream_write_pdf_string(stream, value);
+        return;
+    }
+
+    *buf++ = '(';
+    *buf++ = (char)(0xFE);
+    *buf++ = (char)(0xFF);
+
+    plutogfx_text_iterator_t it;
+    plutogfx_text_iterator_init(&it, value, -1, PLUTOGFX_TEXT_ENCODING_UTF8);
+    while(plutogfx_text_iterator_has_next(&it)) {
+        plutogfx_codepoint_t cc = plutogfx_text_iterator_next(&it);
+
+        uint16_t utf16[2];
+        int length = plutogfx_codepoint_to_utf16(cc, utf16);
+        for(int i = 0; i < length; i++) {
+            buf = ensure_buffer(stream, buffer, buf, 4 + 1);
+            buf = escape_u16(buf, utf16[i]);
+        }
+    }
+
+    *buf++ = ')';
+    plutogfx_output_stream_write(stream, buffer, buf - buffer);
+}
+
+void plutogfx_output_stream_write_pdf_string(plutogfx_output_stream_t* stream, const char* value)
+{
+    char buffer[BUFFER_SIZE];
+    char* buf = buffer;
+
+    *buf++ = '(';
+    for(const char* p = value; *p; ++p) {
+        buf = ensure_buffer(stream, buffer, buf, 2 + 1);
+        buf = escape_byte(buf, *p);
+    }
+
+    *buf++ = ')';
+    plutogfx_output_stream_write(stream, buffer, buf - buffer);
+}
+
+void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, const char* value)
+{
+    static const char hex[] = "0123456789ABCDEF";
+
+    char buffer[BUFFER_SIZE];
+    char* buf = buffer;
+
+    *buf++ = '(';
+    for(const char* p = value; *p; ++p) {
+        const uint8_t cc = *p;
+        buf = ensure_buffer(stream, buffer, buf, 3 + 1);
+        if(cc <= 32 || cc > 126) {
+            *buf++ = '%';
+            *buf++ = hex[cc >> 4];
+            *buf++ = hex[cc & 15];
+        } else {
+            buf = escape_byte(buf, *p);
+        }
+    }
+
+    *buf++ = ')';
+    plutogfx_output_stream_write(stream, buffer, buf - buffer);
+}
+
 #define MAX_INTEGER_LENGTH 32
 #define LENGTH_MODIFIER_LONG 0x100
 #define LENGTH_MODIFIER_LONG_LONG 0x200
@@ -416,7 +429,7 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
         if(*fmt != '%') {
             if(fmt[0] == '(' && fmt[1] == '%' && fmt[2] == 's' && fmt[3] == ')') {
                 buf = flush_buffer(stream, buffer, buf);
-                plutogfx_output_stream_write_pdf_text_string(stream, va_arg(args, const char*));
+                plutogfx_output_stream_write_pdf_text(stream, va_arg(args, const char*));
                 fmt += 4;
             } else {
                 buf = ensure_buffer(stream, buffer, buf, 1);

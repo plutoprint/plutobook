@@ -26,10 +26,14 @@ int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
     const void* data, uint32_t length, int level);
 
 void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const char* value);
-void plutogfx_output_stream_write_pdf_text_string(plutogfx_output_stream_t* stream, const char* value);
-void plutogfx_output_stream_write_pdf_byte_string(plutogfx_output_stream_t* stream, const char* value);
-void plutogfx_output_stream_write_pdf_uri_string(plutogfx_output_stream_t* stream, const char* value);
 void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float value);
+
+void plutogfx_output_stream_write_pdf_u16_hex(plutogfx_output_stream_t* stream, uint16_t value);
+void plutogfx_output_stream_write_pdf_u16_escaped(plutogfx_output_stream_t* stream, uint16_t value);
+
+void plutogfx_output_stream_write_pdf_text(plutogfx_output_stream_t* stream, const char* value);
+void plutogfx_output_stream_write_pdf_string(plutogfx_output_stream_t* stream, const char* value);
+void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, const char* value);
 
 void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream,
     const char* format, va_list args) PLUTOGFX_PRINTF_FORMAT(2, 0);
