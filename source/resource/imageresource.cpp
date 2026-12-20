@@ -21,18 +21,14 @@ namespace plutobook {
 RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull()) {
-        plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
+    if(!resource.isNull()) {
+        if(auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base())) {
+            return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
+        }
     }
 
-    auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base());
-    if(image == nullptr) {
-        plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
-    }
-
-    return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
+    plutobook_set_error_message("Unable to load image '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
+    return nullptr;
 }
 
 RefPtr<Image> ImageResource::decode(Book* book, const char* data, size_t size, std::string_view mimeType, std::string_view textEncoding, std::string_view baseUrl)

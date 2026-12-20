@@ -26,25 +26,24 @@ static plutogfx_font_face_t* createFontFace(plutobook_resource_data_t* resource)
     auto content = plutobook_resource_data_get_content(resource);
     auto contentLength = plutobook_resource_data_get_content_length(resource);
 
-    return plutogfx_font_face_create_from_data(content, contentLength, 0,
+    auto face = plutogfx_font_face_create_from_data(content, contentLength, 0,
         (plutogfx_destroy_func_t)plutobook_resource_data_destroy, resource);
+    if(face == nullptr)
+        plutobook_set_error_message("%s", plutogfx_get_error_message());
+    return face;
 }
 
 RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull()) {
-        plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
+    if(!resource.isNull()) {
+        if(auto face = createFontFace(resource.release())) {
+            return adoptPtr(new (document->heap()) FontResource(face));
+        }
     }
 
-    auto face = createFontFace(resource.release());
-    if(face == nullptr) {
-        plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutogfx_get_error_message());
-        return nullptr;
-    }
-
-    return adoptPtr(new (document->heap()) FontResource(face));
+    plutobook_set_error_message("Unable to load font '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
+    return nullptr;
 }
 
 bool FontResource::supportsFormat(std::string_view format)

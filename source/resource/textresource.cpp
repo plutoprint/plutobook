@@ -17,12 +17,12 @@ namespace plutobook {
 RefPtr<TextResource> TextResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
-    if(resource.isNull()) {
-        plutobook_set_error_message("Unable to load resource '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
-        return nullptr;
+    if(!resource.isNull()) {
+        return adoptPtr(new (document->heap()) TextResource(decode(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding())));
     }
 
-    return adoptPtr(new (document->heap()) TextResource(decode(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding())));
+    plutobook_set_error_message("Unable to load resource '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());
+    return nullptr;
 }
 
 std::string_view TextResource::decode(const char* data, size_t length, std::string_view mimeType, std::string_view textEncoding)
