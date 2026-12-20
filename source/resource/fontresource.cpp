@@ -19,6 +19,7 @@
 #include <unicode/uchar.h>
 
 #include <cmath>
+#include <optional>
 #include <numbers>
 
 namespace plutobook {
@@ -404,64 +405,6 @@ constexpr int fcSlant(FontSelectionValue slope)
     return FC_SLANT_OBLIQUE;
 }
 
-static RefPtr<SimpleFontData> createFontDataFromPattern(FcPattern* pattern, const FontDataDescription& description)
-{
-    if(pattern == nullptr)
-        return nullptr;
-    FcChar8* filename = nullptr;
-    if(FcPatternGetString(pattern, FC_FILE, 0, &filename) != FcResultMatch) {
-        FcPatternDestroy(pattern);
-        return nullptr;
-    }
-
-    int index = 0;
-    FcPatternGetInteger(pattern, FC_INDEX, 0, &index);
-
-    FcMatrix matrix;
-    FcMatrixInit(&matrix);
-
-    int matchMatrixIndex = 0;
-    FcMatrix* matchMatrix = nullptr;
-    while(FcPatternGetMatrix(pattern, FC_MATRIX, matchMatrixIndex, &matchMatrix) == FcResultMatch) {
-        FcMatrixMultiply(&matrix, &matrix, matchMatrix);
-        ++matchMatrixIndex;
-    }
-
-    FcBool embolden = FcFalse;
-    FcPatternGetBool(pattern, FC_EMBOLDEN, 0, &embolden);
-
-    FontFeatureList featureSettings;
-    FontVariationList variationSettings;
-
-    int matchFeatureIndex = 0;
-    char* matchFeatureName = nullptr;
-    while(FcPatternGetString(pattern, FC_FONT_FEATURES, matchFeatureIndex, (FcChar8**)(&matchFeatureName)) == FcResultMatch) {
-        plutogfx_font_feature_t feature;
-        if(plutogfx_font_feature_from_string(matchFeatureName, -1, &feature))
-            featureSettings.emplace_front(feature.tag, feature.value);
-        ++matchFeatureIndex;
-    }
-
-    int matchVariationIndex = 0;
-    char* matchVariationName = nullptr;
-    while(FcPatternGetString(pattern, FC_FONT_VARIATIONS, matchVariationIndex, (FcChar8**)(&matchVariationName)) == FcResultMatch) {
-        plutogfx_font_variation_t variation;
-        if(plutogfx_font_variation_from_string(matchVariationName, -1, &variation))
-            variationSettings.emplace_front(variation.tag, variation.value);
-        ++matchVariationIndex;
-    }
-
-    auto variations = buildVariationSettings(description, variationSettings);
-    auto face = plutogfx_font_face_create_from_file((const char*)(filename), index);
-    auto font = plutogfx_font_create(face, description.size, matrix.xy, embolden ? 1.f / 24.f : 0.f, variations.data(), variations.size());
-
-    plutogfx_font_face_destroy(face);
-    FcPatternDestroy(pattern);
-    if(font == nullptr)
-        return nullptr;
-    return SimpleFontData::create(font, std::move(featureSettings));
-}
-
 constexpr bool isGenericFamilyName(std::string_view familyName)
 {
     return equalsIgnoringCase(familyName, "sans")
@@ -493,7 +436,57 @@ static FcPattern* createFontPattern(const FontDataDescription& description)
     return pattern;
 }
 
-static RefPtr<SimpleFontData> createFontData(FcConfig* config, const GlobalString& family, const FontDataDescription& description)
+static std::optional<FontMatch> createFontMatch(FcPattern* pattern)
+{
+    FcChar8* filename = nullptr;
+    if(FcPatternGetString(pattern, FC_FILE, 0, &filename) != FcResultMatch) {
+        return std::nullopt;
+    }
+
+    int index = 0;
+    FcPatternGetInteger(pattern, FC_INDEX, 0, &index);
+
+    FcMatrix matrix;
+    FcMatrixInit(&matrix);
+
+    int matchMatrixIndex = 0;
+    FcMatrix* matchMatrix = nullptr;
+    while(FcPatternGetMatrix(pattern, FC_MATRIX, matchMatrixIndex, &matchMatrix) == FcResultMatch) {
+        FcMatrixMultiply(&matrix, &matrix, matchMatrix);
+        ++matchMatrixIndex;
+    }
+
+    FcBool embolden = FcFalse;
+    FcPatternGetBool(pattern, FC_EMBOLDEN, 0, &embolden);
+
+    FontMatch match;
+    match.filename = (const char*)(filename);
+    match.index = index;
+    match.slant = matrix.xy;
+    match.embolden = embolden;
+
+    int matchFeatureIndex = 0;
+    char* matchFeatureName = nullptr;
+    while(FcPatternGetString(pattern, FC_FONT_FEATURES, matchFeatureIndex, (FcChar8**)(&matchFeatureName)) == FcResultMatch) {
+        plutogfx_font_feature_t feature;
+        if(plutogfx_font_feature_from_string(matchFeatureName, -1, &feature))
+            match.features.emplace_front(feature.tag, feature.value);
+        ++matchFeatureIndex;
+    }
+
+    int matchVariationIndex = 0;
+    char* matchVariationName = nullptr;
+    while(FcPatternGetString(pattern, FC_FONT_VARIATIONS, matchVariationIndex, (FcChar8**)(&matchVariationName)) == FcResultMatch) {
+        plutogfx_font_variation_t variation;
+        if(plutogfx_font_variation_from_string(matchVariationName, -1, &variation))
+            match.variations.emplace_front(variation.tag, variation.value);
+        ++matchVariationIndex;
+    }
+
+    return match;
+}
+
+static std::optional<FontMatch> matchFontFamily(const GlobalString& family, const FontDataDescription& description)
 {
     auto pattern = createFontPattern(description);
 
@@ -503,14 +496,14 @@ static RefPtr<SimpleFontData> createFontData(FcConfig* config, const GlobalStrin
         FcPatternAddBool(pattern, FC_COLOR, FcTrue);
     }
 
-    FcConfigSubstitute(config, pattern, FcMatchPattern);
+    FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
     FcDefaultSubstitute(pattern);
 
     char* configFamilyName = nullptr;
     FcPatternGetString(pattern, FC_FAMILY, 0, (FcChar8**)(&configFamilyName));
 
     FcResult matchResult;
-    auto matchPattern = FcFontMatch(config, pattern, &matchResult);
+    auto matchPattern = FcFontMatch(nullptr, pattern, &matchResult);
     if(matchResult == FcResultMatch && !isGenericFamilyName(familyName)) {
         matchResult = FcResultNoMatch;
         FcValue matchValue;
@@ -519,31 +512,23 @@ static RefPtr<SimpleFontData> createFontData(FcConfig* config, const GlobalStrin
         while(FcPatternGetWithBinding(matchPattern, FC_FAMILY, matchFamilyIndex, &matchValue, &matchBinding) == FcResultMatch) {
             auto matchFamilyName = (const char*)(matchValue.u.s);
             if(matchBinding == FcValueBindingStrong || equalsIgnoringCase(configFamilyName, matchFamilyName) || equalsIgnoringCase(familyName, matchFamilyName)) {
-               matchResult = FcResultMatch;
-               break;
+                matchResult = FcResultMatch;
+                break;
             }
 
             ++matchFamilyIndex;
         }
     }
 
-    FcPatternDestroy(pattern);
+    std::optional<FontMatch> match;
     if(matchResult == FcResultMatch)
-        return createFontDataFromPattern(matchPattern, description);
+        match = createFontMatch(matchPattern);
     FcPatternDestroy(matchPattern);
-    return nullptr;
+    FcPatternDestroy(pattern);
+    return match;
 }
 
-RefPtr<SimpleFontData> FontDataCache::fontDataForFamily(const GlobalString& family, const FontDataDescription& description)
-{
-    std::lock_guard guard(m_mutex);
-    auto& fontData = m_table[family][description];
-    if(fontData == nullptr)
-        fontData = createFontData(m_config, family, description);
-    return fontData;
-}
-
-RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
+static std::optional<FontMatch> matchFontCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
 {
     int i = 0;
     uint32_t codepoint;
@@ -564,13 +549,11 @@ RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* char
         FcPatternAddBool(pattern, FC_COLOR, FcTrue);
     }
 
-    std::lock_guard guard(m_mutex);
-
-    FcConfigSubstitute(m_config, pattern, FcMatchPattern);
+    FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
     FcDefaultSubstitute(pattern);
 
     FcResult matchResult;
-    auto matchPattern = FcFontMatch(m_config, pattern, &matchResult);
+    auto matchPattern = FcFontMatch(nullptr, pattern, &matchResult);
     if(matchResult == FcResultMatch) {
         matchResult = FcResultNoMatch;
         int matchCharSetIndex = 0;
@@ -585,19 +568,19 @@ RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* char
         }
     }
 
-    FcCharSetDestroy(charSet);
-    FcPatternDestroy(pattern);
+    std::optional<FontMatch> match;
     if(matchResult == FcResultMatch)
-        return createFontDataFromPattern(matchPattern, description);
+        match = createFontMatch(matchPattern);
     FcPatternDestroy(matchPattern);
-    return nullptr;
+    FcPatternDestroy(pattern);
+    FcCharSetDestroy(charSet);
+    return match;
 }
 
-bool FontDataCache::isFamilyAvailable(const GlobalString& family)
+static bool hasFontFamily(const GlobalString& family)
 {
-    std::lock_guard guard(m_mutex);
     for(auto nameSet : { FcSetSystem, FcSetApplication }) {
-        auto allFonts = FcConfigGetFonts(m_config, nameSet);
+        auto allFonts = FcConfigGetFonts(nullptr, nameSet);
         if(allFonts == nullptr)
             continue;
         for(int fontIndex = 0; fontIndex < allFonts->nfont; ++fontIndex) {
@@ -615,37 +598,76 @@ bool FontDataCache::isFamilyAvailable(const GlobalString& family)
     return false;
 }
 
-FontDataCache::~FontDataCache()
-{
-    FcConfigDestroy(m_config);
-}
-
-FontDataCache::FontDataCache()
-    : m_config(FcInitLoadConfigAndFonts())
-{
-}
-
 #else
+
+static std::optional<FontMatch> matchFontFamily(const GlobalString& family, const FontDataDescription& description)
+{
+    return std::nullopt;
+}
+
+static std::optional<FontMatch> matchFontCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
+{
+    return std::nullopt;
+}
+
+static bool hasFontFamily(const GlobalString& family)
+{
+    return false;
+}
+
+#endif // PLUTOBOOK_HAS_FONTCONFIG
 
 RefPtr<SimpleFontData> FontDataCache::fontDataForFamily(const GlobalString& family, const FontDataDescription& description)
 {
-    return nullptr;
+    std::lock_guard guard(m_mutex);
+    auto [entry, inserted] = m_families[family].try_emplace(description);
+    if(inserted) {
+        if(auto match = matchFontFamily(family, description)) {
+            entry->second = createFontData(*match, description);
+        }
+    }
+
+    return entry->second;
 }
 
 RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
 {
+    std::lock_guard guard(m_mutex);
+    if(auto match = matchFontCharacters(characters, length, emojiPolicy, description))
+        return createFontData(*match, description);
     return nullptr;
 }
 
 bool FontDataCache::isFamilyAvailable(const GlobalString& family)
 {
-    return false;
+    std::lock_guard guard(m_mutex);
+    return hasFontFamily(family);
 }
 
-FontDataCache::~FontDataCache() = default;
-FontDataCache::FontDataCache() = default;
+RefPtr<SimpleFontData> FontDataCache::createFontData(const FontMatch& match, const FontDataDescription& description)
+{
+    auto& fontData = m_fonts[std::make_pair(match, description)];
+    if(fontData != nullptr)
+        return fontData;
+    auto& face = m_faces[std::make_pair(match.filename, match.index)];
+    if(face == nullptr)
+        face = plutogfx_font_face_create_from_file(match.filename.data(), match.index);
+    if(face == nullptr)
+        return nullptr;
+    auto variations = buildVariationSettings(description, match.variations);
+    auto font = plutogfx_font_create(face, description.size, match.slant, match.embolden ? 1.f / 24.f : 0.f, variations.data(), variations.size());
+    if(font == nullptr)
+        return nullptr;
+    fontData = SimpleFontData::create(font, match.features);
+    return fontData;
+}
 
-#endif // PLUTOBOOK_HAS_FONTCONFIG
+FontDataCache::~FontDataCache()
+{
+    for(const auto& [key, face] : m_faces) {
+        plutogfx_font_face_destroy(face);
+    }
+}
 
 FontDataCache* fontDataCache()
 {

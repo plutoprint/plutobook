@@ -15,13 +15,12 @@
 #include <variant>
 #include <vector>
 #include <forward_list>
+#include <string>
 #include <map>
 #include <mutex>
 
 typedef struct _plutogfx_font_face plutogfx_font_face_t;
 typedef struct _plutogfx_font plutogfx_font_t;
-
-typedef struct _FcConfig FcConfig;
 
 namespace plutobook {
 
@@ -391,6 +390,20 @@ inline RefPtr<SegmentedFontData> SegmentedFontData::create(FontDataRangeList fon
     return adoptPtr(new SegmentedFontData(std::move(fonts)));
 }
 
+struct FontMatch {
+    std::string filename;
+    int index = 0;
+    float slant = 0.f;
+    bool embolden = false;
+    FontFeatureList features;
+    FontVariationList variations;
+};
+
+inline bool operator<(const FontMatch& a, const FontMatch& b)
+{
+    return std::tie(a.filename, a.index, a.slant, a.embolden, a.features, a.variations) < std::tie(b.filename, b.index, b.slant, b.embolden, b.features, b.variations);
+}
+
 class FontDataCache {
 public:
     RefPtr<SimpleFontData> fontDataForFamily(const GlobalString& family, const FontDataDescription& description);
@@ -401,12 +414,12 @@ public:
     ~FontDataCache();
 
 private:
-    FontDataCache();
-#ifdef PLUTOBOOK_HAS_FONTCONFIG
-    FcConfig* m_config;
-#endif
+    FontDataCache() = default;
+    RefPtr<SimpleFontData> createFontData(const FontMatch& match, const FontDataDescription& description);
     std::mutex m_mutex;
-    std::map<GlobalString, std::map<FontDataDescription, RefPtr<SimpleFontData>>> m_table;
+    std::map<std::pair<std::string, int>, plutogfx_font_face_t*> m_faces;
+    std::map<std::pair<FontMatch, FontDataDescription>, RefPtr<SimpleFontData>> m_fonts;
+    std::map<GlobalString, std::map<FontDataDescription, RefPtr<SimpleFontData>>> m_families;
     friend FontDataCache* fontDataCache();
 };
 
