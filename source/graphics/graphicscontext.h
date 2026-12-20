@@ -129,8 +129,9 @@ class Point;
 
 class GraphicsContext {
 public:
-    GraphicsContext() = delete;
     explicit GraphicsContext(plutogfx_canvas_t* canvas);
+    GraphicsContext(const GraphicsContext&) = delete;
+    GraphicsContext& operator=(const GraphicsContext&) = delete;
 
     void translate(float tx, float ty);
     void scale(float sx, float sy);
@@ -170,8 +171,6 @@ public:
     plutogfx_canvas_t* canvas() const { return m_canvas; }
 
 private:
-    GraphicsContext(const GraphicsContext&) = delete;
-    GraphicsContext& operator=(const GraphicsContext&) = delete;
     plutogfx_canvas_t* m_canvas;
 };
 
