@@ -130,68 +130,103 @@ TextBox* TextLineBox::box() const
     return static_cast<TextBox*>(m_box);
 }
 
-static void paintTextDecoration(GraphicsContext& context, const Point& origin, float width, float thickness,
-    float doubleOffset, int wavyOffsetFactor, TextDecorationStyle style, const Color& color)
+class TextDecorationPainter {
+public:
+    explicit TextDecorationPainter(const BoxStyle* style);
+
+    void paintBackgroundDecorations(GraphicsContext& context, const Point& offset, float width) const;
+    void paintForegroundDecorations(GraphicsContext& context, const Point& offset, float width) const;
+
+private:
+    void paintDecoration(GraphicsContext& context, const Rect& rect) const;
+
+    float m_fontSize = 0.f;
+    float m_ascent = 0.f;
+    float m_thickness = 0.f;
+    TextDecorationLine m_decorations;
+    TextDecorationStyle m_style = TextDecorationStyle::Solid;
+    Color m_color;
+};
+
+TextDecorationPainter::TextDecorationPainter(const BoxStyle* style)
+    : m_decorations(style->textDecorationLine())
 {
-    float x1 = origin.x;
-    float y1 = origin.y;
-    float x2 = origin.x + width;
-    float y2 = origin.y;
-
-    Path path;
-    if(style == TextDecorationStyle::Wavy) {
-        assert(y1 == y2);
-        float x = x1;
-        float y = y1 + doubleOffset * wavyOffsetFactor;
-
-        float distance = 3.f * thickness;
-        float step = 2.f * thickness;
-
-        path.moveTo(x, y);
-        while(x < x2) {
-            path.cubicTo(x + step, y + distance, x + step, y - distance, x + 2.f * step, y);
-            x += 2.f * step;
-        }
-    } else {
-        path.moveTo(x1, y1);
-        path.lineTo(x2, y2);
-        if(style == TextDecorationStyle::Double) {
-            path.moveTo(x1, y1 + doubleOffset);
-            path.lineTo(x2, y2 + doubleOffset);
-        }
-    }
-
-    StrokeData strokeData(thickness);
-    if(style == TextDecorationStyle::Dashed) {
-        strokeData.setDashArray({thickness * 3.f});
-    } else if(style == TextDecorationStyle::Dotted) {
-        strokeData.setDashArray({thickness});
-    }
-
-    context.strokePath(path, strokeData, color);
+    if(m_decorations.isEmpty())
+        return;
+    m_fontSize = style->fontSize();
+    m_ascent = style->fontAscent();
+    m_thickness = std::ceil(m_fontSize / 16.f);
+    m_style = style->textDecorationStyle();
+    m_color = style->textDecorationColor();
 }
 
-static void paintTextDecorations(GraphicsContext& context, const Point& offset, float width, const BoxStyle* style)
+void TextDecorationPainter::paintBackgroundDecorations(GraphicsContext& context, const Point& offset, float width) const
 {
-    auto decorations = style->textDecorationLine();
-    if(decorations.isEmpty())
-        return;
-    auto baseline = style->fontAscent();
-    auto thickness = style->fontSize() / 16.f;
-    auto doubleOffset = thickness + 1.f;
-    auto decorationStyle = style->textDecorationStyle();
-    auto decorationColor = style->textDecorationColor();
-    if(decorations.contains(TextDecorationLine::Underline)) {
-        auto gap = std::max(1.f, std::ceil(thickness / 2.f));
-        Point origin(offset.x, offset.y + baseline + gap);
-        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle, decorationColor);
+    auto wavyOffset = m_style == TextDecorationStyle::Wavy ? 1.f : 0.f;
+    if(m_decorations.contains(TextDecorationLine::Underline)) {
+        auto gap = std::max(1.f, std::ceil(m_fontSize / 16.f / 2.f));
+        paintDecoration(context, Rect(offset.x, offset.y + m_ascent + gap + wavyOffset, width, m_thickness));
     }
 
-    if(decorations.contains(TextDecorationLine::Overline))
-        paintTextDecoration(context, offset, width, thickness, -doubleOffset, 1, decorationStyle, decorationColor);
-    if(decorations.contains(TextDecorationLine::LineThrough)) {
-        Point origin(offset.x, offset.y + 2.f * baseline / 3.f);
-        paintTextDecoration(context, origin, width, thickness, doubleOffset, 0, decorationStyle, decorationColor);
+    if(m_decorations.contains(TextDecorationLine::Overline)) {
+        paintDecoration(context, Rect(offset.x, offset.y - wavyOffset, width, m_thickness));
+    }
+}
+
+void TextDecorationPainter::paintForegroundDecorations(GraphicsContext& context, const Point& offset, float width) const
+{
+    if(m_decorations.contains(TextDecorationLine::LineThrough)) {
+        paintDecoration(context, Rect(offset.x, offset.y + 2.f * m_ascent / 3.f, width, m_thickness));
+    }
+}
+
+void TextDecorationPainter::paintDecoration(GraphicsContext& context, const Rect& rect) const
+{
+    if(rect.isEmpty())
+        return;
+    if(m_style == TextDecorationStyle::Wavy) {
+        auto step = m_fontSize / 4.5f;
+        auto controlPointDistance = m_fontSize * 1.5f / 16.f;
+        auto x1 = rect.x - 2.f * step;
+        auto x2 = rect.right() + 2.f * step;
+        if(step >= 1.f && (x2 - x1) / (2.f * step) <= 1024.f) {
+            double x = x1;
+            auto y = rect.y + rect.h / 2.f;
+
+            Path path;
+            path.moveTo(x, y);
+            while(x + 2.f * step <= x2) {
+                path.cubicTo(x + step, y + controlPointDistance, x + step, y - controlPointDistance, x + 2.f * step, y);
+                x += 2.f * step;
+            }
+
+            context.save();
+            context.clipRect(Rect(rect.x, rect.y - controlPointDistance, rect.w, rect.h + 2.f * controlPointDistance));
+            context.strokePath(path, StrokeData(rect.h), m_color);
+            context.restore();
+            return;
+        }
+    }
+
+    auto dashWidth = 0.f;
+    if(m_style == TextDecorationStyle::Dotted) {
+        dashWidth = rect.h;
+    } else if(m_style == TextDecorationStyle::Dashed) {
+        dashWidth = 2.f * rect.h;
+    }
+
+    if(dashWidth > 0.f) {
+        auto dashCount = static_cast<int>(std::ceil(rect.w / (2.f * dashWidth)));
+        for(int i = 0; i < dashCount; ++i) {
+            auto x = rect.x + i * 2.f * dashWidth;
+            context.fillRect(Rect(x, rect.y, std::min(dashWidth, rect.right() - x), rect.h), m_color);
+        }
+    } else {
+        context.fillRect(rect, m_color);
+    }
+
+    if(m_style == TextDecorationStyle::Double) {
+        context.fillRect(Rect(rect.x, rect.y + 2.f * rect.h, rect.w, rect.h), m_color);
     }
 }
 
@@ -206,11 +241,14 @@ void TextLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
         origin.x += std::max(0.f, m_width - (m_shapeWidth * repeatCount));
     }
 
+    const TextDecorationPainter decorationPainter(style());
+
+    decorationPainter.paintBackgroundDecorations(*info, adjustedOffset, m_width);
     for(int i = 0; i < repeatCount; ++i) {
         origin.x += m_shape.fill(*info, origin, m_expansion, style()->color());
     }
 
-    paintTextDecorations(*info, adjustedOffset, m_width, style());
+    decorationPainter.paintForegroundDecorations(*info, adjustedOffset, m_width);
 }
 
 void TextLineBox::serialize(std::ostream& o, int indent) const
