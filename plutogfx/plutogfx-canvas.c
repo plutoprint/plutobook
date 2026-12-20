@@ -126,8 +126,8 @@ void plutogfx_canvas_restore(plutogfx_canvas_t* canvas)
         plutogfx_canvas_restore_state(canvas);
         canvas->backend->pop_layer(canvas, &canvas->state, &default_composite);
     } else {
-        canvas->backend->restore(canvas);
         plutogfx_canvas_restore_state(canvas);
+        canvas->backend->restore(canvas);
     }
 }
 
