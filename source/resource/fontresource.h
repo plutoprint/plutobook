@@ -305,58 +305,49 @@ protected:
 
 using FontDataList = std::pmr::vector<RefPtr<FontData>>;
 
-struct FontDataInfo {
-    float ascent;
-    float descent;
-    float lineHeight;
-    float xHeight;
-    float capHeight;
-    float zeroWidth;
-    float spaceWidth;
-    float ideogramWidth;
-    uint16_t zeroGlyph;
-    uint16_t spaceGlyph;
-    uint16_t ideogramGlyph;
-    bool hasKerning;
-    bool hasColor;
-};
-
 class SimpleFontData final : public FontData {
 public:
     static RefPtr<SimpleFontData> create(plutogfx_font_t* font, FontFeatureList features);
 
     plutogfx_font_t* font() const { return m_font; }
-
-    const FontDataInfo& info() const { return m_info; }
     const FontFeatureList& features() const { return m_features; }
 
     const SimpleFontData* fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const final;
 
-    float ascent() const { return m_info.ascent; }
-    float descent() const { return m_info.descent; }
-    float height() const { return m_info.ascent + m_info.descent; }
-    float lineHeight() const { return m_info.lineHeight; }
-    float xHeight() const { return m_info.xHeight; }
-    float capHeight() const { return m_info.capHeight; }
-    float zeroWidth() const { return m_info.zeroWidth; }
-    float spaceWidth() const { return m_info.spaceWidth; }
-    float ideogramWidth() const { return m_info.ideogramWidth; }
-    uint16_t zeroGlyph() const { return m_info.zeroGlyph; }
-    uint16_t spaceGlyph() const { return m_info.spaceGlyph; }
-    bool hasKerning() const { return m_info.hasKerning; }
-    bool hasColor() const { return m_info.hasColor; }
+    float ascent() const { return m_ascent; }
+    float descent() const { return m_descent; }
+    float height() const { return m_ascent + m_descent; }
+    float lineHeight() const { return m_ascent + m_descent + m_lineGap; }
+    float xHeight() const { return m_xHeight; }
+    float capHeight() const { return m_capHeight; }
+    float zeroWidth() const { return m_zeroWidth; }
+    float spaceWidth() const { return m_spaceWidth; }
+    float ideogramWidth() const { return m_ideogramWidth; }
+    uint16_t spaceGlyph() const { return m_spaceGlyph; }
+    bool hasColor() const { return m_hasColor; }
 
     ~SimpleFontData() final;
 
 private:
-    SimpleFontData(plutogfx_font_t* font, const FontDataInfo& info, FontFeatureList features)
-        : m_font(font), m_info(info), m_features(std::move(features))
-    {}
-
+    SimpleFontData(plutogfx_font_t* font, FontFeatureList features);
     plutogfx_font_t* m_font;
-    FontDataInfo m_info;
     FontFeatureList m_features;
+    float m_ascent = 0.f;
+    float m_descent = 0.f;
+    float m_lineGap = 0.f;
+    float m_xHeight = 0.f;
+    float m_capHeight = 0.f;
+    float m_zeroWidth = 0.f;
+    float m_spaceWidth = 0.f;
+    float m_ideogramWidth = 0.f;
+    uint16_t m_spaceGlyph = 0;
+    bool m_hasColor = false;
 };
+
+inline RefPtr<SimpleFontData> SimpleFontData::create(plutogfx_font_t* font, FontFeatureList features)
+{
+    return adoptPtr(new SimpleFontData(font, std::move(features)));
+}
 
 class FontDataRange {
 public:

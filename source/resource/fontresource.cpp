@@ -288,39 +288,30 @@ const SimpleFontData* FontData::fontDataForCharacters(const uint16_t* characters
     return nullptr;
 }
 
-RefPtr<SimpleFontData> SimpleFontData::create(plutogfx_font_t* font, FontFeatureList features)
+SimpleFontData::SimpleFontData(plutogfx_font_t* font, FontFeatureList features)
+    : m_font(font), m_features(std::move(features))
 {
-    auto zeroGlyph = plutogfx_font_get_glyph(font, '0');
-    auto spaceGlyph = plutogfx_font_get_glyph(font, ' ');
-    auto ideogramGlyph = plutogfx_font_get_glyph(font, 0x6C34);
-    auto glyph_advance = [font](uint32_t glyph) {
-        return glyph ? plutogfx_font_get_glyph_advance(font, glyph) : 0.f;
-    };
-
-    plutogfx_font_metrics_t font_metrics;
-    plutogfx_font_get_metrics(font, &font_metrics);
-
-    FontDataInfo info;
-    info.ascent = round(font_metrics.ascent);
-    info.descent = round(font_metrics.descent);
-    info.lineHeight = round(font_metrics.ascent + font_metrics.descent + font_metrics.line_gap);
-    info.xHeight = font_metrics.x_height;
-    info.capHeight = font_metrics.cap_height;
-    info.spaceWidth = glyph_advance(spaceGlyph);
-    info.zeroWidth = glyph_advance(zeroGlyph);
-    info.ideogramWidth = glyph_advance(ideogramGlyph);
-    info.zeroGlyph = zeroGlyph;
-    info.spaceGlyph = spaceGlyph;
-    info.ideogramGlyph = ideogramGlyph;
-    info.hasColor = plutogfx_font_face_has_color(plutogfx_font_get_face(font));
-
-    return adoptPtr(new SimpleFontData(font, info, std::move(features)));
+    plutogfx_font_metrics_t metrics;
+    plutogfx_font_get_metrics(font, &metrics);
+    m_ascent = std::round(metrics.ascent);
+    m_descent = std::round(metrics.descent);
+    m_lineGap = std::round(metrics.line_gap);
+    m_xHeight = metrics.x_height;
+    m_capHeight = metrics.cap_height;
+    if(auto zeroGlyph = plutogfx_font_get_glyph(font, '0'))
+        m_zeroWidth = plutogfx_font_get_glyph_advance(font, zeroGlyph);
+    if(auto ideogramGlyph = plutogfx_font_get_glyph(font, 0x6C34))
+        m_ideogramWidth = plutogfx_font_get_glyph_advance(font, ideogramGlyph);
+    m_spaceGlyph = plutogfx_font_get_glyph(font, ' ');
+    if(m_spaceGlyph)
+        m_spaceWidth = plutogfx_font_get_glyph_advance(font, m_spaceGlyph);
+    m_hasColor = plutogfx_font_face_has_color(plutogfx_font_get_face(font));
 }
 
 const SimpleFontData* SimpleFontData::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
 {
-    if((m_info.hasColor && emojiPolicy == EmojiPolicy::RequireText)
-        || (!m_info.hasColor && emojiPolicy == EmojiPolicy::RequireEmoji)) {
+    if((m_hasColor && emojiPolicy == EmojiPolicy::RequireText)
+        || (!m_hasColor && emojiPolicy == EmojiPolicy::RequireEmoji)) {
         return nullptr;
     }
 
