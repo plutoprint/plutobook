@@ -104,13 +104,8 @@ Paint& Paint::operator=(Paint&& paint)
 }
 
 GraphicsContext::GraphicsContext(plutogfx_canvas_t* canvas)
-    : m_canvas(plutogfx_canvas_reference(canvas))
+    : m_canvas(canvas)
 {
-}
-
-GraphicsContext::~GraphicsContext()
-{
-    plutogfx_canvas_destroy(m_canvas);
 }
 
 void GraphicsContext::translate(float tx, float ty)

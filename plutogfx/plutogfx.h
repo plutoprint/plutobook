@@ -539,9 +539,6 @@ typedef enum {
 typedef struct _plutogfx_canvas plutogfx_canvas_t;
 
 plutogfx_canvas_type_t plutogfx_canvas_get_type(const plutogfx_canvas_t* canvas);
-
-plutogfx_canvas_t* plutogfx_canvas_reference(plutogfx_canvas_t* canvas);
-int plutogfx_canvas_get_reference_count(const plutogfx_canvas_t* canvas);
 void plutogfx_canvas_destroy(plutogfx_canvas_t* canvas);
 
 void plutogfx_canvas_get_clip_extents(const plutogfx_canvas_t* canvas, plutogfx_rect_t* extents);

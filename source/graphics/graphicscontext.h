@@ -131,7 +131,6 @@ class GraphicsContext {
 public:
     GraphicsContext() = delete;
     explicit GraphicsContext(plutogfx_canvas_t* canvas);
-    ~GraphicsContext();
 
     void translate(float tx, float ty);
     void scale(float sx, float sy);

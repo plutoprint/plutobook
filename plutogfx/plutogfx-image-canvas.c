@@ -600,6 +600,8 @@ static cairo_status_t render_glyph(cairo_scaled_font_t* scaled_font, unsigned lo
 {
     cairo_font_face_t* face = cairo_scaled_font_get_font_face(scaled_font);
     plutogfx_unscaled_font_t* unscaled = cairo_font_face_get_user_data(face, &unscaled_font_key);
+    if(unscaled == NULL)
+        return CAIRO_STATUS_USER_FONT_ERROR;
     const double scale = 1.0 / unscaled->units_per_em;
     cairo_scale(cr, scale, -scale);
     hb_font_draw_glyph(unscaled->hb, glyph, get_cairo_draw_funcs(), cr);
@@ -611,8 +613,7 @@ static cairo_font_face_t* create_cairo_font_face(plutogfx_unscaled_font_t* unsca
 {
     cairo_font_face_t* face = cairo_user_font_face_create();
     cairo_user_font_face_set_render_glyph_func(face, render_glyph);
-    cairo_font_face_set_user_data(face, &unscaled_font_key, plutogfx_unscaled_font_reference(unscaled),
-        (cairo_destroy_func_t)(plutogfx_unscaled_font_destroy));
+    cairo_font_face_set_user_data(face, &unscaled_font_key, unscaled, NULL);
     return face;
 }
 
@@ -632,6 +633,7 @@ static void image_canvas_font_destroy(image_canvas_font_t* canvas_font)
         plutogfx_picture_destroy(canvas_font->color_glyphs.data[i]);
     plutogfx_array_destroy(&canvas_font->color_glyphs);
     hb_map_destroy(canvas_font->color_glyph_map);
+    cairo_font_face_set_user_data(canvas_font->cairo_face, &unscaled_font_key, NULL, NULL);
     cairo_font_face_destroy(canvas_font->cairo_face);
     plutogfx_unscaled_font_destroy(canvas_font->unscaled);
     free(canvas_font);

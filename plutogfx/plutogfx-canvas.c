@@ -7,30 +7,16 @@ plutogfx_canvas_type_t plutogfx_canvas_get_type(const plutogfx_canvas_t* canvas)
     return canvas->type;
 }
 
-plutogfx_canvas_t* plutogfx_canvas_reference(plutogfx_canvas_t* canvas)
-{
-    plutogfx_increment_reference(canvas);
-    return canvas;
-}
-
-int plutogfx_canvas_get_reference_count(const plutogfx_canvas_t* canvas)
-{
-    return plutogfx_get_reference_count(canvas);
-}
-
 void plutogfx_canvas_destroy(plutogfx_canvas_t* canvas)
 {
-    if(plutogfx_destroy_reference(canvas)) {
-        canvas->backend->destroy(canvas);
-        plutogfx_array_destroy(&canvas->states);
-        free(canvas);
-    }
+    canvas->backend->destroy(canvas);
+    plutogfx_array_destroy(&canvas->states);
+    free(canvas);
 }
 
 void plutogfx_canvas_init(plutogfx_canvas_t* canvas, plutogfx_canvas_type_t type,
     const plutogfx_rect_t* extents, const plutogfx_canvas_backend_t* backend)
 {
-    plutogfx_init_reference(canvas);
     plutogfx_array_init(&canvas->states);
     canvas->type = type;
     canvas->backend = backend;
