@@ -657,35 +657,6 @@ Rect SVGLineLayout::boundingRect(bool includeStroke) const
     return boundingRect;
 }
 
-static void paintSVGTextDecoration(GraphicsContext& context, const Point& offset, float width, float thickness, const Paint& paint)
-{
-    context.fillRect(Rect(offset, Size(width, thickness)), paint);
-}
-
-static void paintSVGTextDecorations(GraphicsContext& context, const Point& origin, float width, const BoxStyle* style, const Paint& paint)
-{
-    auto decorations = style->textDecorationLine();
-    if(decorations.isEmpty())
-        return;
-    auto baseline = style->fontAscent();
-    auto thickness = style->fontSize() / 16.f;
-    if(decorations.contains(TextDecorationLine::Underline)) {
-        auto gap = std::max(1.f, std::ceil(thickness / 2.f));
-        Point offset(origin.x, origin.y + gap);
-        paintSVGTextDecoration(context, offset, width, thickness, paint);
-    }
-
-    if(decorations.contains(TextDecorationLine::Overline)) {
-        Point offset(origin.x, origin.y - baseline);
-        paintSVGTextDecoration(context, offset, width, thickness, paint);
-    }
-
-    if(decorations.contains(TextDecorationLine::LineThrough)) {
-        Point offset(origin.x, origin.y - baseline / 3.f);
-        paintSVGTextDecoration(context, offset, width, thickness, paint);
-    }
-}
-
 static void paintTextFragment(const SVGRenderState& state, const SVGTextFragment& fragment, const SVGPaintServer& fill, const SVGPaintServer& stroke)
 {
     const auto* style = fragment.element->style();
@@ -698,14 +669,48 @@ static void paintTextFragment(const SVGRenderState& state, const SVGTextFragment
     if(state.mode() == SVGRenderMode::Clipping) {
         fragment.shape.fill(*state, origin, 0.f, Color::White);
     } else {
-        if(auto paint = fill.getPaint(state)) {
-            fragment.shape.fill(*state, origin, 0.f, paint.value());
-            paintSVGTextDecorations(*state, origin, fragment.width, style, paint.value());
+        auto fillPaint = fill.getPaint(state);
+        auto strokePaint = stroke.getPaint(state);
+
+        StrokeData strokeData;
+        if(strokePaint.has_value()) {
+            strokeData = fragment.element->getStrokeData(style);
         }
 
-        if(auto paint = stroke.getPaint(state)) {
-            auto strokeData = fragment.element->getStrokeData(style);
-            fragment.shape.stroke(*state, origin, 0.f, strokeData, paint.value());
+        auto thickness = style->fontSize() / 20.f;
+        auto paintDecoration = [&](float y) {
+            Rect rect(origin.x, y, fragment.width, thickness);
+            if(rect.isEmpty())
+                return;
+            if(fillPaint) {
+                state->fillRect(rect, fillPaint.value());
+            }
+
+            if(strokePaint) {
+                state->strokeRect(rect, strokeData, strokePaint.value());
+            }
+        };
+
+        auto decorations = style->textDecorationLine();
+        if(decorations.contains(TextDecorationLine::Underline)) {
+            paintDecoration(origin.y + 1.5f * thickness);
+        }
+
+        auto ascent = style->fontAscent();
+        if(decorations.contains(TextDecorationLine::Overline)) {
+            paintDecoration(origin.y - ascent + thickness);
+        }
+
+        if(fillPaint) {
+            fragment.shape.fill(*state, origin, 0.f, fillPaint.value());
+        }
+
+        if(strokePaint) {
+            fragment.shape.stroke(*state, origin, 0.f, strokeData, strokePaint.value());
+        }
+
+        if(decorations.contains(TextDecorationLine::LineThrough)) {
+            paintDecoration(origin.y - 3.f * ascent / 8.f);
         }
     }
 
