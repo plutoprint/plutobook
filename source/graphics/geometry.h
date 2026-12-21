@@ -29,13 +29,13 @@ inline bool isNearlyEqual(float a, float b)
     return isNearlyZero(a - b);
 }
 
-constexpr auto kPi = 3.14159265358979323846f;
-constexpr auto kTwoPi = 6.28318530717958647693f;
-constexpr auto kHalfPi = 1.57079632679489661923f;
-constexpr auto kSqrt2 = 1.41421356237309504880f;
+constexpr auto kPi = PLUTOGFX_PI;
+constexpr auto kTwoPi = PLUTOGFX_TWO_PI;
+constexpr auto kHalfPi = PLUTOGFX_HALF_PI;
+constexpr auto kSqrt2 = PLUTOGFX_SQRT2;
 
-constexpr float deg2rad(float deg) { return deg * kPi / 180.f; }
-constexpr float rad2deg(float rad) { return rad * 180.f / kPi; }
+constexpr float deg2rad(float deg) { return PLUTOGFX_DEG2RAD(deg); }
+constexpr float rad2deg(float rad) { return PLUTOGFX_RAD2DEG(rad); }
 
 class Point : public plutogfx_point_t {
 public:
