@@ -120,6 +120,7 @@ jobs:
             --buildtype=release \
             --prefer-static \
             --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec,libcurl,openssl \
+            -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
             -Dfontconfig=enabled \
@@ -230,6 +231,7 @@ jobs:
             --buildtype=release \
             --prefer-static \
             --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec \
+            -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
             -Dfontconfig=enabled \
@@ -341,6 +343,7 @@ jobs:
             --buildtype=release \
             --prefer-static \
             --force-fallback-for=cairo,libturbojpeg \
+            -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
             -Dfontconfig=enabled \

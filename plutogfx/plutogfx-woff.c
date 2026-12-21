@@ -1,27 +1,20 @@
 #include "plutogfx-woff.h"
-#include "plutogfx-array.h"
 
+#ifdef PLUTOGFX_HAS_BROTLI
 #include <brotli/decode.h>
+#include "plutogfx-array.h"
+#endif
 #include <zlib.h>
 
 #include <stdlib.h>
 #include <string.h>
 
 #define WOFF_MAX_SFNT_SIZE 0x4000000u
-#define WOFF2_MAX_UNCOMPRESSED_SIZE (1 << 26)
-#define WOFF2_MAX_SFNT_SIZE (30 * 1024 * 1024)
 
 #define WOFF_TAG(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | ((uint32_t)(c) << 8) | (uint32_t)(d))
 
-#define TAG_GLYF WOFF_TAG('g', 'l', 'y', 'f')
-#define TAG_HEAD WOFF_TAG('h', 'e', 'a', 'd')
-#define TAG_HHEA WOFF_TAG('h', 'h', 'e', 'a')
-#define TAG_HMTX WOFF_TAG('h', 'm', 't', 'x')
-#define TAG_LOCA WOFF_TAG('l', 'o', 'c', 'a')
-#define TAG_MAXP WOFF_TAG('m', 'a', 'x', 'p')
 #define TAG_TTCF WOFF_TAG('t', 't', 'c', 'f')
 #define TAG_WOFF WOFF_TAG('w', 'O', 'F', 'F')
-#define TAG_WOF2 WOFF_TAG('w', 'O', 'F', '2')
 
 #define ROUND4(value) (((value) + 3) & ~3u)
 
@@ -38,6 +31,220 @@
         *(p)++ = (uint8_t)((v) >> 8); \
         *(p)++ = (uint8_t)(v); \
     } while(0)
+
+typedef struct {
+    const uint8_t* data;
+    uint32_t length;
+    uint32_t offset;
+} woff_stream_t;
+
+static bool stream_skip(woff_stream_t* stream, uint32_t count)
+{
+    if(count > stream->length - stream->offset)
+        return false;
+    stream->offset += count;
+    return true;
+}
+
+static bool read_u16(woff_stream_t* stream, uint16_t* value)
+{
+    if(2 > stream->length - stream->offset)
+        return false;
+    const uint8_t* p = stream->data + stream->offset;
+    *value = (uint16_t)((p[0] << 8) | p[1]);
+    stream->offset += 2;
+    return true;
+}
+
+static bool read_u32(woff_stream_t* stream, uint32_t* value)
+{
+    if(4 > stream->length - stream->offset)
+        return false;
+    const uint8_t* p = stream->data + stream->offset;
+    *value = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
+    stream->offset += 4;
+    return true;
+}
+
+static void write_sfnt_header(uint8_t* p, uint32_t flavor, uint16_t num_tables)
+{
+    int entry_selector = 0;
+    while((2 << entry_selector) <= num_tables)
+        entry_selector++;
+    const int search_range = (1 << entry_selector) * 16;
+    const int range_shift = num_tables * 16 - search_range;
+    WRITE_U32(p, flavor);
+    WRITE_U16(p, num_tables);
+    WRITE_U16(p, search_range);
+    WRITE_U16(p, entry_selector);
+    WRITE_U16(p, range_shift);
+}
+
+typedef struct {
+    uint32_t tag;
+    uint32_t offset;
+    uint32_t comp_length;
+    uint32_t orig_length;
+    uint32_t checksum;
+    uint32_t orig_offset;
+} woff_table_t;
+
+static int compare_offsets(const void* a, const void* b)
+{
+    uint32_t offset1 = (*(const woff_table_t* const*)a)->offset;
+    uint32_t offset2 = (*(const woff_table_t* const*)b)->offset;
+    return (offset1 > offset2) - (offset1 < offset2);
+}
+
+static uint8_t* decode_woff(const uint8_t* data, uint32_t length, uint32_t* sfnt_length)
+{
+    woff_stream_t stream = {data, length, 0};
+
+    uint32_t signature, flavor, woff_length, total_sfnt_size;
+    uint32_t meta_offset, meta_length, meta_orig_length, priv_offset, priv_length;
+    uint16_t num_tables;
+    if(!read_u32(&stream, &signature)
+        || !read_u32(&stream, &flavor)
+        || !read_u32(&stream, &woff_length)
+        || !read_u16(&stream, &num_tables)
+        || !stream_skip(&stream, 2)
+        || !read_u32(&stream, &total_sfnt_size)
+        || !stream_skip(&stream, 4)
+        || !read_u32(&stream, &meta_offset)
+        || !read_u32(&stream, &meta_length)
+        || !read_u32(&stream, &meta_orig_length)
+        || !read_u32(&stream, &priv_offset)
+        || !read_u32(&stream, &priv_length)) {
+        plutogfx_set_error_message("woff error: invalid header");
+        return NULL;
+    }
+
+    if(signature != TAG_WOFF
+        || flavor == TAG_WOFF
+        || flavor == TAG_TTCF
+        || woff_length != length
+        || num_tables == 0
+        || num_tables > 0xFFF
+        || 44 + num_tables * 20u >= woff_length
+        || 12 + num_tables * 16u >= total_sfnt_size
+        || (total_sfnt_size & 3) != 0
+        || (meta_offset == 0 && (meta_length != 0 || meta_orig_length != 0))
+        || (meta_length != 0 && meta_orig_length == 0)
+        || (priv_offset == 0 && priv_length != 0)) {
+        plutogfx_set_error_message("woff error: invalid header");
+        return NULL;
+    }
+
+    uint8_t* sfnt = NULL;
+    woff_table_t* tables = malloc(num_tables * sizeof(woff_table_t));
+    woff_table_t** indices = malloc(num_tables * sizeof(woff_table_t*));
+
+    uint32_t old_tag = 0;
+    for(int i = 0; i < num_tables; i++) {
+        woff_table_t* table = tables + i;
+        if(!read_u32(&stream, &table->tag)
+            || !read_u32(&stream, &table->offset)
+            || !read_u32(&stream, &table->comp_length)
+            || !read_u32(&stream, &table->orig_length)
+            || !read_u32(&stream, &table->checksum)
+            || table->tag <= old_tag) {
+            goto invalid;
+        }
+
+        old_tag = table->tag;
+        indices[i] = table;
+    }
+
+    qsort(indices, num_tables, sizeof(woff_table_t*), compare_offsets);
+
+    uint32_t woff_offset = 44 + num_tables * 20u;
+    uint32_t sfnt_offset = 12 + num_tables * 16u;
+    for(int i = 0; i < num_tables; i++) {
+        woff_table_t* table = indices[i];
+        if(table->offset != woff_offset
+            || table->comp_length > woff_length
+            || table->offset > woff_length - table->comp_length
+            || table->orig_length > total_sfnt_size
+            || sfnt_offset > total_sfnt_size - table->orig_length
+            || table->comp_length > table->orig_length) {
+            goto invalid;
+        }
+
+        table->orig_offset = sfnt_offset;
+        woff_offset += ROUND4(table->comp_length);
+        sfnt_offset += ROUND4(table->orig_length);
+    }
+
+    if(meta_offset) {
+        if(meta_offset != woff_offset || meta_length > woff_length - meta_offset)
+            goto invalid;
+        woff_offset += meta_length;
+    }
+
+    if(priv_offset) {
+        woff_offset = ROUND4(woff_offset);
+        if(priv_offset != woff_offset || priv_length > woff_length - priv_offset)
+            goto invalid;
+        woff_offset += priv_length;
+    }
+
+    if(sfnt_offset > WOFF_MAX_SFNT_SIZE
+        || (sfnt_offset >> 6) > woff_offset
+        || sfnt_offset != total_sfnt_size
+        || woff_offset != woff_length) {
+        goto invalid;
+    }
+
+    sfnt = malloc(total_sfnt_size);
+    write_sfnt_header(sfnt, flavor, num_tables);
+
+    uint8_t* p = sfnt + 12;
+    for(int i = 0; i < num_tables; i++) {
+        const woff_table_t* table = tables + i;
+        WRITE_U32(p, table->tag);
+        WRITE_U32(p, table->checksum);
+        WRITE_U32(p, table->orig_offset);
+        WRITE_U32(p, table->orig_length);
+        if(table->comp_length == table->orig_length) {
+            memcpy(sfnt + table->orig_offset, data + table->offset, table->orig_length);
+        } else {
+            uLongf output_length = table->orig_length;
+            if(uncompress(sfnt + table->orig_offset, &output_length, data + table->offset, table->comp_length) != Z_OK
+                || output_length != table->orig_length) {
+                goto invalid;
+            }
+        }
+
+        uint32_t end_offset = table->orig_offset + table->orig_length;
+        while(end_offset & 3) {
+            sfnt[end_offset++] = 0;
+        }
+    }
+
+    *sfnt_length = total_sfnt_size;
+    goto cleanup;
+invalid:
+    plutogfx_set_error_message("woff error: invalid font data");
+    free(sfnt);
+    sfnt = NULL;
+cleanup:
+    free(tables);
+    free(indices);
+    return sfnt;
+}
+
+#ifdef PLUTOGFX_HAS_BROTLI
+
+#define WOFF2_MAX_UNCOMPRESSED_SIZE (1 << 26)
+#define WOFF2_MAX_SFNT_SIZE (30 * 1024 * 1024)
+
+#define TAG_GLYF WOFF_TAG('g', 'l', 'y', 'f')
+#define TAG_HEAD WOFF_TAG('h', 'e', 'a', 'd')
+#define TAG_HHEA WOFF_TAG('h', 'h', 'e', 'a')
+#define TAG_HMTX WOFF_TAG('h', 'm', 't', 'x')
+#define TAG_LOCA WOFF_TAG('l', 'o', 'c', 'a')
+#define TAG_MAXP WOFF_TAG('m', 'a', 'x', 'p')
+#define TAG_WOF2 WOFF_TAG('w', 'O', 'F', '2')
 
 #define N_CONTOUR_STREAM 0
 #define N_POINTS_STREAM 1
@@ -90,12 +297,6 @@ static const uint32_t known_tags[63] = {
 };
 
 typedef struct {
-    const uint8_t* data;
-    uint32_t length;
-    uint32_t offset;
-} woff_stream_t;
-
-typedef struct {
     uint32_t tag;
     bool transformed;
     uint32_t orig_length;
@@ -135,14 +336,6 @@ static bool stream_seek(woff_stream_t* stream, uint32_t offset)
     return true;
 }
 
-static bool stream_skip(woff_stream_t* stream, uint32_t count)
-{
-    if(count > stream->length - stream->offset)
-        return false;
-    stream->offset += count;
-    return true;
-}
-
 static bool stream_read(woff_stream_t* stream, uint8_t* dst, uint32_t count)
 {
     if(count > stream->length - stream->offset)
@@ -157,26 +350,6 @@ static bool read_u8(woff_stream_t* stream, uint8_t* value)
     if(stream->offset >= stream->length)
         return false;
     *value = stream->data[stream->offset++];
-    return true;
-}
-
-static bool read_u16(woff_stream_t* stream, uint16_t* value)
-{
-    if(2 > stream->length - stream->offset)
-        return false;
-    const uint8_t* p = stream->data + stream->offset;
-    *value = (uint16_t)((p[0] << 8) | p[1]);
-    stream->offset += 2;
-    return true;
-}
-
-static bool read_u32(woff_stream_t* stream, uint32_t* value)
-{
-    if(4 > stream->length - stream->offset)
-        return false;
-    const uint8_t* p = stream->data + stream->offset;
-    *value = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
-    stream->offset += 4;
     return true;
 }
 
@@ -240,20 +413,6 @@ static uint32_t compute_checksum(const uint8_t* data, uint32_t length)
     for(int shift = 24; i < length; i++, shift -= 8)
         checksum += (uint32_t)data[i] << shift;
     return checksum;
-}
-
-static void write_sfnt_header(uint8_t* p, uint32_t flavor, uint16_t num_tables)
-{
-    int entry_selector = 0;
-    while((2 << entry_selector) <= num_tables)
-        entry_selector++;
-    const int search_range = (1 << entry_selector) * 16;
-    const int range_shift = num_tables * 16 - search_range;
-    WRITE_U32(p, flavor);
-    WRITE_U16(p, num_tables);
-    WRITE_U16(p, search_range);
-    WRITE_U16(p, entry_selector);
-    WRITE_U16(p, range_shift);
 }
 
 static uint8_t* sfnt_reserve(plutogfx_byte_array_t* sfnt, uint32_t length)
@@ -948,159 +1107,6 @@ cleanup:
     return success;
 }
 
-typedef struct {
-    uint32_t tag;
-    uint32_t offset;
-    uint32_t comp_length;
-    uint32_t orig_length;
-    uint32_t checksum;
-    uint32_t orig_offset;
-} woff_table_t;
-
-static int compare_offsets(const void* a, const void* b)
-{
-    uint32_t offset1 = (*(const woff_table_t* const*)a)->offset;
-    uint32_t offset2 = (*(const woff_table_t* const*)b)->offset;
-    return (offset1 > offset2) - (offset1 < offset2);
-}
-
-static uint8_t* decode_woff(const uint8_t* data, uint32_t length, uint32_t* sfnt_length)
-{
-    woff_stream_t stream = {data, length, 0};
-
-    uint32_t signature, flavor, woff_length, total_sfnt_size;
-    uint32_t meta_offset, meta_length, meta_orig_length, priv_offset, priv_length;
-    uint16_t num_tables;
-    if(!read_u32(&stream, &signature)
-        || !read_u32(&stream, &flavor)
-        || !read_u32(&stream, &woff_length)
-        || !read_u16(&stream, &num_tables)
-        || !stream_skip(&stream, 2)
-        || !read_u32(&stream, &total_sfnt_size)
-        || !stream_skip(&stream, 4)
-        || !read_u32(&stream, &meta_offset)
-        || !read_u32(&stream, &meta_length)
-        || !read_u32(&stream, &meta_orig_length)
-        || !read_u32(&stream, &priv_offset)
-        || !read_u32(&stream, &priv_length)) {
-        plutogfx_set_error_message("woff error: invalid header");
-        return NULL;
-    }
-
-    if(signature != TAG_WOFF
-        || flavor == TAG_WOFF
-        || flavor == TAG_TTCF
-        || woff_length != length
-        || num_tables == 0
-        || num_tables > 0xFFF
-        || 44 + num_tables * 20u >= woff_length
-        || 12 + num_tables * 16u >= total_sfnt_size
-        || (total_sfnt_size & 3) != 0
-        || (meta_offset == 0 && (meta_length != 0 || meta_orig_length != 0))
-        || (meta_length != 0 && meta_orig_length == 0)
-        || (priv_offset == 0 && priv_length != 0)) {
-        plutogfx_set_error_message("woff error: invalid header");
-        return NULL;
-    }
-
-    uint8_t* sfnt = NULL;
-    woff_table_t* tables = malloc(num_tables * sizeof(woff_table_t));
-    woff_table_t** indices = malloc(num_tables * sizeof(woff_table_t*));
-
-    uint32_t old_tag = 0;
-    for(int i = 0; i < num_tables; i++) {
-        woff_table_t* table = tables + i;
-        if(!read_u32(&stream, &table->tag)
-            || !read_u32(&stream, &table->offset)
-            || !read_u32(&stream, &table->comp_length)
-            || !read_u32(&stream, &table->orig_length)
-            || !read_u32(&stream, &table->checksum)
-            || table->tag <= old_tag) {
-            goto invalid;
-        }
-
-        old_tag = table->tag;
-        indices[i] = table;
-    }
-
-    qsort(indices, num_tables, sizeof(woff_table_t*), compare_offsets);
-
-    uint32_t woff_offset = 44 + num_tables * 20u;
-    uint32_t sfnt_offset = 12 + num_tables * 16u;
-    for(int i = 0; i < num_tables; i++) {
-        woff_table_t* table = indices[i];
-        if(table->offset != woff_offset
-            || table->comp_length > woff_length
-            || table->offset > woff_length - table->comp_length
-            || table->orig_length > total_sfnt_size
-            || sfnt_offset > total_sfnt_size - table->orig_length
-            || table->comp_length > table->orig_length) {
-            goto invalid;
-        }
-
-        table->orig_offset = sfnt_offset;
-        woff_offset += ROUND4(table->comp_length);
-        sfnt_offset += ROUND4(table->orig_length);
-    }
-
-    if(meta_offset) {
-        if(meta_offset != woff_offset || meta_length > woff_length - meta_offset)
-            goto invalid;
-        woff_offset += meta_length;
-    }
-
-    if(priv_offset) {
-        woff_offset = ROUND4(woff_offset);
-        if(priv_offset != woff_offset || priv_length > woff_length - priv_offset)
-            goto invalid;
-        woff_offset += priv_length;
-    }
-
-    if(sfnt_offset > WOFF_MAX_SFNT_SIZE
-        || (sfnt_offset >> 6) > woff_offset
-        || sfnt_offset != total_sfnt_size
-        || woff_offset != woff_length) {
-        goto invalid;
-    }
-
-    sfnt = malloc(total_sfnt_size);
-    write_sfnt_header(sfnt, flavor, num_tables);
-
-    uint8_t* p = sfnt + 12;
-    for(int i = 0; i < num_tables; i++) {
-        const woff_table_t* table = tables + i;
-        WRITE_U32(p, table->tag);
-        WRITE_U32(p, table->checksum);
-        WRITE_U32(p, table->orig_offset);
-        WRITE_U32(p, table->orig_length);
-        if(table->comp_length == table->orig_length) {
-            memcpy(sfnt + table->orig_offset, data + table->offset, table->orig_length);
-        } else {
-            uLongf output_length = table->orig_length;
-            if(uncompress(sfnt + table->orig_offset, &output_length, data + table->offset, table->comp_length) != Z_OK
-                || output_length != table->orig_length) {
-                goto invalid;
-            }
-        }
-
-        uint32_t end_offset = table->orig_offset + table->orig_length;
-        while(end_offset & 3) {
-            sfnt[end_offset++] = 0;
-        }
-    }
-
-    *sfnt_length = total_sfnt_size;
-    goto cleanup;
-invalid:
-    plutogfx_set_error_message("woff error: invalid font data");
-    free(sfnt);
-    sfnt = NULL;
-cleanup:
-    free(tables);
-    free(indices);
-    return sfnt;
-}
-
 static uint8_t* decode_woff2(const uint8_t* data, uint32_t length, int index, uint32_t* sfnt_length)
 {
     woff_stream_t stream = {data, length, 0};
@@ -1316,10 +1322,19 @@ cleanup:
     return sfnt_data;
 }
 
+#endif // PLUTOGFX_HAS_BROTLI
+
 uint8_t* plutogfx_woff_decode(const uint8_t* data, uint32_t length, int index, uint32_t* sfnt_length)
 {
-    if(length >= 4 && memcmp(data, "wOF2", 4) == 0)
+    if(length >= 4 && memcmp(data, "wOF2", 4) == 0) {
+#ifdef PLUTOGFX_HAS_BROTLI
         return decode_woff2(data, length, index, sfnt_length);
+#else
+        plutogfx_set_error_message("woff2 error: built without brotli");
+        return NULL;
+#endif
+    }
+
     if(index != 0) {
         plutogfx_set_error_message("woff error: invalid face index %d (font has 1 face)", index);
         return NULL;

@@ -19,6 +19,7 @@ libpng_dep = dependency('libpng',
 )
 
 brotlidec_dep = dependency('libbrotlidec',
+    required: get_option('brotli'),
     default_options: ['default_library=static'],
     fallback: ['google-brotli', 'brotli_decoder_dep']
 )
@@ -144,6 +145,11 @@ endif
 if webp_dep.found()
     plutogfx_c_args += ['-DPLUTOGFX_HAS_WEBP']
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_WEBP']
+endif
+
+if brotlidec_dep.found()
+    plutogfx_c_args += ['-DPLUTOGFX_HAS_BROTLI']
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_BROTLI']
 endif
 
 if fontconfig_dep.found()

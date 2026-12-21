@@ -461,8 +461,8 @@ To build and install **PlutoBook**, you will need [Meson](http://mesonbuild.com)
 
 PlutoBook depends on the following external libraries:
 
-- **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`, `brotli`
-- **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl` (remote resources), `webp` (WebP images)
+- **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`
+- **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl` (remote resources), `brotli` (WOFF2 fonts), `webp` (WebP images)
 
 > [!NOTE]
 > For faster builds, it is recommended to install precompiled versions of these libraries through your system's package manager. Otherwise, Meson will build them from source, which may significantly increase build time.

@@ -1,3 +1,6 @@
+option('brotli', type : 'feature', value : 'auto',
+    description : 'Enable WOFF2 font loading through brotli')
+
 option('cairo', type : 'feature', value : 'auto',
     description : 'Enable image output (the image canvas) through cairo')
 
