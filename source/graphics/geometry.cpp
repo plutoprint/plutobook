@@ -156,11 +156,6 @@ bool Transform::parse(const char* data, size_t length)
     return plutogfx_matrix_parse(this, data, length);
 }
 
-bool Transform::isInvertible() const
-{
-    return std::isnormal(determinant());
-}
-
 Transform Transform::makeRotate(float angle)
 {
     Transform transform;

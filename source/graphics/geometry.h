@@ -449,8 +449,8 @@ public:
     Point mapPoint(const Point& point) const;
     Rect mapRect(const Rect& rect) const;
 
-    float determinant() const { return (a * d - b * c); }
-    bool isInvertible() const;
+    float determinant() const { return plutogfx_matrix_determinant(this); }
+    bool isInvertible() const { return plutogfx_matrix_is_invertible(this); }
 
     float xScale() const;
     float yScale() const;
