@@ -78,6 +78,16 @@ void plutogfx_matrix_multiply(plutogfx_matrix_t* matrix,
     plutogfx_matrix_init(matrix, a, b, c, d, e, f);
 }
 
+float plutogfx_matrix_determinant(const plutogfx_matrix_t* matrix)
+{
+    return (matrix->a * matrix->d - matrix->b * matrix->c);
+}
+
+bool plutogfx_matrix_is_invertible(const plutogfx_matrix_t* matrix)
+{
+    return isnormal(plutogfx_matrix_determinant(matrix));
+}
+
 void plutogfx_matrix_invert(const plutogfx_matrix_t* matrix, plutogfx_matrix_t* inverse)
 {
     float det = (matrix->a * matrix->d - matrix->b * matrix->c);

@@ -174,6 +174,8 @@ void plutogfx_matrix_rotate(plutogfx_matrix_t* matrix, float angle);
 void plutogfx_matrix_shear(plutogfx_matrix_t* matrix, float shx, float shy);
 void plutogfx_matrix_multiply(plutogfx_matrix_t* matrix,
     const plutogfx_matrix_t* left, const plutogfx_matrix_t* right);
+float plutogfx_matrix_determinant(const plutogfx_matrix_t* matrix);
+bool plutogfx_matrix_is_invertible(const plutogfx_matrix_t* matrix);
 void plutogfx_matrix_invert(const plutogfx_matrix_t* matrix, plutogfx_matrix_t* inverse);
 void plutogfx_matrix_map(const plutogfx_matrix_t* matrix, float x, float y, float* xx, float* yy);
 void plutogfx_matrix_map_point(const plutogfx_matrix_t* matrix,

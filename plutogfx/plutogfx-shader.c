@@ -45,7 +45,7 @@ plutogfx_shader_t* plutogfx_shader_create_linear_gradient(float x1, float y1, fl
     const plutogfx_gradient_stop_t* stops, int nstops,
     plutogfx_spread_method_t spread_method, const plutogfx_matrix_t* matrix)
 {
-    if(nstops <= 0)
+    if(nstops <= 0 || !plutogfx_matrix_is_invertible(matrix))
         return NULL;
     if(nstops == 1 || (x1 == x2 && y1 == y2)) {
         return plutogfx_shader_create_color(stops[nstops - 1].color);
@@ -64,7 +64,7 @@ plutogfx_shader_t* plutogfx_shader_create_radial_gradient(float cx, float cy, fl
     const plutogfx_gradient_stop_t* stops, int nstops,
     plutogfx_spread_method_t spread_method, const plutogfx_matrix_t* matrix)
 {
-    if(nstops <= 0)
+    if(nstops <= 0 || !plutogfx_matrix_is_invertible(matrix))
         return NULL;
     if(nstops == 1 || r <= 0.f) {
         return plutogfx_shader_create_color(stops[nstops - 1].color);
@@ -83,6 +83,8 @@ plutogfx_shader_t* plutogfx_shader_create_radial_gradient(float cx, float cy, fl
 plutogfx_shader_t* plutogfx_shader_create_for_image(plutogfx_image_t* image,
     plutogfx_tile_mode_t tile_mode, const plutogfx_matrix_t* matrix)
 {
+    if(!plutogfx_matrix_is_invertible(matrix))
+        return NULL;
     plutogfx_image_shader_t* pattern = plutogfx_shader_create(PLUTOGFX_SHADER_TYPE_IMAGE,
         sizeof(plutogfx_image_shader_t));
     pattern->image = plutogfx_image_reference(image);
@@ -94,6 +96,8 @@ plutogfx_shader_t* plutogfx_shader_create_for_image(plutogfx_image_t* image,
 plutogfx_shader_t* plutogfx_shader_create_for_picture(plutogfx_picture_t* picture,
     plutogfx_tile_mode_t tile_mode, const plutogfx_matrix_t* matrix)
 {
+    if(!plutogfx_matrix_is_invertible(matrix))
+        return NULL;
     plutogfx_picture_shader_t* pattern = plutogfx_shader_create(PLUTOGFX_SHADER_TYPE_PICTURE,
         sizeof(plutogfx_picture_shader_t));
     pattern->picture = plutogfx_picture_reference(picture);
