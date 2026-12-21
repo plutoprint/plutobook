@@ -21,7 +21,6 @@ struct _plutogfx_font {
     float size;
     float slant;
     float embolden;
-    plutogfx_font_metrics_t metrics;
 };
 
 typedef struct {

@@ -115,26 +115,6 @@ bool plutogfx_font_variation_from_string(const char* str, int length, plutogfx_f
 #define PLUTOGFX_FLOAT_TO_HB(v) ((hb_position_t)((v) * PLUTOGFX_HB_SCALE + ((v) < 0 ? -0.5 : 0.5)))
 #define PLUTOGFX_HB_TO_FLOAT(v) ((float)((v) / PLUTOGFX_HB_SCALE))
 
-static float font_metric(hb_font_t* font, hb_ot_metrics_tag_t tag)
-{
-    hb_position_t value = 0;
-    hb_ot_metrics_get_position_with_fallback(font, tag, &value);
-    return PLUTOGFX_HB_TO_FLOAT(value);
-}
-
-static void font_init_metrics(hb_font_t* font, plutogfx_font_metrics_t* metrics)
-{
-    metrics->ascent = font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_ASCENDER);
-    metrics->descent = -font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_DESCENDER);
-    metrics->line_gap = font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_LINE_GAP);
-    metrics->x_height = font_metric(font, HB_OT_METRICS_TAG_X_HEIGHT);
-    metrics->cap_height = font_metric(font, HB_OT_METRICS_TAG_CAP_HEIGHT);
-    metrics->underline_position = -font_metric(font, HB_OT_METRICS_TAG_UNDERLINE_OFFSET);
-    metrics->underline_thickness = font_metric(font, HB_OT_METRICS_TAG_UNDERLINE_SIZE);
-    metrics->strikeout_position = font_metric(font, HB_OT_METRICS_TAG_STRIKEOUT_OFFSET);
-    metrics->strikeout_thickness = font_metric(font, HB_OT_METRICS_TAG_STRIKEOUT_SIZE);
-}
-
 static void font_set_variations(hb_font_t* font, const plutogfx_font_variation_t* variations, int num_variations)
 {
     if(num_variations == 0)
@@ -168,7 +148,6 @@ plutogfx_font_t* plutogfx_font_create(plutogfx_font_face_t* face, float size, fl
     font->size = size;
     font->slant = slant;
     font->embolden = embolden;
-    font_init_metrics(hb_font, &font->metrics);
     return font;
 }
 
@@ -192,9 +171,24 @@ float plutogfx_font_get_embolden(const plutogfx_font_t* font)
     return font->embolden;
 }
 
+static float font_metric(const plutogfx_font_t* font, hb_ot_metrics_tag_t tag)
+{
+    hb_position_t value = 0;
+    hb_ot_metrics_get_position_with_fallback(font->hb, tag, &value);
+    return PLUTOGFX_HB_TO_FLOAT(value);
+}
+
 void plutogfx_font_get_metrics(const plutogfx_font_t* font, plutogfx_font_metrics_t* metrics)
 {
-    *metrics = font->metrics;
+    metrics->ascent = font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_ASCENDER);
+    metrics->descent = -font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_DESCENDER);
+    metrics->line_gap = font_metric(font, HB_OT_METRICS_TAG_HORIZONTAL_LINE_GAP);
+    metrics->x_height = font_metric(font, HB_OT_METRICS_TAG_X_HEIGHT);
+    metrics->cap_height = font_metric(font, HB_OT_METRICS_TAG_CAP_HEIGHT);
+    metrics->underline_position = -font_metric(font, HB_OT_METRICS_TAG_UNDERLINE_OFFSET);
+    metrics->underline_thickness = font_metric(font, HB_OT_METRICS_TAG_UNDERLINE_SIZE);
+    metrics->strikeout_position = font_metric(font, HB_OT_METRICS_TAG_STRIKEOUT_OFFSET);
+    metrics->strikeout_thickness = font_metric(font, HB_OT_METRICS_TAG_STRIKEOUT_SIZE);
 }
 
 uint32_t plutogfx_font_get_glyph(const plutogfx_font_t* font, uint32_t codepoint)
