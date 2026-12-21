@@ -4,6 +4,7 @@ We are deeply grateful to the communities behind these libraries.
 You can find the licenses for each of them in the installation package:
 
 ada           licenses/ada
+brotli        licenses/brotli
 cairo         licenses/cairo
 curl          licenses/curl
 expat         licenses/expat

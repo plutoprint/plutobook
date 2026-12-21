@@ -18,6 +18,11 @@ libpng_dep = dependency('libpng',
     fallback: ['libpng', 'libpng_dep']
 )
 
+brotlidec_dep = dependency('libbrotlidec',
+    default_options: ['default_library=static'],
+    fallback: ['google-brotli', 'brotli_decoder_dep']
+)
+
 expat_dep = dependency('expat',
     version: '>=2.1.0',
     default_options: ['default_library=static'],
@@ -77,8 +82,7 @@ fontconfig_dep = dependency('fontconfig',
         'tools=disabled',
         'xml-backend=expat',
         'freetype2:default_library=static',
-        'freetype2:harfbuzz=disabled',
-        'google-brotli:default_library=static'
+        'freetype2:harfbuzz=disabled'
     ],
     fallback: ['fontconfig', 'fontconfig_dep']
 )
@@ -160,6 +164,7 @@ plutogfx_deps = [
     webp_dep,
     libpng_dep,
     zlib_dep,
+    brotlidec_dep,
     math_dep
 ]
 
@@ -180,7 +185,8 @@ plutogfx_sources = [
     'plutogfx/plutogfx-rect.c',
     'plutogfx/plutogfx-shader.c',
     'plutogfx/plutogfx-stream.c',
-    'plutogfx/plutogfx-text.c'
+    'plutogfx/plutogfx-text.c',
+    'plutogfx/plutogfx-woff.c'
 ]
 
 plutogfx_lib = static_library('plutogfx', plutogfx_sources,

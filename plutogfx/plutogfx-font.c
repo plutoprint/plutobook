@@ -1,10 +1,31 @@
 #include "plutogfx-font.h"
 #include "plutogfx-array.h"
+#include "plutogfx-woff.h"
 
 #include <hb-ot.h>
 
+#include <stdlib.h>
+#include <string.h>
+
+static bool has_woff_signature(const char* data, unsigned int length)
+{
+    return length >= 4 && (memcmp(data, "wOFF", 4) == 0 || memcmp(data, "wOF2", 4) == 0);
+}
+
 static hb_face_t* create_hb_face(hb_blob_t* blob, int index)
 {
+    unsigned int length;
+    const char* data = hb_blob_get_data(blob, &length);
+    if(has_woff_signature(data, length) && index >= 0) {
+        uint32_t sfnt_length;
+        uint8_t* sfnt = plutogfx_woff_decode((const uint8_t*)data, length, index & 0xFFFF, &sfnt_length);
+        hb_blob_destroy(blob);
+        if(sfnt == NULL)
+            return NULL;
+        blob = hb_blob_create((const char*)sfnt, sfnt_length, HB_MEMORY_MODE_READONLY, sfnt, free);
+        index &= ~0xFFFF;
+    }
+
     unsigned int num_faces = hb_face_count(blob);
     if(num_faces == 0) {
         plutogfx_set_error_message("font error: unsupported font format");

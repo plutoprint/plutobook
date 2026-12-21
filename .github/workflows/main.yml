@@ -32,6 +32,7 @@ jobs:
             libharfbuzz-dev \
             libcurl4-openssl-dev \
             libturbojpeg0-dev \
+            libbrotli-dev \
             libwebp-dev \
             ninja-build \
             meson
@@ -61,7 +62,7 @@ jobs:
       - name: Install dependencies
         run: |
           brew update
-          brew install ccache cairo expat icu4c freetype fontconfig harfbuzz curl jpeg-turbo webp ninja meson pkg-config
+          brew install ccache cairo expat icu4c freetype fontconfig harfbuzz curl jpeg-turbo brotli webp ninja meson pkg-config
       - name: Setup and Build
         run: |
           export PKG_CONFIG_PATH="/opt/homebrew/opt/icu4c/lib/pkgconfig:$PKG_CONFIG_PATH"
@@ -325,6 +326,7 @@ jobs:
             mingw-w64-ucrt-x86_64-curl-winssl
             mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-libwebp
+            mingw-w64-ucrt-x86_64-brotli
             mingw-w64-ucrt-x86_64-meson
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf

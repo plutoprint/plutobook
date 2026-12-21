@@ -461,7 +461,7 @@ To build and install **PlutoBook**, you will need [Meson](http://mesonbuild.com)
 
 PlutoBook depends on the following external libraries:
 
-- **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`
+- **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`, `brotli`
 - **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl` (remote resources), `webp` (WebP images)
 
 > [!NOTE]
@@ -471,7 +471,7 @@ For **Ubuntu/Debian** users, use the following command to install both required 
 
 ```bash
 sudo apt-get install -y libexpat1-dev libicu-dev \
-    libfontconfig1-dev libharfbuzz-dev libturbojpeg0-dev libpng-dev zlib1g-dev \
+    libfontconfig1-dev libharfbuzz-dev libturbojpeg0-dev libpng-dev zlib1g-dev libbrotli-dev \
     libcairo2-dev libcurl4-openssl-dev libwebp-dev \
     ninja-build meson
 ```
