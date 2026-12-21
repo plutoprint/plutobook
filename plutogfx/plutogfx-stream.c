@@ -201,6 +201,8 @@ static double power_of_ten(int exponent)
 
     if(exponent >= 0 && exponent < 16)
         return powers[exponent];
+    if(exponent < 0 && exponent > -16)
+        return 1.0 / powers[-exponent];
     return pow(10, exponent);
 }
 
@@ -209,7 +211,6 @@ static double power_of_ten(int exponent)
 static int format_float(char* buffer, float value)
 {
     static const double log10_2 = 0.3010299956639812;
-    static const long max_float_digits = 167772159;
 
     int length = 0;
     if(isinf(value))
@@ -226,15 +227,15 @@ static int format_float(char* buffer, float value)
 
     int binary_exponent;
     frexp(value, &binary_exponent);
-    const int decimal_exponent = floor(log10_2 * binary_exponent);
-
-    int decimal_shift = decimal_exponent - 8;
-    const double power = power_of_ten(-decimal_shift);
-    long digits = lround(value * power);
-    if(digits > max_float_digits) {
-        decimal_shift = decimal_exponent - 7;
-        digits = lround(value * (power * 0.1));
+    int decimal_exponent = floor(log10_2 * binary_exponent);
+    if(value < power_of_ten(decimal_exponent)) {
+        decimal_exponent--;
     }
+
+    const int fixed_point_digits = decimal_exponent + 4;
+    const int significant_digits = PLUTOGFX_CLAMP(fixed_point_digits, 6, 8);
+    int decimal_shift = decimal_exponent - significant_digits + 1;
+    long digits = lround(value * power_of_ten(-decimal_shift));
 
     while(digits % 10 == 0) {
         digits /= 10;
