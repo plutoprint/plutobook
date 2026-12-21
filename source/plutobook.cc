@@ -613,6 +613,26 @@ const char* plutobook_get_metadata(const plutobook_t* book, plutobook_pdf_metada
     return nullptr;
 }
 
+void plutobook_set_compression_level(plutobook_t* book, int level)
+{
+    book->setCompressionLevel(level);
+}
+
+int plutobook_get_compression_level(const plutobook_t* book)
+{
+    return book->compressionLevel();
+}
+
+void plutobook_set_image_quality(plutobook_t* book, int quality)
+{
+    book->setImageQuality(quality);
+}
+
+int plutobook_get_image_quality(const plutobook_t* book)
+{
+    return book->imageQuality();
+}
+
 float plutobook_get_viewport_width(const plutobook_t* book)
 {
     return book->viewportWidth();

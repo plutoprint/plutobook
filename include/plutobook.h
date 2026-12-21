@@ -504,10 +504,11 @@ PLUTOBOOK_API void plutobook_pdf_canvas_set_metadata(plutobook_canvas_t* canvas,
 PLUTOBOOK_API void plutobook_pdf_canvas_set_compression_level(plutobook_canvas_t* canvas, int level);
 
 /**
- * @brief Sets the quality for images re-encoded as JPEG.
+ * @brief Sets the quality for images.
  *
  * @param canvas A pointer to a PDF canvas.
- * @param quality From 1 to 100.
+ * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
+ *                keeps images as they are; lower values re-encode them as JPEG.
  */
 PLUTOBOOK_API void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int quality);
 
@@ -754,6 +755,39 @@ PLUTOBOOK_API void plutobook_set_metadata(plutobook_t* book, plutobook_pdf_metad
  * @return The value of the metadata field, or `NULL` if it is not set.
  */
 PLUTOBOOK_API const char* plutobook_get_metadata(const plutobook_t* book, plutobook_pdf_metadata_t metadata);
+
+/**
+ * @brief Sets the compression level for PDF content streams.
+ *
+ * @param book A pointer to a `plutobook_t` object.
+ * @param level From 0 (no compression) to 9 (smallest output), or -1 for zlib's default.
+ */
+PLUTOBOOK_API void plutobook_set_compression_level(plutobook_t* book, int level);
+
+/**
+ * @brief Gets the compression level for PDF content streams.
+ *
+ * @param book A pointer to a `plutobook_t` object.
+ * @return The compression level, -1 by default.
+ */
+PLUTOBOOK_API int plutobook_get_compression_level(const plutobook_t* book);
+
+/**
+ * @brief Sets the quality for images in PDF output.
+ *
+ * @param book A pointer to a `plutobook_t` object.
+ * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
+ *                keeps images as they are; lower values re-encode them as JPEG.
+ */
+PLUTOBOOK_API void plutobook_set_image_quality(plutobook_t* book, int quality);
+
+/**
+ * @brief Gets the quality for images in PDF output.
+ *
+ * @param book A pointer to a `plutobook_t` object.
+ * @return The image quality, 100 by default.
+ */
+PLUTOBOOK_API int plutobook_get_image_quality(const plutobook_t* book);
 
 /**
  * @brief Returns the width of the viewport.

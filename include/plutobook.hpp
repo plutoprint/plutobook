@@ -1068,9 +1068,10 @@ public:
     void setCompressionLevel(int level);
 
     /**
-     * @brief Sets the quality for images re-encoded as JPEG.
+     * @brief Sets the quality for images.
      *
-     * @param quality From 1 to 100.
+     * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
+     *                keeps images as they are; lower values re-encode them as JPEG.
      */
     void setImageQuality(int quality);
 };
@@ -1188,6 +1189,31 @@ public:
      * @brief Gets the modification date, or a null string if it is not set.
      */
     const PDFString& modificationDate() const { return m_modificationDate; }
+
+    /**
+     * @brief Sets the compression level for PDF content streams.
+     *
+     * @param level From 0 (no compression) to 9 (smallest output), or -1 for zlib's default.
+     */
+    void setCompressionLevel(int level) { m_compressionLevel = level; }
+
+    /**
+     * @brief Gets the compression level for PDF content streams, -1 by default.
+     */
+    int compressionLevel() const { return m_compressionLevel; }
+
+    /**
+     * @brief Sets the quality for images in PDF output.
+     *
+     * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
+     *                keeps images as they are; lower values re-encode them as JPEG.
+     */
+    void setImageQuality(int quality) { m_imageQuality = quality; }
+
+    /**
+     * @brief Gets the quality for images in PDF output, 100 by default.
+     */
+    int imageQuality() const { return m_imageQuality; }
 
     /**
      * @brief Gets the width of the viewport, the page width minus its margins, in CSS pixels.
@@ -1473,6 +1499,9 @@ private:
     PDFString m_creator;
     PDFString m_creationDate;
     PDFString m_modificationDate;
+
+    int m_compressionLevel{-1};
+    int m_imageQuality{100};
 
     ResourceFetcher* m_customResourceFetcher{nullptr};
 

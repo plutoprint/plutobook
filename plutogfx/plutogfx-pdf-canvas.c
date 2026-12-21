@@ -2175,7 +2175,7 @@ static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, pl
     canvas->current_object = 0;
     canvas->page_root = 0;
 
-    canvas->image_quality = 0;
+    canvas->image_quality = 100;
     canvas->compression_level = -1;
 
     canvas->title = NULL;
@@ -2326,7 +2326,7 @@ PDF_CANVAS_DEFINE_METADATA_SETTER(modification_date)
 void plutogfx_pdf_canvas_set_image_quality(plutogfx_canvas_t* canvas, int quality)
 {
     plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
-    pdf_canvas->image_quality = PLUTOGFX_CLAMP(quality, 1, 100);
+    pdf_canvas->image_quality = PLUTOGFX_CLAMP(quality, 0, 100);
 }
 
 void plutogfx_pdf_canvas_set_compression_level(plutogfx_canvas_t* canvas, int level)

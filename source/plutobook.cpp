@@ -540,6 +540,9 @@ bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, u
         canvas.setModificationDate(m_modificationDate);
     }
 
+    canvas.setCompressionLevel(m_compressionLevel);
+    canvas.setImageQuality(m_imageQuality);
+
     for(auto pageNum = pageStart; pageStep > 0 ? pageNum <= pageEnd : pageNum >= pageEnd; pageNum += pageStep) {
         canvas.beginPage(pageSizeAt(pageNum - 1));
         renderPage(canvas, pageNum - 1);
