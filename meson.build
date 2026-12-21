@@ -5,137 +5,38 @@ project('plutobook', 'cpp', 'c',
     default_options: ['cpp_std=c++20']
 )
 
+c = meson.get_compiler('c')
+cpp = meson.get_compiler('cpp')
+
+zlib_dep = dependency('zlib',
+    default_options: ['default_library=static'],
+    fallback: ['zlib', 'zlib_dep']
+)
+
+libpng_dep = dependency('libpng',
+    default_options: ['default_library=static'],
+    fallback: ['libpng', 'libpng_dep']
+)
+
 expat_dep = dependency('expat',
-    required: true,
     version: '>=2.1.0',
-    fallback: ['expat', 'expat_dep'],
-    default_options: ['default_library=static']
+    default_options: ['default_library=static'],
+    fallback: ['expat', 'expat_dep']
 )
 
 icuuc_dep = dependency('icu-uc',
-    required: true,
     version: '>=57.0',
     default_options: ['default_library=static'],
     fallback: ['icu', 'icuuc_dep']
 )
 
-fontconfig_default_options = [
-    'default_library=static',
-    'doc=disabled',
-    'tests=disabled',
-    'tools=disabled',
-    'xml-backend=expat',
-    'freetype2:default_library=static',
-    'freetype2:harfbuzz=disabled'
-]
-
-fontconfig_dep = dependency('fontconfig',
-    required: get_option('fontconfig'),
-    version: '>=2.12.5',
-    default_options: fontconfig_default_options,
-    fallback: ['fontconfig', 'fontconfig_dep']
-)
-
-harfbuzz_default_options = [
-    'default_library=static',
-    'glib=disabled',
-    'gobject=disabled',
-    'cairo=disabled',
-    'chafa=disabled',
-    'icu=disabled',
-    'freetype=disabled',
-    'raster=disabled',
-    'vector=disabled',
-    'subset=disabled',
-    'introspection=disabled',
-    'tests=disabled',
-    'docs=disabled',
-    'utilities=disabled'
-]
-
-harfbuzz_dep = dependency('harfbuzz',
-    required: true,
-    version: '>=7.0.0',
-    default_options: harfbuzz_default_options,
-    fallback: ['harfbuzz', 'libharfbuzz_dep']
-)
-
-cairo_default_options = [
-    'default_library=static',
-    'dwrite=disabled',
-    'fontconfig=disabled',
-    'freetype=disabled',
-    'png=disabled',
-    'quartz=disabled',
-    'tee=disabled',
-    'xcb=disabled',
-    'xlib=disabled',
-    'zlib=disabled',
-    'tests=disabled',
-    'lzo=disabled',
-    'glib=disabled',
-    'spectre=disabled',
-    'symbol-lookup=disabled',
-    'pixman:default_library=static',
-    'pixman:tests=disabled',
-    'pixman:demos=disabled',
-]
-
-cairo_dep = dependency('cairo',
-    required: get_option('cairo'),
-    version: '>=1.15.10',
-    default_options: cairo_default_options,
-    fallback: ['cairo', 'libcairo_dep']
-)
-
-plutobook_deps = [
-    expat_dep,
-    icuuc_dep
-]
-
-if icuuc_dep.type_name() == 'internal'
-    plutobook_deps += dependency('icu-data').as_link_whole()
-endif
-
-curl_default_options = [
-    'default_library=static',
-    'ssl=enabled',
-    'tool=disabled',
-    'tests=disabled',
-    'unittests=disabled',
-    'openssl:default_library=static'
-]
-
-curl_dep = dependency('libcurl',
-    required: get_option('curl'),
-    version: '>=7.61.1',
-    default_options: curl_default_options,
-    fallback: ['curl', 'curl_dep']
-)
-
-plutobook_cpp_args = ['-DPLUTOBOOK_BUILD']
-
-if cairo_dep.found()
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CAIRO']
-endif
-
-if fontconfig_dep.found()
-    plutobook_deps += [fontconfig_dep]
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_FONTCONFIG']
-endif
-
-if curl_dep.found()
-    plutobook_deps += [curl_dep]
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CURL']
-    if not get_option('autodetect-ca').disabled()
-        plutobook_cpp_args += ['-DPLUTOBOOK_AUTODETECT_CA']
-    endif
-endif
-
 jpeg_dep = dependency('libturbojpeg',
-    required: true,
     version: '>=2.0.0',
-    default_options: ['default_library=static', 'tests=disabled', 'turbojpeg=enabled'],
+    default_options: [
+        'default_library=static',
+        'tests=disabled',
+        'turbojpeg=enabled'
+    ],
     fallback: ['libjpeg-turbo', 'turbojpeg_dep']
 )
 
@@ -145,23 +46,112 @@ webp_dep = dependency('libwebp',
     fallback: ['libwebp', 'webp_dep']
 )
 
+harfbuzz_dep = dependency('harfbuzz',
+    version: '>=7.0.0',
+    default_options: [
+        'default_library=static',
+        'glib=disabled',
+        'gobject=disabled',
+        'cairo=disabled',
+        'chafa=disabled',
+        'icu=disabled',
+        'freetype=disabled',
+        'raster=disabled',
+        'vector=disabled',
+        'subset=disabled',
+        'introspection=disabled',
+        'tests=disabled',
+        'docs=disabled',
+        'utilities=disabled'
+    ],
+    fallback: ['harfbuzz', 'libharfbuzz_dep']
+)
+
+fontconfig_dep = dependency('fontconfig',
+    required: get_option('fontconfig'),
+    version: '>=2.12.5',
+    default_options: [
+        'default_library=static',
+        'doc=disabled',
+        'tests=disabled',
+        'tools=disabled',
+        'xml-backend=expat',
+        'freetype2:default_library=static',
+        'freetype2:harfbuzz=disabled',
+        'google-brotli:default_library=static'
+    ],
+    fallback: ['fontconfig', 'fontconfig_dep']
+)
+
+cairo_dep = dependency('cairo',
+    required: get_option('cairo'),
+    version: '>=1.15.10',
+    default_options: [
+        'default_library=static',
+        'dwrite=disabled',
+        'fontconfig=disabled',
+        'freetype=disabled',
+        'png=disabled',
+        'quartz=disabled',
+        'tee=disabled',
+        'xcb=disabled',
+        'xlib=disabled',
+        'zlib=disabled',
+        'tests=disabled',
+        'lzo=disabled',
+        'glib=disabled',
+        'spectre=disabled',
+        'symbol-lookup=disabled',
+        'pixman:default_library=static',
+        'pixman:tests=disabled',
+        'pixman:demos=disabled'
+    ],
+    fallback: ['cairo', 'libcairo_dep']
+)
+
+curl_dep = dependency('libcurl',
+    required: get_option('curl'),
+    version: '>=7.61.1',
+    default_options: [
+        'default_library=static',
+        'ssl=enabled',
+        'tool=disabled',
+        'tests=disabled',
+        'unittests=disabled',
+        'openssl:default_library=static'
+    ],
+    fallback: ['curl', 'curl_dep']
+)
+
+math_dep = c.find_library('m', required: false)
+
+plutogfx_c_args = []
+plutobook_cpp_args = ['-DPLUTOBOOK_BUILD']
+
+if host_machine.endian() == 'big'
+    plutogfx_c_args += ['-DPLUTOGFX_BIG_ENDIAN']
+endif
+
+if cairo_dep.found()
+    plutogfx_c_args += ['-DPLUTOGFX_HAS_CAIRO']
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CAIRO']
+endif
+
 if webp_dep.found()
+    plutogfx_c_args += ['-DPLUTOGFX_HAS_WEBP']
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_WEBP']
 endif
 
-libpng_dep = dependency('libpng',
-    required: true,
-    default_options: ['default_library=static'],
-    fallback: ['libpng', 'libpng_dep']
-)
+if fontconfig_dep.found()
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_FONTCONFIG']
+endif
 
-zlib_dep = dependency('zlib',
-    required: true,
-    default_options: ['default_library=static'],
-    fallback: ['zlib', 'zlib_dep']
-)
-
-c = meson.get_compiler('c')
+if curl_dep.found()
+    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CURL']
+    if not get_option('autodetect-ca').disabled()
+        plutobook_cpp_args += ['-DPLUTOBOOK_AUTODETECT_CA']
+    endif
+endif
 
 plutogfx_deps = [
     harfbuzz_dep,
@@ -169,26 +159,9 @@ plutogfx_deps = [
     jpeg_dep,
     webp_dep,
     libpng_dep,
-    zlib_dep
+    zlib_dep,
+    math_dep
 ]
-
-math_dep = c.find_library('m', required: false)
-if math_dep.found()
-    plutogfx_deps += [math_dep]
-endif
-
-plutogfx_c_args = []
-if cairo_dep.found()
-    plutogfx_c_args += ['-DPLUTOGFX_HAS_CAIRO']
-endif
-
-if webp_dep.found()
-    plutogfx_c_args += ['-DPLUTOGFX_HAS_WEBP']
-endif
-
-if host_machine.endian() == 'big'
-    plutogfx_c_args += ['-DPLUTOGFX_BIG_ENDIAN']
-endif
 
 plutogfx_sources = [
     'plutogfx/plutogfx-canvas.c',
@@ -223,7 +196,17 @@ plutogfx_dep = declare_dependency(
     dependencies: plutogfx_deps
 )
 
-plutobook_deps += [plutogfx_dep]
+plutobook_deps = [
+    expat_dep,
+    icuuc_dep,
+    fontconfig_dep,
+    curl_dep,
+    plutogfx_dep
+]
+
+if icuuc_dep.type_name() == 'internal'
+    plutobook_deps += dependency('icu-data').as_link_whole()
+endif
 
 plutobook_sources = [
     'source/graphics/color.cpp',
@@ -300,14 +283,10 @@ plutobook_include_dirs = include_directories(
     'source/resource'
 )
 
-cpp = meson.get_compiler('cpp')
-
 plutobook_cpp_args += cpp.get_supported_arguments(
     '-Wno-sign-compare',
     '-Wno-unused-function',
     '-Wno-unused-variable',
-    '-fvisibility=hidden',
-    '-fvisibility-inlines-hidden',
     '-fno-exceptions'
 )
 

@@ -69,180 +69,10 @@ jobs:
           meson compile -C build
           ccache --show-stats
 
-  build-windows:
-    runs-on: windows-latest
-    if: github.ref_type == 'tag' || contains(github.event.head_commit.message, '[build:windows]')
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 500M
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Cache ccache
-        uses: actions/cache@v6
-        with:
-          path: .ccache
-          key: ccache-${{ github.job }}-${{ github.sha }}
-          restore-keys: ccache-${{ github.job }}-
-
-      - name: Setup MSYS2
-        uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            mingw-w64-ucrt-x86_64-ccache
-            mingw-w64-ucrt-x86_64-expat
-            mingw-w64-ucrt-x86_64-icu
-            mingw-w64-ucrt-x86_64-freetype
-            mingw-w64-ucrt-x86_64-harfbuzz
-            mingw-w64-ucrt-x86_64-fontconfig
-            mingw-w64-ucrt-x86_64-curl-winssl
-            mingw-w64-ucrt-x86_64-nasm
-            mingw-w64-ucrt-x86_64-libwebp
-            mingw-w64-ucrt-x86_64-meson
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-gcc
-            patch
-            zip
-
-      - name: Setup and Build
-        run: |
-          meson setup build \
-            --prefix='${{ github.workspace }}/plutobook-win-x64' \
-            --buildtype=release \
-            --prefer-static \
-            --force-fallback-for=cairo,libturbojpeg \
-            -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
-            -Dcpp_args='-DCAIRO_WIN32_STATIC_BUILD -DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION'
-          meson compile -C build plutobook html2pdf html2png
-          meson install -C build --no-rebuild --skip-subprojects --strip
-          ccache --show-stats
-
-      - name: Create artifact
-        run: |
-          mkdir -p plutobook-win-x64/{licenses,bin/fonts}
-          cp -r /ucrt64/etc/fonts/* plutobook-win-x64/bin/fonts/
-          cp -r licenses/* plutobook-win-x64/licenses/
-          cp -v CREDITS LICENSE plutobook-win-x64/
-
-          echo '<p>Hello from plutobook</p>' > hello.html
-          plutobook-win-x64/bin/html2pdf.exe hello.html hello.pdf
-          test -s hello.pdf
-
-          zip -r plutobook-win-x64.zip plutobook-win-x64/
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: plutobook-win-x64
-          path: plutobook-win-x64.zip
-
-  build-macos:
-    runs-on: macos-latest
-    if: github.ref_type == 'tag' || contains(github.event.head_commit.message, '[build:macos]')
-    env:
-      MACOSX_DEPLOYMENT_TARGET: '14.0'
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 500M
-      CMAKE_IGNORE_PREFIX_PATH: /opt/homebrew
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Install build tools
-        run: brew install meson ninja ccache
-
-      - name: Cache ccache
-        uses: actions/cache@v6
-        with:
-          path: .ccache
-          key: ccache-${{ github.job }}-${{ github.sha }}
-          restore-keys: ccache-${{ github.job }}-
-
-      - name: Use system curl
-        run: |
-          sdk=$(xcrun --show-sdk-path)
-          version=$(awk -F'"' '/#define LIBCURL_VERSION /{ print $2 }' "$sdk/usr/include/curl/curlver.h")
-          mkdir -p "$RUNNER_TEMP/pkgconfig"
-          printf 'Name: libcurl\nDescription: macOS system libcurl\nVersion: %s\nCflags: -I%s/usr/include\nLibs: -lcurl\n' \
-            "$version" "$sdk" > "$RUNNER_TEMP/pkgconfig/libcurl.pc"
-          cat "$RUNNER_TEMP/pkgconfig/libcurl.pc"
-
-          echo "PKG_CONFIG_LIBDIR=$RUNNER_TEMP/pkgconfig" >> "$GITHUB_ENV"
-
-      - name: Setup and Build
-        run: |
-          meson wrap update-db
-          meson setup build \
-            --prefix=/usr/local \
-            --buildtype=release \
-            --prefer-static \
-            --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec
-          meson compile -C build
-          meson install -C build --strip --destdir="$PWD/stage"
-          ccache --show-stats
-
-      - name: Create artifact
-        run: |
-          stage="$PWD/stage/usr/local"
-          mkdir -p plutobook-macos-arm64/{lib,include,tools,licenses,etc}
-          cp -R "$stage"/include/plutobook* plutobook-macos-arm64/include/
-          cp -R "$stage"/etc/fonts plutobook-macos-arm64/etc/
-          for conf in plutobook-macos-arm64/etc/fonts/conf.d/*; do
-            [ -L "$conf" ] || continue
-            rm "$conf"
-            cp "$stage/share/fontconfig/conf.avail/$(basename "$conf")" "$conf"
-          done
-          cp -R licenses/* plutobook-macos-arm64/licenses/
-          cp -v CREDITS LICENSE plutobook-macos-arm64/
-
-          cp -av "$stage"/lib/libplutobook*.dylib plutobook-macos-arm64/lib/
-          lib=$(basename "$(otool -D "$stage"/lib/libplutobook.dylib | tail -n 1)")
-          install_name_tool -id "@rpath/$lib" "plutobook-macos-arm64/lib/$lib"
-
-          for tool in html2pdf html2png; do
-            cp -v "$stage/bin/$tool" plutobook-macos-arm64/tools/
-            old=$(otool -L "plutobook-macos-arm64/tools/$tool" | awk '/libplutobook/ { print $1 }')
-            install_name_tool -change "$old" "@rpath/$lib" "plutobook-macos-arm64/tools/$tool"
-            install_name_tool -add_rpath @executable_path/../lib "plutobook-macos-arm64/tools/$tool"
-          done
-
-          for file in $(find plutobook-macos-arm64/lib -type f) plutobook-macos-arm64/tools/*; do
-            codesign --force --sign - "$file"
-            echo "--- $file"
-            otool -L "$file"
-            vtool -show-build "$file" | grep -E "platform|minos"
-            if otool -L "$file" | tail -n +2 | grep -v -E "^\s+(/usr/lib/|/System/|@rpath/)"; then
-              echo "error: $file links a library outside the system"
-              exit 1
-            fi
-            if [ "$(vtool -show-build "$file" | awk '/minos/ { print $2 }')" != "14.0" ]; then
-              echo "error: $file does not target macOS 14.0"
-              exit 1
-            fi
-          done
-
-          echo '<p>Hello from plutobook</p>' > hello.html
-          FONTCONFIG_PATH="$PWD/plutobook-macos-arm64/etc/fonts" plutobook-macos-arm64/tools/html2pdf hello.html hello.pdf
-          test -s hello.pdf
-
-          tar -czvf plutobook-macos-arm64.tar.gz plutobook-macos-arm64/
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: plutobook-macos-arm64
-          path: plutobook-macos-arm64.tar.gz
-
   build-linux:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: x64
@@ -289,6 +119,11 @@ jobs:
             --buildtype=release \
             --prefer-static \
             --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec,libcurl,openssl \
+            -Dcairo=enabled \
+            -Dcurl=enabled \
+            -Dfontconfig=enabled \
+            -Dwebp=enabled \
+            -Dtools=enabled \
             -Dc_args=-fPIC
           meson compile -C build
           meson install -C build --strip --destdir="$PWD/stage"
@@ -353,8 +188,189 @@ jobs:
           name: plutobook-linux-${{ matrix.arch }}
           path: plutobook-linux-${{ matrix.arch }}.tar.gz
 
+  build-macos:
+    runs-on: macos-latest
+    if: github.ref_type == 'tag' || contains(github.event.head_commit.message, '[build:macos]')
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+      CMAKE_IGNORE_PREFIX_PATH: /opt/homebrew
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install build tools
+        run: brew install meson ninja ccache
+
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ github.job }}-${{ github.sha }}
+          restore-keys: ccache-${{ github.job }}-
+
+      - name: Use system curl
+        run: |
+          sdk=$(xcrun --show-sdk-path)
+          version=$(awk -F'"' '/#define LIBCURL_VERSION /{ print $2 }' "$sdk/usr/include/curl/curlver.h")
+          mkdir -p "$RUNNER_TEMP/pkgconfig"
+          printf 'Name: libcurl\nDescription: macOS system libcurl\nVersion: %s\nCflags: -I%s/usr/include\nLibs: -lcurl\n' \
+            "$version" "$sdk" > "$RUNNER_TEMP/pkgconfig/libcurl.pc"
+          cat "$RUNNER_TEMP/pkgconfig/libcurl.pc"
+
+          echo "PKG_CONFIG_LIBDIR=$RUNNER_TEMP/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Setup and Build
+        run: |
+          meson wrap update-db
+          meson setup build \
+            --prefix=/usr/local \
+            --buildtype=release \
+            --prefer-static \
+            --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec \
+            -Dcairo=enabled \
+            -Dcurl=enabled \
+            -Dfontconfig=enabled \
+            -Dwebp=enabled \
+            -Dtools=enabled
+          meson compile -C build
+          meson install -C build --strip --destdir="$PWD/stage"
+          ccache --show-stats
+
+      - name: Create artifact
+        run: |
+          stage="$PWD/stage/usr/local"
+          mkdir -p plutobook-macos-arm64/{lib,include,tools,licenses,etc}
+          cp -R "$stage"/include/plutobook* plutobook-macos-arm64/include/
+          cp -R "$stage"/etc/fonts plutobook-macos-arm64/etc/
+          for conf in plutobook-macos-arm64/etc/fonts/conf.d/*; do
+            [ -L "$conf" ] || continue
+            rm "$conf"
+            cp "$stage/share/fontconfig/conf.avail/$(basename "$conf")" "$conf"
+          done
+          cp -R licenses/* plutobook-macos-arm64/licenses/
+          cp -v CREDITS LICENSE plutobook-macos-arm64/
+
+          cp -av "$stage"/lib/libplutobook*.dylib plutobook-macos-arm64/lib/
+          lib=$(basename "$(otool -D "$stage"/lib/libplutobook.dylib | tail -n 1)")
+          install_name_tool -id "@rpath/$lib" "plutobook-macos-arm64/lib/$lib"
+
+          for tool in html2pdf html2png; do
+            cp -v "$stage/bin/$tool" plutobook-macos-arm64/tools/
+            old=$(otool -L "plutobook-macos-arm64/tools/$tool" | awk '/libplutobook/ { print $1 }')
+            install_name_tool -change "$old" "@rpath/$lib" "plutobook-macos-arm64/tools/$tool"
+            install_name_tool -add_rpath @executable_path/../lib "plutobook-macos-arm64/tools/$tool"
+          done
+
+          for file in $(find plutobook-macos-arm64/lib -type f) plutobook-macos-arm64/tools/*; do
+            codesign --force --sign - "$file"
+            echo "--- $file"
+            otool -L "$file"
+            vtool -show-build "$file" | grep -E "platform|minos"
+            if otool -L "$file" | tail -n +2 | grep -v -E "^\s+(/usr/lib/|/System/|@rpath/)"; then
+              echo "error: $file links a library outside the system"
+              exit 1
+            fi
+            if [ "$(vtool -show-build "$file" | awk '/minos/ { print $2 }')" != "14.0" ]; then
+              echo "error: $file does not target macOS 14.0"
+              exit 1
+            fi
+          done
+
+          echo '<p>Hello from plutobook</p>' > hello.html
+          FONTCONFIG_PATH="$PWD/plutobook-macos-arm64/etc/fonts" plutobook-macos-arm64/tools/html2pdf hello.html hello.pdf
+          test -s hello.pdf
+
+          tar -czvf plutobook-macos-arm64.tar.gz plutobook-macos-arm64/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: plutobook-macos-arm64
+          path: plutobook-macos-arm64.tar.gz
+
+  build-windows:
+    runs-on: windows-latest
+    if: github.ref_type == 'tag' || contains(github.event.head_commit.message, '[build:windows]')
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 500M
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: .ccache
+          key: ccache-${{ github.job }}-${{ github.sha }}
+          restore-keys: ccache-${{ github.job }}-
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-ccache
+            mingw-w64-ucrt-x86_64-expat
+            mingw-w64-ucrt-x86_64-icu
+            mingw-w64-ucrt-x86_64-freetype
+            mingw-w64-ucrt-x86_64-harfbuzz
+            mingw-w64-ucrt-x86_64-fontconfig
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-libwebp
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gcc
+            patch
+            zip
+
+      - name: Setup and Build
+        run: |
+          meson setup build \
+            --prefix='${{ github.workspace }}/plutobook-win-x64' \
+            --buildtype=release \
+            --prefer-static \
+            --force-fallback-for=cairo,libturbojpeg \
+            -Dcairo=enabled \
+            -Dcurl=enabled \
+            -Dfontconfig=enabled \
+            -Dwebp=enabled \
+            -Dtools=enabled \
+            -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
+            -Dcpp_args='-DCAIRO_WIN32_STATIC_BUILD -DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION'
+          meson compile -C build plutobook html2pdf html2png
+          meson install -C build --no-rebuild --skip-subprojects --strip
+          ccache --show-stats
+
+      - name: Create artifact
+        run: |
+          mkdir -p plutobook-win-x64/{licenses,bin/fonts}
+          cp -r /ucrt64/etc/fonts/* plutobook-win-x64/bin/fonts/
+          cp -r licenses/* plutobook-win-x64/licenses/
+          cp -v CREDITS LICENSE plutobook-win-x64/
+
+          echo '<p>Hello from plutobook</p>' > hello.html
+          plutobook-win-x64/bin/html2pdf.exe hello.html hello.pdf
+          test -s hello.pdf
+
+          zip -r plutobook-win-x64.zip plutobook-win-x64/
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: plutobook-win-x64
+          path: plutobook-win-x64.zip
+
   release:
-    needs: [build-windows, build-linux, build-macos]
+    needs: [build-linux, build-macos, build-windows]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && startsWith(github.event.ref, 'refs/tags/v')
     permissions:
@@ -373,10 +389,9 @@ jobs:
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
 
-          mv -v plutobook-win-x64.zip "plutobook-${TAG_VERSION}-win-x64.zip"
-          mv -v plutobook-linux-x64.tar.gz "plutobook-${TAG_VERSION}-linux-x64.tar.gz"
-          mv -v plutobook-linux-arm64.tar.gz "plutobook-${TAG_VERSION}-linux-arm64.tar.gz"
-          mv -v plutobook-macos-arm64.tar.gz "plutobook-${TAG_VERSION}-macos-arm64.tar.gz"
+          for file in plutobook-*.zip plutobook-*.tar.gz; do
+            mv -v "$file" "plutobook-${TAG_VERSION}-${file#plutobook-}"
+          done
 
           sed -n "/^## PlutoBook $TAG_VERSION/,/^## PlutoBook /{
             /^## PlutoBook $TAG_VERSION/b
