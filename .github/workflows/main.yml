@@ -241,7 +241,14 @@ jobs:
           path: plutobook-macos-arm64.tar.gz
 
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     if: github.ref_type == 'tag' || contains(github.event.head_commit.message, '[build:linux]')
     container:
       image: almalinux:8
@@ -263,8 +270,8 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .ccache
-          key: ccache-${{ github.job }}-${{ github.sha }}
-          restore-keys: ccache-${{ github.job }}-
+          key: ccache-${{ github.job }}-${{ matrix.arch }}-${{ github.sha }}
+          restore-keys: ccache-${{ github.job }}-${{ matrix.arch }}-
 
       - name: Set up environment
         run: |
@@ -290,25 +297,26 @@ jobs:
       - name: Create artifact
         run: |
           stage="$PWD/stage/usr"
-          mkdir -p plutobook-linux-x64/{lib,include,tools,licenses,etc}
-          cp -R "$stage"/include/plutobook* plutobook-linux-x64/include/
-          cp -R "$PWD"/stage/etc/fonts plutobook-linux-x64/etc/
-          for conf in plutobook-linux-x64/etc/fonts/conf.d/*; do
+          package=plutobook-linux-${{ matrix.arch }}
+          mkdir -p $package/{lib,include,tools,licenses,etc}
+          cp -R "$stage"/include/plutobook* $package/include/
+          cp -R "$PWD"/stage/etc/fonts $package/etc/
+          for conf in $package/etc/fonts/conf.d/*; do
             [ -L "$conf" ] || continue
             rm "$conf"
             cp "$stage/share/fontconfig/conf.avail/$(basename "$conf")" "$conf"
           done
-          cp -R licenses/* plutobook-linux-x64/licenses/
-          cp -v CREDITS LICENSE plutobook-linux-x64/
-          cp -av "$stage"/lib/libplutobook.so* plutobook-linux-x64/lib/
+          cp -R licenses/* $package/licenses/
+          cp -v CREDITS LICENSE $package/
+          cp -av "$stage"/lib/libplutobook.so* $package/lib/
 
           for tool in html2pdf html2png; do
-            cp -v "$stage/bin/$tool" plutobook-linux-x64/tools/
-            patchelf --set-rpath '$ORIGIN/../lib' "plutobook-linux-x64/tools/$tool"
+            cp -v "$stage/bin/$tool" $package/tools/
+            patchelf --set-rpath '$ORIGIN/../lib' "$package/tools/$tool"
           done
 
-          allowed='^(libplutobook\.so\.0|libstdc\+\+\.so\.6|libgcc_s\.so\.1|libm\.so\.6|libc\.so\.6|libpthread\.so\.0|libdl\.so\.2|librt\.so\.1|ld-linux-x86-64\.so\.2)$'
-          for file in $(find plutobook-linux-x64/lib plutobook-linux-x64/tools -type f); do
+          allowed='^(libplutobook\.so\.0|libstdc\+\+\.so\.6|libgcc_s\.so\.1|libm\.so\.6|libc\.so\.6|libpthread\.so\.0|libdl\.so\.2|librt\.so\.1|ld-linux-x86-64\.so\.2|ld-linux-aarch64\.so\.1)$'
+          for file in $(find $package/lib $package/tools -type f); do
             echo "--- $file"
             needed=$(readelf -d "$file" | awk -F'[][]' '/NEEDED/ { print $2 }')
             echo "$needed"
@@ -334,16 +342,16 @@ jobs:
           done
 
           echo '<p>Hello from plutobook</p>' > hello.html
-          FONTCONFIG_PATH="$PWD/plutobook-linux-x64/etc/fonts" plutobook-linux-x64/tools/html2pdf hello.html hello.pdf
+          FONTCONFIG_PATH="$PWD/$package/etc/fonts" $package/tools/html2pdf hello.html hello.pdf
           test -s hello.pdf
 
-          tar -czvf plutobook-linux-x64.tar.gz plutobook-linux-x64/
+          tar -czvf $package.tar.gz $package/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: plutobook-linux-x64
-          path: plutobook-linux-x64.tar.gz
+          name: plutobook-linux-${{ matrix.arch }}
+          path: plutobook-linux-${{ matrix.arch }}.tar.gz
 
   release:
     needs: [build-windows, build-linux, build-macos]
@@ -367,6 +375,7 @@ jobs:
 
           mv -v plutobook-win-x64.zip "plutobook-${TAG_VERSION}-win-x64.zip"
           mv -v plutobook-linux-x64.tar.gz "plutobook-${TAG_VERSION}-linux-x64.tar.gz"
+          mv -v plutobook-linux-arm64.tar.gz "plutobook-${TAG_VERSION}-linux-arm64.tar.gz"
           mv -v plutobook-macos-arm64.tar.gz "plutobook-${TAG_VERSION}-macos-arm64.tar.gz"
 
           sed -n "/^## PlutoBook $TAG_VERSION/,/^## PlutoBook /{
