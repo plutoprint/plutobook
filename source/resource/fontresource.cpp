@@ -210,6 +210,8 @@ static std::vector<plutogfx_font_variation_t> buildVariationSettings(const FontD
     return variationSettings;
 }
 
+constexpr float kSyntheticBoldStrength = 1.f / 24.f;
+
 RefPtr<SimpleFontData> SimpleFontFace::getFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique)
 {
     while(m_resource == nullptr && !m_sources.empty()) {
@@ -228,7 +230,7 @@ RefPtr<SimpleFontData> SimpleFontFace::getFontData(const FontDataDescription& de
     }
 
     const auto slant = syntheticOblique ? std::tan(PLUTOGFX_DEG2RAD(description.request.slope)) : 0.f;
-    const auto embolden = syntheticBold ? 1.f / 24.f : 0.f;
+    const auto embolden = syntheticBold ? kSyntheticBoldStrength : 0.f;
     const auto variations = buildVariationSettings(description, m_variations);
 
     auto font = plutogfx_font_create(m_resource->face(), description.size, slant, embolden, variations.data(), variations.size());
@@ -461,7 +463,7 @@ static std::optional<FontMatch> createFontMatch(FcPattern* pattern)
     match.filename = (const char*)(filename);
     match.index = index;
     match.slant = matrix.xy;
-    match.embolden = embolden ? 1.f / 24.f : 0.f;
+    match.embolden = embolden ? kSyntheticBoldStrength : 0.f;
 
     int matchFeatureIndex = 0;
     char* matchFeatureName = nullptr;
