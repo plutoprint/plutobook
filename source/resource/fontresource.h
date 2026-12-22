@@ -49,6 +49,7 @@ using FontSelectionValue = float;
 
 constexpr FontSelectionValue kNormalFontWeight = 400.f;
 constexpr FontSelectionValue kBoldFontWeight = 700.f;
+constexpr FontSelectionValue kBoldThreshold = 600.f;
 constexpr FontSelectionValue kLightFontWeight = 200.f;
 constexpr FontSelectionValue kMinFontWeight = 1.f;
 constexpr FontSelectionValue kMaxFontWeight = 1000.f;
@@ -229,26 +230,26 @@ using FontFaceSource = std::variant<Url, GlobalString>;
 using FontFaceSourceList = std::forward_list<FontFaceSource>;
 
 class FontData;
+class SimpleFontData;
 
 class SimpleFontFace : public RefCounted<SimpleFontFace> {
 public:
-    static RefPtr<SimpleFontFace> create(FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources);
+    static RefPtr<SimpleFontFace> create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources);
 
-    RefPtr<FontData> getFontData(Document* document, const FontDataDescription& description, bool syntheticOblique);
+    RefPtr<SimpleFontData> getFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique);
 
-    const FontFeatureList& features() const { return m_features; }
-    const FontVariationList& variations() const { return m_variations; }
-    const UnicodeRangeList& ranges() const { return m_ranges; }
-    const FontFaceSourceList& sources() const { return m_sources; }
+    bool contains(uint32_t codepoint) const;
 
 private:
-    SimpleFontFace(FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
-        : m_features(std::move(features))
+    SimpleFontFace(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
+        : m_document(document)
+        , m_features(std::move(features))
         , m_variations(std::move(variations))
         , m_ranges(std::move(ranges))
         , m_sources(std::move(sources))
     {}
 
+    Document* m_document;
     FontFeatureList m_features;
     FontVariationList m_variations;
     UnicodeRangeList m_ranges;
@@ -256,10 +257,12 @@ private:
     RefPtr<FontResource> m_resource;
 };
 
-inline RefPtr<SimpleFontFace> SimpleFontFace::create(FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
+inline RefPtr<SimpleFontFace> SimpleFontFace::create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
 {
-    return adoptPtr(new SimpleFontFace(std::move(features), std::move(variations), std::move(ranges), std::move(sources)));
+    return adoptPtr(new SimpleFontFace(document, std::move(features), std::move(variations), std::move(ranges), std::move(sources)));
 }
+
+using SimpleFontFaceList = std::forward_list<RefPtr<SimpleFontFace>>;
 
 class SegmentedFontData;
 
@@ -268,15 +271,14 @@ public:
     static RefPtr<SegmentedFontFace> create(const FontSelectionDescription& description);
 
     const FontSelectionDescription& description() const { return m_description; }
-    RefPtr<FontData> getFontData(Document* document, const FontDataDescription& description);
-    void add(RefPtr<SimpleFontFace> face) { m_faces.push_back(std::move(face)); }
+    RefPtr<FontData> getFontData(const FontDataDescription& description);
+    void add(RefPtr<SimpleFontFace> face) { m_faces.push_front(std::move(face)); }
 
 private:
     SegmentedFontFace(const FontSelectionDescription& description) : m_description(description) {}
-    RefPtr<FontData> createFontData(Document* document, const FontDataDescription& description) const;
+    std::map<FontDataDescription, RefPtr<SegmentedFontData>> m_table;
     FontSelectionDescription m_description;
-    std::vector<RefPtr<SimpleFontFace>> m_faces;
-    std::map<FontDataDescription, RefPtr<FontData>> m_table;
+    SimpleFontFaceList m_faces;
 };
 
 inline RefPtr<SegmentedFontFace> SegmentedFontFace::create(const FontSelectionDescription& description)
@@ -289,8 +291,6 @@ enum class EmojiPolicy : uint8_t {
     RequireText,
     RequireEmoji
 };
-
-class SimpleFontData;
 
 class FontData : public RefCounted<FontData> {
 public:
@@ -349,36 +349,31 @@ inline RefPtr<SimpleFontData> SimpleFontData::create(plutogfx_font_t* font, Font
     return adoptPtr(new SimpleFontData(font, std::move(features)));
 }
 
-class FontDataRange {
-public:
-    FontDataRange(uint32_t from, uint32_t to, RefPtr<FontData> data)
-        : m_from(from), m_to(to), m_data(std::move(data))
-    {}
-
-    const SimpleFontData* fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const;
-
-private:
-    uint32_t m_from;
-    uint32_t m_to;
-    RefPtr<FontData> m_data;
-};
-
-using FontDataRangeList = std::forward_list<FontDataRange>;
-
 class SegmentedFontData final : public FontData {
 public:
-    static RefPtr<SegmentedFontData> create(FontDataRangeList fonts);
+    static RefPtr<SegmentedFontData> create(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique, const SimpleFontFaceList& faces);
 
     const SimpleFontData* fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const final;
 
 private:
-    SegmentedFontData(FontDataRangeList fonts) : m_fonts(std::move(fonts)) {}
-    FontDataRangeList m_fonts;
+    SegmentedFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique, const SimpleFontFaceList& faces);
+
+    FontDataDescription m_description;
+    bool m_syntheticBold;
+    bool m_syntheticOblique;
+
+    struct Segment {
+        RefPtr<SimpleFontFace> face;
+        RefPtr<SimpleFontData> data;
+        bool loaded = false;
+    };
+
+    mutable std::vector<Segment> m_segments;
 };
 
-inline RefPtr<SegmentedFontData> SegmentedFontData::create(FontDataRangeList fonts)
+inline RefPtr<SegmentedFontData> SegmentedFontData::create(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique, const SimpleFontFaceList& faces)
 {
-    return adoptPtr(new SegmentedFontData(std::move(fonts)));
+    return adoptPtr(new SegmentedFontData(description, syntheticBold, syntheticOblique, faces));
 }
 
 struct FontMatch {

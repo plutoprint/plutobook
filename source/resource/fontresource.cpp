@@ -20,7 +20,6 @@
 
 #include <cmath>
 #include <optional>
-#include <numbers>
 
 namespace plutobook {
 
@@ -211,7 +210,7 @@ static std::vector<plutogfx_font_variation_t> buildVariationSettings(const FontD
     return variationSettings;
 }
 
-RefPtr<FontData> SimpleFontFace::getFontData(Document* document, const FontDataDescription& description, bool syntheticOblique)
+RefPtr<SimpleFontData> SimpleFontFace::getFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique)
 {
     while(m_resource == nullptr && !m_sources.empty()) {
         const auto& source = m_sources.front();
@@ -220,7 +219,7 @@ RefPtr<FontData> SimpleFontFace::getFontData(Document* document, const FontDataD
         }
 
         const auto& url = std::get<Url>(source);
-        m_resource = document->fetchFontResource(url);
+        m_resource = m_document->fetchFontResource(url);
         m_sources.pop_front();
     }
 
@@ -228,45 +227,39 @@ RefPtr<FontData> SimpleFontFace::getFontData(Document* document, const FontDataD
         return nullptr;
     }
 
-    const auto slant = syntheticOblique ? std::tan(description.request.slope * std::numbers::pi / 180.0) : 0.0;
+    const auto slant = syntheticOblique ? std::tan(PLUTOGFX_DEG2RAD(description.request.slope)) : 0.f;
+    const auto embolden = syntheticBold ? 1.f / 24.f : 0.f;
+    const auto variations = buildVariationSettings(description, m_variations);
 
-    auto variations = buildVariationSettings(description, m_variations);
-    auto font = plutogfx_font_create(m_resource->face(), description.size,
-        slant, 0.f, variations.data(), variations.size());
+    auto font = plutogfx_font_create(m_resource->face(), description.size, slant, embolden, variations.data(), variations.size());
     if(font == nullptr)
         return nullptr;
     return SimpleFontData::create(font, m_features);
 }
 
-RefPtr<FontData> SegmentedFontFace::getFontData(Document* document, const FontDataDescription& description)
+bool SimpleFontFace::contains(uint32_t codepoint) const
 {
-    auto& fontData = m_table[description];
-    if(fontData == nullptr)
-        fontData = createFontData(document, description);
-    return fontData;
-}
-
-RefPtr<FontData> SegmentedFontFace::createFontData(Document* document, const FontDataDescription& description) const
-{
-    const auto syntheticOblique = !m_description.slope
-        || description.request.slope < m_description.slope.minimum
-        || description.request.slope > m_description.slope.maximum;
-
-    FontDataRangeList fonts;
-    for(const auto& face : m_faces) {
-        if(auto font = face->getFontData(document, description, syntheticOblique)) {
-            const auto& ranges = face->ranges();
-            if(ranges.empty()) {
-                fonts.emplace_front(0, 0x10FFFF, std::move(font));
-            } else {
-                for(const auto& range : ranges) {
-                    fonts.emplace_front(range.first, range.second, font);
-                }
-            }
+    if(m_ranges.empty())
+        return true;
+    for(const auto& [from, to] : m_ranges) {
+        if(codepoint >= from && codepoint <= to) {
+            return true;
         }
     }
 
-    return SegmentedFontData::create(std::move(fonts));
+    return false;
+}
+
+RefPtr<FontData> SegmentedFontFace::getFontData(const FontDataDescription& description)
+{
+    auto [entry, inserted] = m_table.try_emplace(description);
+    if(inserted) {
+        const auto syntheticBold = m_description.weight.maximum < kBoldThreshold && description.request.weight >= kBoldThreshold;
+        const auto syntheticOblique = m_description.slope.maximum < kItalicFontSlope && description.request.slope >= kItalicFontSlope;
+        entry->second = SegmentedFontData::create(description, syntheticBold, syntheticOblique, m_faces);
+    }
+
+    return entry->second;
 }
 
 const SimpleFontData* FontData::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy) const
@@ -327,17 +320,29 @@ SimpleFontData::SimpleFontData(plutogfx_font_t* font, FontFeatureList features)
     m_hasColor = plutogfx_font_face_has_color(plutogfx_font_get_face(font));
 }
 
-const SimpleFontData* FontDataRange::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
+SegmentedFontData::SegmentedFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique, const SimpleFontFaceList& faces)
+    : m_description(description)
+    , m_syntheticBold(syntheticBold)
+    , m_syntheticOblique(syntheticOblique)
 {
-    if(m_from <= codepoint && m_to >= codepoint)
-        return m_data->fontDataForCharacter(codepoint, emojiPolicy);
-    return nullptr;
+    for(const auto& face : faces) {
+        m_segments.push_back({face});
+    }
 }
 
 const SimpleFontData* SegmentedFontData::fontDataForCharacter(uint32_t codepoint, EmojiPolicy emojiPolicy) const
 {
-    for(const auto& font : m_fonts) {
-        if(auto fontData = font.fontDataForCharacter(codepoint, emojiPolicy)) {
+    for(auto& segment : m_segments) {
+        if(!segment.face->contains(codepoint))
+            continue;
+        if(!segment.loaded) {
+            segment.data = segment.face->getFontData(m_description, m_syntheticBold, m_syntheticOblique);
+            segment.loaded = true;
+        }
+
+        if(segment.data == nullptr)
+            continue;
+        if(auto fontData = segment.data->fontDataForCharacter(codepoint, emojiPolicy)) {
             return fontData;
         }
     }

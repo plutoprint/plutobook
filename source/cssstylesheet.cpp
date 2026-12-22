@@ -897,7 +897,7 @@ RefPtr<FontData> CSSStyleSheet::getFontData(const GlobalString& family, const Fo
         }
     }
 
-    return face->getFontData(m_document, description);
+    return face->getFontData(description);
 }
 
 const CSSCounterStyle& CSSStyleSheet::getCounterStyle(const GlobalString& name)
@@ -1094,7 +1094,7 @@ public:
     GlobalString family() const;
     FontSelectionDescription description() const;
 
-    RefPtr<SimpleFontFace> build() const;
+    RefPtr<SimpleFontFace> build(Document* document) const;
 
 private:
     RefPtr<CSSValue> m_src;
@@ -1253,7 +1253,7 @@ static const HeapString& convertStringOrCustomIdent(const CSSValue& value)
     return to<CSSCustomIdentValue>(value).value();
 }
 
-RefPtr<SimpleFontFace> CSSFontFaceBuilder::build() const
+RefPtr<SimpleFontFace> CSSFontFaceBuilder::build(Document* document) const
 {
     if(m_src == nullptr) {
         return nullptr;
@@ -1287,13 +1287,13 @@ RefPtr<SimpleFontFace> CSSFontFaceBuilder::build() const
     sources.reverse();
     if(sources.empty())
         return nullptr;
-    return SimpleFontFace::create(featureSettings(), variationSettings(), unicodeRanges(), std::move(sources));
+    return SimpleFontFace::create(document, featureSettings(), variationSettings(), unicodeRanges(), std::move(sources));
 }
 
 void CSSStyleSheet::addFontFaceRule(CSSFontFaceRule& rule)
 {
     CSSFontFaceBuilder builder(rule.properties());
-    if(auto face = builder.build()) {
+    if(auto face = builder.build(m_document)) {
         const auto family = builder.family();
         const auto description = builder.description();
         auto& fontFace = m_fontFaces[family][description];
