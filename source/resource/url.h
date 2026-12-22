@@ -77,6 +77,12 @@ inline std::string_view Url::withoutFragment() const
     return m_aggregator.get_href().substr(0, components.hash_start);
 }
 
+inline const Url& aboutBlankUrl()
+{
+    static const Url url("about:blank");
+    return url;
+}
+
 inline bool equalsIgnoringFragment(const Url& a, const Url& b)
 {
     return a.withoutFragment() == b.withoutFragment();

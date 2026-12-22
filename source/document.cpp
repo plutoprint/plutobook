@@ -577,18 +577,23 @@ void Element::finishParsingDocument()
     ContainerNode::finishParsingDocument();
 }
 
-static Url createBaseUrl(std::string_view input)
+static Url resolveBaseUrl(std::string_view input)
 {
-    auto baseUrl = ResourceLoader::completeUrl(input);
-    if(baseUrl.isHierarchical())
-        return baseUrl;
-    return Url(baseUrl.protocol());
+    stripLeadingSpaces(input);
+    if(!startswith(input, "data:", CaseMode::Ignore)) {
+        auto baseUrl = ResourceLoader::completeUrl(input);
+        if(baseUrl.isValid() && baseUrl.isHierarchical()) {
+            return baseUrl;
+        }
+    }
+
+    return aboutBlankUrl();
 }
 
 Document::Document(Book* book, std::string_view baseUrl)
     : ContainerNode(this)
     , m_book(book)
-    , m_baseUrl(createBaseUrl(baseUrl))
+    , m_baseUrl(resolveBaseUrl(baseUrl))
     , m_pages(book->heap())
     , m_idCache(book->heap())
     , m_localeCache(book->heap())
