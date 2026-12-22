@@ -350,7 +350,7 @@ Url Element::getUrlAttribute(const GlobalString& name) const
 {
     if(auto attribute = findAttribute(name))
         return document()->completeUrl(attribute->value());
-    return invalidUrl();
+    return Url();
 }
 
 void Element::parseAttribute(const GlobalString& name, const HeapString& value)
@@ -665,7 +665,7 @@ Url Document::completeUrl(std::string_view input) const
 {
     stripLeadingAndTrailingSpaces(input);
     if(input.empty()) {
-        return invalidUrl();
+        return Url();
     }
 
     auto completeUrl = m_baseUrl.complete(input);

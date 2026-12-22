@@ -1323,7 +1323,7 @@ static const CSSRuleList& userAgentRules()
 {
     static CSSRuleList rules = []() {
         static Heap heap(1024 * 96);
-        CSSParserContext context(CSSStyleOrigin::UserAgent, invalidUrl());
+        CSSParserContext context(CSSStyleOrigin::UserAgent);
         CSSParser parser(context, &heap);
         return parser.parseSheet(kUserAgentStyle);
     }();

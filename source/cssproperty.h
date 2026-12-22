@@ -772,9 +772,16 @@ struct is_a<CSSCustomPropertyValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomProperty; }
 };
 
+inline const Url& emptyUrl()
+{
+    static const Url url;
+    return url;
+}
+
 class CSSParserContext {
 public:
-    CSSParserContext(CSSStyleOrigin origin, const Url& baseUrl)
+    CSSParserContext(CSSStyleOrigin origin, Url&& baseUrl) = delete;
+    explicit CSSParserContext(CSSStyleOrigin origin, const Url& baseUrl = emptyUrl())
         : m_origin(origin), m_baseUrl(baseUrl)
     {}
 
