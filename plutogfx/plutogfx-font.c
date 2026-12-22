@@ -20,16 +20,19 @@ static hb_face_t* create_hb_face(hb_blob_t* blob, int index)
         return NULL;
     }
 
+    unsigned int face_index = index & 0xFFFF;
+
     unsigned int length;
     const char* data = hb_blob_get_data(blob, &length);
     if(has_woff_signature(data, length)) {
         uint32_t sfnt_length;
-        uint8_t* sfnt = plutogfx_woff_decode((const uint8_t*)data, length, index & 0xFFFF, &sfnt_length);
+        uint8_t* sfnt = plutogfx_woff_decode((const uint8_t*)data, length, face_index, &sfnt_length);
         hb_blob_destroy(blob);
         if(sfnt == NULL)
             return NULL;
         blob = hb_blob_create((const char*)sfnt, sfnt_length, HB_MEMORY_MODE_READONLY, sfnt, free);
         index &= ~0xFFFF;
+        face_index = 0;
     }
 
     unsigned int num_faces = hb_face_count(blob);
@@ -39,7 +42,7 @@ static hb_face_t* create_hb_face(hb_blob_t* blob, int index)
         return NULL;
     }
 
-    if((index & 0xFFFF) >= num_faces) {
+    if(face_index >= num_faces) {
         plutogfx_set_error_message("font error: invalid face index %d (font has %u faces)", index, num_faces);
         hb_blob_destroy(blob);
         return NULL;
