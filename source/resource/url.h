@@ -30,6 +30,7 @@ public:
     std::string_view query() const { return m_aggregator.get_search(); }
     std::string_view fragment() const { return m_aggregator.get_hash(); }
 
+    std::string_view withoutFragment() const;
     std::string_view base() const;
 
 private:
@@ -68,14 +69,19 @@ inline bool Url::protocolIs(std::string_view protocol) const
     return value == protocol;
 }
 
-inline std::string_view Url::base() const
+inline std::string_view Url::withoutFragment() const
 {
-    if(m_aggregator.has_opaque_path)
-        return m_aggregator.get_protocol();
     const auto& components = m_aggregator.get_components();
     if(components.hash_start == ada::url_components::omitted)
         return m_aggregator.get_href();
     return m_aggregator.get_href().substr(0, components.hash_start);
+}
+
+inline std::string_view Url::base() const
+{
+    if(m_aggregator.has_opaque_path)
+        return m_aggregator.get_protocol();
+    return withoutFragment();
 }
 
 inline std::ostream& operator<<(std::ostream& o, const Url& in) { return o << in.value(); }

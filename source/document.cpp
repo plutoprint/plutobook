@@ -1152,17 +1152,24 @@ Rect Document::pageContentRectAt(uint32_t pageIndex) const
     return Rect(0, pageIndex * m_containerHeight, m_containerWidth, m_containerHeight);
 }
 
+static std::string_view resourceKey(const Url& url)
+{
+    if(url.isHierarchical())
+        return url.withoutFragment();
+    return url.value();
+}
+
 template<typename ResourceType>
 RefPtr<ResourceType> Document::fetchResource(const Url& url)
 {
     if(!url.isValid())
         return nullptr;
-    auto it = m_resourceCache.find(url);
+    const auto key = resourceKey(url);
+    auto it = m_resourceCache.find(key);
     if(it != m_resourceCache.end())
         return to<ResourceType>(it->second);
     auto resource = ResourceType::create(this, url);
-    if(!url.protocolIs("data"))
-        m_resourceCache.emplace(url, resource);
+    m_resourceCache.emplace(m_book->heap()->createString(key), resource);
     if(resource == nullptr)
         std::cerr << "WARNING: " << plutobook_get_error_message() << std::endl;
     return resource;

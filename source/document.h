@@ -306,7 +306,7 @@ struct FontDataDescription;
 
 using DocumentElementMap = std::pmr::multimap<HeapString, Element*, std::less<>>;
 using DocumentLocaleMap = std::pmr::map<GlobalString, std::unique_ptr<LocaleData>>;
-using DocumentResourceMap = std::pmr::map<Url, RefPtr<Resource>>;
+using DocumentResourceMap = std::pmr::map<HeapString, RefPtr<Resource>, std::less<>>;
 using DocumentFontMap = std::pmr::map<FontDescription, RefPtr<Font>>;
 using DocumentRunningStyleMap = std::pmr::map<GlobalString, RefPtr<BoxStyle>>;
 
