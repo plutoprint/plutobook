@@ -160,11 +160,13 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
         }
     }
 
+    Rect paintRect(rect);
     if(clipping) {
         if(clipRect.isEmpty())
             return;
         context.save();
         context.clipRoundedRect(m_box->style()->getBorderRoundedRect(clipRect, true, true));
+        paintRect.intersect(clipRect);
     }
 
     auto compositing = m_opacity < 1.f || m_box->style()->hasBlendMode();
@@ -178,11 +180,11 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
         adjustedOffset.translate(-box.location());
     }
 
-    PaintInfo paintInfo(context, rect);
+    PaintInfo paintInfo(context, paintRect);
     m_box->paintLayerDecorations(paintInfo, adjustedOffset);
     for(auto child : m_children) {
         if(child->zIndex() < 0) {
-            child->paintLayer(rootLayer, context, rect);
+            child->paintLayer(rootLayer, context, paintRect);
         }
     }
 
@@ -192,7 +194,7 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
     m_box->paint(paintInfo, adjustedOffset, PaintPhase::Outlines);
     for(auto child : m_children) {
         if(child->zIndex() >= 0) {
-            child->paintLayer(rootLayer, context, rect);
+            child->paintLayer(rootLayer, context, paintRect);
         }
     }
 
