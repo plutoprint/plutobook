@@ -14,9 +14,15 @@ static bool has_woff_signature(const char* data, unsigned int length)
 
 static hb_face_t* create_hb_face(hb_blob_t* blob, int index)
 {
+    if(index < 0) {
+        plutogfx_set_error_message("font error: invalid face index %d", index);
+        hb_blob_destroy(blob);
+        return NULL;
+    }
+
     unsigned int length;
     const char* data = hb_blob_get_data(blob, &length);
-    if(has_woff_signature(data, length) && index >= 0) {
+    if(has_woff_signature(data, length)) {
         uint32_t sfnt_length;
         uint8_t* sfnt = plutogfx_woff_decode((const uint8_t*)data, length, index & 0xFFFF, &sfnt_length);
         hb_blob_destroy(blob);
@@ -33,7 +39,7 @@ static hb_face_t* create_hb_face(hb_blob_t* blob, int index)
         return NULL;
     }
 
-    if(index < 0 || (index & 0xFFFF) >= num_faces) {
+    if((index & 0xFFFF) >= num_faces) {
         plutogfx_set_error_message("font error: invalid face index %d (font has %u faces)", index, num_faces);
         hb_blob_destroy(blob);
         return NULL;
