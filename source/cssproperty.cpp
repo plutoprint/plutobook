@@ -1242,14 +1242,6 @@ RefPtr<CSSVariableData> CSSCustomPropertyValue::resolve(const BoxStyle* style) c
     return CSSVariableData::create(style->heap(), std::move(tokens));
 }
 
-CSSParserContext::CSSParserContext(const Node* node, CSSStyleOrigin origin, Url baseUrl)
-    : m_inHTMLDocument(node && node->isHTMLDocument())
-    , m_inSVGElement(node && node->isSVGElement())
-    , m_origin(origin)
-    , m_baseUrl(std::move(baseUrl))
-{
-}
-
 RefPtr<CSSVariableReferenceValue> CSSVariableReferenceValue::create(Heap* heap, const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value)
 {
     return adoptPtr(new (heap) CSSVariableReferenceValue(context, id, important, std::move(value)));
@@ -1261,12 +1253,21 @@ CSSPropertyList CSSVariableReferenceValue::resolve(const BoxStyle* style) const
     if(!m_value->substitute(style, tokens))
         tokens.clear();
     CSSTokenStream input(tokens.data(), tokens.size());
-    CSSParser parser(m_context, style->heap());
+    CSSParserContext context(m_origin, m_baseUrl);
+    context.setCaseInsensitiveNames(m_caseInsensitiveNames);
+    context.setAllowUnitlessLengths(m_allowUnitlessLengths);
+    CSSParser parser(context, style->heap());
     return parser.parseSubstitutedValue(input, m_id, m_important);
 }
 
 CSSVariableReferenceValue::CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value)
-    : m_context(context), m_id(id), m_important(important), m_value(std::move(value))
+    : m_baseUrl(context.baseUrl())
+    , m_origin(context.origin())
+    , m_caseInsensitiveNames(context.caseInsensitiveNames())
+    , m_allowUnitlessLengths(context.allowUnitlessLengths())
+    , m_important(important)
+    , m_id(id)
+    , m_value(std::move(value))
 {
 }
 

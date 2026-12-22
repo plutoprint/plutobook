@@ -1039,7 +1039,7 @@ void HTMLLinkElement::finishParsingDocument()
     if(equalsIgnoringCase("stylesheet", rel()) && document()->supportsMedia(type(), media())) {
         auto url = getUrlAttribute(hrefAttr);
         if(auto resource = document()->fetchTextResource(url)) {
-            document()->addAuthorStyleSheet(resource->text(), std::move(url));
+            document()->addAuthorStyleSheet(resource->text(), url);
         }
     }
 

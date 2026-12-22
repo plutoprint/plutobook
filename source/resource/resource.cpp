@@ -483,7 +483,7 @@ Url ResourceLoader::completeUrl(std::string_view input)
 {
     stripLeadingAndTrailingSpaces(input);
     if(input.empty()) {
-        return Url();
+        return invalidUrl();
     }
 
     Url completeUrl(input);
@@ -494,7 +494,7 @@ Url ResourceLoader::completeUrl(std::string_view input)
     std::error_code ec;
     auto abspath = std::filesystem::absolute(input, ec);
     if(ec) {
-        return Url();
+        return invalidUrl();
     }
 
     auto u8string = abspath.u8string();

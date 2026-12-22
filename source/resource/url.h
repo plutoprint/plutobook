@@ -15,7 +15,7 @@ namespace plutobook {
 
 class Url {
 public:
-    explicit Url(bool valid = false);
+    explicit Url(bool valid);
     explicit Url(std::string_view input);
 
     Url complete(std::string_view input) const;
@@ -75,6 +75,12 @@ inline std::string_view Url::withoutFragment() const
     if(components.hash_start == ada::url_components::omitted)
         return m_aggregator.get_href();
     return m_aggregator.get_href().substr(0, components.hash_start);
+}
+
+inline const Url& invalidUrl()
+{
+    static const Url invalid(false);
+    return invalid;
 }
 
 inline bool equalsIgnoringFragment(const Url& a, const Url& b)

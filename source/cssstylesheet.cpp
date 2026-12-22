@@ -932,11 +932,12 @@ std::string CSSStyleSheet::getMarkerText(int value, const GlobalString& listType
     return representation;
 }
 
-void CSSStyleSheet::parseStyle(std::string_view content, CSSStyleOrigin origin, Url baseUrl)
+void CSSStyleSheet::parseStyle(std::string_view content, CSSStyleOrigin origin, const Url& baseUrl)
 {
     if(content.empty())
         return;
-    CSSParserContext context(m_document, origin, std::move(baseUrl));
+    CSSParserContext context(origin, baseUrl);
+    context.setCaseInsensitiveNames(m_document->isHTMLDocument());
     CSSParser parser(context, m_document->heap());
     addRules(parser.parseSheet(content));
 }
@@ -1322,7 +1323,7 @@ static const CSSRuleList& userAgentRules()
 {
     static CSSRuleList rules = []() {
         static Heap heap(1024 * 96);
-        CSSParserContext context(nullptr, CSSStyleOrigin::UserAgent, Url());
+        CSSParserContext context(CSSStyleOrigin::UserAgent, invalidUrl());
         CSSParser parser(context, &heap);
         return parser.parseSheet(kUserAgentStyle);
     }();

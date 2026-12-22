@@ -772,14 +772,17 @@ struct is_a<CSSCustomPropertyValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomProperty; }
 };
 
-class Node;
-
 class CSSParserContext {
 public:
-    CSSParserContext(const Node* node, CSSStyleOrigin origin, Url baseUrl);
+    CSSParserContext(CSSStyleOrigin origin, const Url& baseUrl)
+        : m_origin(origin), m_baseUrl(baseUrl)
+    {}
 
-    bool inHTMLDocument() const { return m_inHTMLDocument; }
-    bool inSVGElement() const { return m_inSVGElement; }
+    bool caseInsensitiveNames() const { return m_caseInsensitiveNames; }
+    bool allowUnitlessLengths() const { return m_allowUnitlessLengths; }
+
+    void setCaseInsensitiveNames(bool value) { m_caseInsensitiveNames = value; }
+    void setAllowUnitlessLengths(bool value) { m_allowUnitlessLengths = value; }
 
     CSSStyleOrigin origin() const { return m_origin; }
     const Url& baseUrl() const { return m_baseUrl; }
@@ -787,17 +790,16 @@ public:
     Url completeUrl(std::string_view url) const { return m_baseUrl.complete(url); }
 
 private:
-    bool m_inHTMLDocument;
-    bool m_inSVGElement;
+    bool m_caseInsensitiveNames = false;
+    bool m_allowUnitlessLengths = false;
     CSSStyleOrigin m_origin;
-    Url m_baseUrl;
+    const Url& m_baseUrl;
 };
 
 class CSSVariableReferenceValue final : public CSSValue {
 public:
     static RefPtr<CSSVariableReferenceValue> create(Heap* heap, const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
 
-    const CSSParserContext& context() const { return m_context; }
     CSSPropertyID id() const { return m_id; }
     bool important() const { return m_important; }
     const RefPtr<CSSVariableData>& value() const { return m_value; }
@@ -807,9 +809,12 @@ public:
 
 private:
     CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
-    CSSParserContext m_context;
-    CSSPropertyID m_id;
+    Url m_baseUrl;
+    CSSStyleOrigin m_origin;
+    bool m_caseInsensitiveNames;
+    bool m_allowUnitlessLengths;
     bool m_important;
+    CSSPropertyID m_id;
     RefPtr<CSSVariableData> m_value;
 };
 

@@ -681,7 +681,7 @@ bool CSSParser::consumeTagSelector(CSSTokenStream& input, CSSCompoundSelector& s
     if(name == starGlo) {
         selector.emplace_front(CSSSimpleSelector::MatchType::Universal);
     } else {
-        if(m_context.inHTMLDocument())
+        if(m_context.caseInsensitiveNames())
             name = name.foldCase();
         selector.emplace_front(CSSSimpleSelector::MatchType::Tag, name);
     }
@@ -723,7 +723,7 @@ bool CSSParser::consumeAttributeSelector(CSSTokenStream& input, CSSCompoundSelec
     if(block->type() != CSSToken::Type::Ident)
         return false;
     GlobalString name(block->data());
-    if(m_context.inHTMLDocument())
+    if(m_context.caseInsensitiveNames())
         name = name.foldCase();
     block.consumeIncludingWhitespace();
     if(block.empty()) {
@@ -1783,7 +1783,7 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool negative, bo
         return nullptr;
     }
 
-    unitless |= m_context.inSVGElement();
+    unitless |= m_context.allowUnitlessLengths();
     while(!stack.empty()) {
         if(stack.back().type() == CSSToken::Type::Delim)
             values.emplace_back(convertCalcDelim(stack.back()));
@@ -1807,7 +1807,7 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool negative, 
     if(value < 0.0 && !negative)
         return nullptr;
     if(input->type() == CSSToken::Type::Number) {
-        if(value && !unitless && !m_context.inSVGElement())
+        if(value && !unitless && !m_context.allowUnitlessLengths())
             return nullptr;
         input.consumeIncludingWhitespace();
         return CSSLengthValue::create(m_heap, value, CSSLengthUnits::None);
@@ -1928,7 +1928,7 @@ RefPtr<CSSValue> CSSParser::consumeAttr(CSSTokenStream& input)
     if(block->type() != CSSToken::Type::Ident)
         return nullptr;
     GlobalString name(block->data());
-    if(m_context.inHTMLDocument()) {
+    if(m_context.caseInsensitiveNames()) {
         name = name.foldCase();
     }
 

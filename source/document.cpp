@@ -350,7 +350,7 @@ Url Element::getUrlAttribute(const GlobalString& name) const
 {
     if(auto attribute = findAttribute(name))
         return document()->completeUrl(attribute->value());
-    return Url();
+    return invalidUrl();
 }
 
 void Element::parseAttribute(const GlobalString& name, const HeapString& value)
@@ -444,7 +444,8 @@ CSSPropertyList Element::inlineStyle()
     const auto& value = getAttribute(styleAttr);
     if(value.empty())
         return CSSPropertyList();
-    CSSParserContext context(this, CSSStyleOrigin::Inline, document()->baseUrl());
+    CSSParserContext context(CSSStyleOrigin::Inline, document()->baseUrl());
+    context.setAllowUnitlessLengths(isSVGElement());
     CSSParser parser(context, document()->heap());
     return parser.parseStyle(value);
 }
@@ -458,7 +459,8 @@ CSSPropertyList Element::presentationAttributeStyle()
 
     if(output.empty())
         return CSSPropertyList();
-    CSSParserContext context(this, CSSStyleOrigin::PresentationAttribute, document()->baseUrl());
+    CSSParserContext context(CSSStyleOrigin::PresentationAttribute, document()->baseUrl());
+    context.setAllowUnitlessLengths(isSVGElement());
     CSSParser parser(context, document()->heap());
     return parser.parseStyle(output);
 }
@@ -663,7 +665,7 @@ Url Document::completeUrl(std::string_view input) const
 {
     stripLeadingAndTrailingSpaces(input);
     if(input.empty()) {
-        return Url();
+        return invalidUrl();
     }
 
     auto completeUrl = m_baseUrl.complete(input);
@@ -891,9 +893,9 @@ RefPtr<BoxStyle> Document::getRunningStyle(const GlobalString& name) const
     return it->second;
 }
 
-void Document::addAuthorStyleSheet(std::string_view content, Url baseUrl)
+void Document::addAuthorStyleSheet(std::string_view content, const Url& baseUrl)
 {
-    m_styleSheet.parseStyle(content, CSSStyleOrigin::Author, std::move(baseUrl));
+    m_styleSheet.parseStyle(content, CSSStyleOrigin::Author, baseUrl);
 }
 
 void Document::addUserStyleSheet(std::string_view content)
@@ -993,7 +995,8 @@ bool Document::supportsMedia(std::string_view type, std::string_view media) cons
             return supportsMediaQuery(CSSMediaQuery::onlyPrint());
         if(equalsIgnoringCase(media, "screen"))
             return supportsMediaQuery(CSSMediaQuery::onlyScreen());
-        CSSParserContext context(this, CSSStyleOrigin::Author, m_baseUrl);
+        CSSParserContext context(CSSStyleOrigin::Author, m_baseUrl);
+        context.setCaseInsensitiveNames(isHTMLDocument());
         CSSParser parser(context, m_book->heap());
         return supportsMediaQueries(parser.parseMediaQueries(media));
     }

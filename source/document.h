@@ -372,7 +372,7 @@ public:
     void addRunningStyle(const GlobalString& name, RefPtr<BoxStyle> style);
     RefPtr<BoxStyle> getRunningStyle(const GlobalString& name) const;
 
-    void addAuthorStyleSheet(std::string_view content, Url baseUrl);
+    void addAuthorStyleSheet(std::string_view content, const Url& baseUrl);
     void addUserStyleSheet(std::string_view content);
 
     void runJavaScript(std::string_view script);
