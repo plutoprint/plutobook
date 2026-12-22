@@ -270,7 +270,7 @@ void Box::paintLinkSource(GraphicsContext& context, const Rect& rect) const
         const auto& baseUrl = element->document()->baseUrl();
         auto completeUrl = element->getUrlAttribute(hrefAttr);
         auto fragmentName = completeUrl.fragment();
-        if(!fragmentName.empty() && baseUrl == completeUrl.base()) {
+        if(!fragmentName.empty() && equalsIgnoringFragment(completeUrl, baseUrl)) {
             context.addLink(fragmentName, rect);
         } else {
             context.addLink(completeUrl.value(), rect);

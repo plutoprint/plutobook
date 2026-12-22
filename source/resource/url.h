@@ -26,12 +26,12 @@ public:
 
     const std::string& value() const { return m_aggregator.get_buffer(); }
 
+    std::string_view protocol() const { return m_aggregator.get_protocol(); }
     std::string_view path() const { return m_aggregator.get_pathname(); }
     std::string_view query() const { return m_aggregator.get_search(); }
     std::string_view fragment() const { return m_aggregator.get_hash(); }
 
     std::string_view withoutFragment() const;
-    std::string_view base() const;
 
 private:
     explicit Url(ada::url_aggregator aggregator);
@@ -77,11 +77,9 @@ inline std::string_view Url::withoutFragment() const
     return m_aggregator.get_href().substr(0, components.hash_start);
 }
 
-inline std::string_view Url::base() const
+inline bool equalsIgnoringFragment(const Url& a, const Url& b)
 {
-    if(m_aggregator.has_opaque_path)
-        return m_aggregator.get_protocol();
-    return withoutFragment();
+    return a.withoutFragment() == b.withoutFragment();
 }
 
 inline std::ostream& operator<<(std::ostream& o, const Url& in) { return o << in.value(); }

@@ -325,7 +325,7 @@ using PageBoxList = std::pmr::vector<std::unique_ptr<PageBox>>;
 
 class Document : public ContainerNode {
 public:
-    Document(Book* book, Url baseUrl);
+    Document(Book* book, std::string_view baseUrl);
     ~Document() override;
 
     bool isDocumentNode() const final { return true; }

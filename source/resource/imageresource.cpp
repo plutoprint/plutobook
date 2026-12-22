@@ -22,7 +22,8 @@ RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(!resource.isNull()) {
-        if(auto image = decode(document->book(), resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding(), url.base())) {
+        if(auto image = decode(document->book(), resource.content(), resource.contentLength(),
+            resource.mimeType(), resource.textEncoding(), url.withoutFragment())) {
             return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
         }
     }
@@ -31,7 +32,8 @@ RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
     return nullptr;
 }
 
-RefPtr<Image> ImageResource::decode(Book* book, const char* data, size_t size, std::string_view mimeType, std::string_view textEncoding, std::string_view baseUrl)
+RefPtr<Image> ImageResource::decode(Book* book, const char* data, size_t size,
+    std::string_view mimeType, std::string_view textEncoding, std::string_view baseUrl)
 {
     if(equalsIgnoringCase(mimeType, "image/svg+xml"))
         return SVGImage::create(book, TextResource::decode(data, size, mimeType, textEncoding), baseUrl);
@@ -195,7 +197,7 @@ BitmapImage::BitmapImage(plutogfx_image_t* image)
 
 RefPtr<SVGImage> SVGImage::create(Book* book, std::string_view content, std::string_view baseUrl)
 {
-    auto document = SVGDocument::create(book, ResourceLoader::completeUrl(baseUrl));
+    auto document = SVGDocument::create(book, baseUrl);
     if(!document->parse(content))
         return nullptr;
     if(!document->rootElement()->isOfType(svgNs, svgTag)) {

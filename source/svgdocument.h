@@ -710,12 +710,12 @@ public:
 
 class SVGDocument final : public XMLDocument {
 public:
-    static std::unique_ptr<SVGDocument> create(Book* book, Url baseUrl);
+    static std::unique_ptr<SVGDocument> create(Book* book, std::string_view baseUrl);
 
     bool isSVGDocument() const final { return true; }
 
 private:
-    SVGDocument(Book* book, Url baseUrl);
+    SVGDocument(Book* book, std::string_view baseUrl);
 };
 
 template<>

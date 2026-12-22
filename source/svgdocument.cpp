@@ -1043,13 +1043,13 @@ void SVGTitleElement::finishParsingDocument()
     SVGElement::finishParsingDocument();
 }
 
-std::unique_ptr<SVGDocument> SVGDocument::create(Book* book, Url baseUrl)
+std::unique_ptr<SVGDocument> SVGDocument::create(Book* book, std::string_view baseUrl)
 {
-    return std::unique_ptr<SVGDocument>(new (book->heap()) SVGDocument(book, std::move(baseUrl)));
+    return std::unique_ptr<SVGDocument>(new (book->heap()) SVGDocument(book, baseUrl));
 }
 
-SVGDocument::SVGDocument(Book* book, Url baseUrl)
-    : XMLDocument(book, std::move(baseUrl))
+SVGDocument::SVGDocument(Book* book, std::string_view baseUrl)
+    : XMLDocument(book, baseUrl)
 {
 }
 

@@ -377,7 +377,7 @@ bool Book::loadUrl(std::string_view url, std::string_view userStyle, std::string
     auto completeUrl = ResourceLoader::completeUrl(url);
     auto resource = ResourceLoader::loadUrl(completeUrl, m_customResourceFetcher);
     if(!resource.isNull() && loadData(resource.content(), resource.contentLength(),
-        resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.base())) {
+        resource.mimeType(), resource.textEncoding(), userStyle, userScript, completeUrl.withoutFragment())) {
         return true;
     }
 
@@ -601,7 +601,7 @@ template<typename DocumentType>
 bool Book::loadDocument(std::string_view content, std::string_view userStyle, std::string_view userScript, std::string_view baseUrl)
 {
     clearContent();
-    m_document = DocumentType::create(this, ResourceLoader::completeUrl(baseUrl));
+    m_document = DocumentType::create(this, baseUrl);
     if(!m_document->parse(content)) {
         clearContent();
         return false;

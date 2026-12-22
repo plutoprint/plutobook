@@ -1093,9 +1093,9 @@ void HTMLBaseElement::finishParsingDocument()
     HTMLElement::finishParsingDocument();
 }
 
-std::unique_ptr<HTMLDocument> HTMLDocument::create(Book* book, Url baseUrl)
+std::unique_ptr<HTMLDocument> HTMLDocument::create(Book* book, std::string_view baseUrl)
 {
-    return std::unique_ptr<HTMLDocument>(new (book->heap()) HTMLDocument(book, std::move(baseUrl)));
+    return std::unique_ptr<HTMLDocument>(new (book->heap()) HTMLDocument(book, baseUrl));
 }
 
 bool HTMLDocument::parse(std::string_view content)
@@ -1103,8 +1103,8 @@ bool HTMLDocument::parse(std::string_view content)
     return HTMLParser(this, content).parse();
 }
 
-HTMLDocument::HTMLDocument(Book* book, Url baseUrl)
-    : Document(book, std::move(baseUrl))
+HTMLDocument::HTMLDocument(Book* book, std::string_view baseUrl)
+    : Document(book, baseUrl)
 {
 }
 

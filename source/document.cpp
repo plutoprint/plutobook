@@ -554,7 +554,7 @@ void Element::finishParsingDocument()
         const auto& baseUrl = document()->baseUrl();
         auto completeUrl = getUrlAttribute(hrefAttr);
         auto fragmentName = completeUrl.fragment();
-        if(!fragmentName.empty() && baseUrl == completeUrl.base()) {
+        if(!fragmentName.empty() && equalsIgnoringFragment(completeUrl, baseUrl)) {
             auto element = document()->getElementById(fragmentName.substr(1));
             if(element) {
                 element->setIsLinkDestination(true);
@@ -575,10 +575,18 @@ void Element::finishParsingDocument()
     ContainerNode::finishParsingDocument();
 }
 
-Document::Document(Book* book, Url baseUrl)
+static Url createBaseUrl(std::string_view input)
+{
+    auto baseUrl = ResourceLoader::completeUrl(input);
+    if(baseUrl.isHierarchical())
+        return baseUrl;
+    return Url(baseUrl.protocol());
+}
+
+Document::Document(Book* book, std::string_view baseUrl)
     : ContainerNode(this)
     , m_book(book)
-    , m_baseUrl(std::move(baseUrl))
+    , m_baseUrl(createBaseUrl(baseUrl))
     , m_pages(book->heap())
     , m_idCache(book->heap())
     , m_localeCache(book->heap())

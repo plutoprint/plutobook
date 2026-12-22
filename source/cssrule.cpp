@@ -530,7 +530,7 @@ static bool matchPseudoClassLocalLinkSelector(const Element* element, const CSSS
     if(matchPseudoClassLinkSelector(element, selector)) {
         const auto& baseUrl = element->document()->baseUrl();
         auto completeUrl = element->getUrlAttribute(hrefAttr);
-        return baseUrl == completeUrl.base();
+        return equalsIgnoringFragment(completeUrl, baseUrl);
     }
 
     return false;

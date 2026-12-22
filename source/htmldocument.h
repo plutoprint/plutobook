@@ -270,13 +270,13 @@ public:
 
 class HTMLDocument final : public Document {
 public:
-    static std::unique_ptr<HTMLDocument> create(Book* book, Url baseUrl);
+    static std::unique_ptr<HTMLDocument> create(Book* book, std::string_view baseUrl);
 
     bool isHTMLDocument() const final { return true; }
     bool parse(std::string_view content) final;
 
 private:
-    HTMLDocument(Book* book, Url baseUrl);
+    HTMLDocument(Book* book, std::string_view baseUrl);
 };
 
 template<>
