@@ -220,6 +220,12 @@ void BoxLayer::paintLayerColumnContents(BoxLayer* rootLayer, GraphicsContext& co
             auto columnRect = row->columnRectAt(columnIndex);
             auto translation = (columnRect.origin() - rowRect.origin()) + row->location() + offset - column.location();
             auto rectangle = rect.translated(-translation);
+            auto top = std::max(rectangle.y, rowRect.y);
+            auto bottom = std::min(rectangle.bottom(), rowRect.bottom());
+            if(top >= bottom)
+                continue;
+            rectangle.y = top;
+            rectangle.h = bottom - top;
 
             context.save();
             context.translate(translation.x, translation.y);
