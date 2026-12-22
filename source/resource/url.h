@@ -73,15 +73,9 @@ inline std::string_view Url::base() const
     if(m_aggregator.has_opaque_path)
         return m_aggregator.get_protocol();
     const auto& components = m_aggregator.get_components();
-
-    auto end = m_aggregator.get_href_size();
-    if(components.search_start != ada::url_components::omitted) {
-        end = components.search_start;
-    } else if(components.hash_start != ada::url_components::omitted) {
-        end = components.hash_start;
-    }
-
-    return m_aggregator.get_href().substr(0, end);
+    if(components.hash_start == ada::url_components::omitted)
+        return m_aggregator.get_href();
+    return m_aggregator.get_href().substr(0, components.hash_start);
 }
 
 inline std::ostream& operator<<(std::ostream& o, const Url& in) { return o << in.value(); }
