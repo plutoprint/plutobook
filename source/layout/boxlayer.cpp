@@ -206,34 +206,34 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
 void BoxLayer::paintLayerColumnContents(BoxLayer* rootLayer, GraphicsContext& context, const Rect& rect, const Point& offset)
 {
     const auto& column = to<MultiColumnFlowBox>(*m_box);
+    auto adjustedOffset = offset - column.location();
     for(auto row = column.firstRow(); row; row = row->nextRow()) {
-        auto clipRect = row->visualOverflowRect();
-        clipRect.translate(row->location() + offset - column.location());
+        auto rowOffset = adjustedOffset + row->location();
+        auto clipRect = row->visualOverflowRect().translated(rowOffset);
         if(clipRect.isEmpty())
             continue;
         context.save();
         context.clipRect(clipRect);
+        row->paintColumnRules(context, adjustedOffset);
 
         const auto columnCount = row->numberOfColumns();
         for(uint32_t columnIndex = 0; columnIndex < columnCount; ++columnIndex) {
             auto rowRect = row->rowRectAt(columnIndex);
-            auto columnRect = row->columnRectAt(columnIndex);
-            auto translation = (columnRect.origin() - rowRect.origin()) + row->location() + offset - column.location();
-            auto rectangle = rect.translated(-translation);
-            auto top = std::max(rectangle.y, rowRect.y);
-            auto bottom = std::min(rectangle.bottom(), rowRect.bottom());
+            auto translation = rowOffset + row->columnRectAt(columnIndex).origin() - rowRect.origin();
+            auto paintRect = rect.translated(-translation);
+            auto top = std::max(paintRect.y, rowRect.y);
+            auto bottom = std::min(paintRect.bottom(), rowRect.bottom());
             if(top >= bottom)
                 continue;
-            rectangle.y = top;
-            rectangle.h = bottom - top;
+            paintRect.y = top;
+            paintRect.h = bottom - top;
 
             context.save();
             context.translate(translation.x, translation.y);
-            paintLayerContents(this, context, rectangle, Point());
+            paintLayerContents(this, context, paintRect, Point());
             context.restore();
         }
 
-        row->paintColumnRules(context, offset - column.location());
         context.restore();
     }
 }

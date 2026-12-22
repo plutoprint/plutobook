@@ -59,16 +59,11 @@ void MultiColumnRowBox::updateOverflowRect()
 {
     BoxFrame::updateOverflowRect();
 
-    auto overflowRect = m_columnFlow->visualOverflowRect();
-
-    auto startColumnRect = columnRectAt(0);
-    auto endColumnRect = columnRectAt(numberOfColumns() - 1);
-
-    auto startColumnOverflowRect = overflowRect.translated(startColumnRect.origin());
-    auto endColumnOverflowRect = overflowRect.translated(endColumnRect.origin());
-
-    addOverflowRect(startColumnRect.y, startColumnRect.bottom(), startColumnOverflowRect.x, startColumnOverflowRect.right());
-    addOverflowRect(endColumnRect.y, endColumnRect.bottom(), endColumnOverflowRect.x, endColumnOverflowRect.right());
+    const auto& overflowRect = m_columnFlow->visualOverflowRect();
+    for(auto columnIndex : {0u, numberOfColumns() - 1}) {
+        auto columnRect = columnRectAt(columnIndex);
+        addOverflowRect(columnRect.y, columnRect.bottom(), columnRect.x + overflowRect.x, columnRect.x + overflowRect.right());
+    }
 }
 
 void MultiColumnRowBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)
@@ -85,30 +80,16 @@ void MultiColumnRowBox::paintColumnRules(GraphicsContext& context, const Point& 
     auto columnRuleColor = containerStyle->columnRuleColor();
     if(columnRuleWidth <= 0.f || columnRuleStyle <= LineStyle::Hidden || !columnRuleColor.isVisible())
         return;
-    auto columnGap = m_columnFlow->columnGap();
-    auto columnWidth = m_columnFlow->columnWidth();
-    auto columnCount = numberOfColumns();
-
     Point adjustedOffset(offset + location());
-    auto columnDirection = style()->direction();
-    auto columnOffset = columnDirection == Direction::Ltr ? 0.f : width();
-    auto ruleOffset = columnDirection == Direction::Ltr ? 0.f : width();
-    auto boxSide = columnDirection == Direction::Ltr ? BoxSideLeft : BoxSideRight;
-    for(uint32_t columnIndex = 0; columnIndex < columnCount; ++columnIndex) {
-        if(columnDirection == Direction::Ltr) {
-            ruleOffset += columnWidth + columnGap / 2.f;
-            columnOffset += columnWidth + columnGap;
-        } else {
-            ruleOffset -= columnWidth + columnGap / 2.f;
-            columnOffset -= columnWidth + columnGap;
-        }
-
-        if(columnIndex < columnCount - 1) {
-            Rect ruleRect(adjustedOffset.x + ruleOffset - columnRuleWidth / 2.f, adjustedOffset.y, columnRuleWidth, height());
-            BorderPainter::paintBoxSide(context, boxSide, columnRuleStyle, columnRuleColor, ruleRect);
-        }
-
-        ruleOffset = columnOffset;
+    auto halfColumnGap = m_columnFlow->columnGap() / 2.f;
+    auto isLeftToRight = style()->isLeftToRightDirection();
+    auto boxSide = isLeftToRight ? BoxSideLeft : BoxSideRight;
+    auto columnCount = numberOfColumns();
+    for(uint32_t columnIndex = 1; columnIndex < columnCount; ++columnIndex) {
+        auto columnRect = columnRectAt(columnIndex);
+        auto ruleOffset = isLeftToRight ? columnRect.x - halfColumnGap : columnRect.right() + halfColumnGap;
+        Rect ruleRect(adjustedOffset.x + ruleOffset - columnRuleWidth / 2.f, adjustedOffset.y, columnRuleWidth, height());
+        BorderPainter::paintBoxSide(context, boxSide, columnRuleStyle, columnRuleColor, ruleRect);
     }
 }
 
