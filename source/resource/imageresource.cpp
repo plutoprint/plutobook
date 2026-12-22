@@ -247,10 +247,7 @@ void SVGImage::computeIntrinsicDimensions(float& intrinsicWidth, float& intrinsi
 
 void SVGImage::setContainerSize(const Size& size)
 {
-    if(m_document->setContainerSize(size.w, size.h)) {
-        plutogfx_picture_destroy(m_picture);
-        m_picture = nullptr;
-    }
+    m_document->setContainerSize(size.w, size.h);
 }
 
 Size SVGImage::size() const
@@ -260,11 +257,14 @@ Size SVGImage::size() const
 
 SVGImage::~SVGImage()
 {
-    plutogfx_picture_destroy(m_picture);
+    for(const auto& [size, picture] : m_pictures) {
+        plutogfx_picture_destroy(picture);
+    }
 }
 
 SVGImage::SVGImage(std::unique_ptr<SVGDocument> document)
     : m_document(std::move(document))
+    , m_pictures(m_document->heap())
 {
     m_document->build();
 }
@@ -278,20 +278,26 @@ SVGSVGElement* SVGImage::rootElement() const
 
 plutogfx_picture_t* SVGImage::picture()
 {
-    if(m_picture == nullptr) {
-        m_document->layout(nullptr);
-
-        plutogfx_rect_t extents;
-        plutogfx_rect_init(&extents, 0, 0, m_document->containerWidth(), m_document->containerHeight());
-
-        auto canvas = plutogfx_recording_canvas_create(&extents);
-        GraphicsContext context(canvas);
-        m_document->render(context, Rect::Infinite);
-        m_picture = plutogfx_recording_canvas_finish(canvas);
-        plutogfx_canvas_destroy(canvas);
+    const auto containerSize = size();
+    for(const auto& [size, picture] : m_pictures) {
+        if(size.w == containerSize.w && size.h == containerSize.h) {
+            return picture;
+        }
     }
 
-    return m_picture;
+    m_document->layout(nullptr);
+
+    plutogfx_rect_t extents;
+    plutogfx_rect_init(&extents, 0, 0, containerSize.w, containerSize.h);
+
+    auto canvas = plutogfx_recording_canvas_create(&extents);
+    GraphicsContext context(canvas);
+    m_document->render(context, Rect::Infinite);
+
+    auto picture = plutogfx_recording_canvas_finish(canvas);
+    plutogfx_canvas_destroy(canvas);
+    m_pictures.emplace_front(containerSize, picture);
+    return picture;
 }
 
 } // namespace plutobook

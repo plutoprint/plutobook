@@ -13,6 +13,7 @@
 #include "geometry.h"
 
 #include <memory>
+#include <forward_list>
 
 namespace plutobook {
 
@@ -90,6 +91,9 @@ struct is_a<BitmapImage> {
 class SVGDocument;
 class SVGSVGElement;
 
+using SizeAndPicture = std::pair<Size, plutogfx_picture_t*>;
+using SizeAndPictureList = std::pmr::forward_list<SizeAndPicture>;
+
 class SVGImage final : public Image {
 public:
     static RefPtr<SVGImage> create(Book* book, std::string_view content, std::string_view baseUrl);
@@ -110,7 +114,7 @@ private:
     SVGSVGElement* rootElement() const;
     plutogfx_picture_t* picture();
     std::unique_ptr<SVGDocument> m_document;
-    plutogfx_picture_t* m_picture = nullptr;
+    SizeAndPictureList m_pictures;
 };
 
 template<>
