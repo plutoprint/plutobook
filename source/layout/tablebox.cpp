@@ -134,25 +134,15 @@ std::optional<float> TableBox::inlineBlockBaseline() const
 
 std::optional<float> TableBox::repeatedHeaderTop(const TableSectionBox* header, const Rect& pageRect, const Point& offset) const
 {
-    if(pageRect.y <= offset.y + header->y())
-        return std::nullopt;
     for(auto section : m_sections) {
-        if(section->isTableHeader() || section->isTableFooter())
-            continue;
         auto sectionTop = offset.y + section->y();
-        if(sectionTop >= pageRect.bottom())
-            break;
         for(auto row : section->rows()) {
             auto rowTop = sectionTop + row->y();
-            if(rowTop + row->height() <= pageRect.y)
-                continue;
-            if(rowTop < pageRect.y || rowTop >= pageRect.bottom())
+            if(rowTop >= pageRect.bottom())
                 return std::nullopt;
-            if(row->isContinuation() || row->rowAbove()->section()->isTableHeader())
-                return std::nullopt;
-            if(isBorderCollapsed())
-                return pageRect.y + row->borderTop();
-            return pageRect.y;
+            if(rowTop >= pageRect.y && row->hasRepeatedTableHeader()) {
+                return rowTop - m_borderVerticalSpacing - header->height();
+            }
         }
     }
 
@@ -1360,6 +1350,7 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
     auto verticalSpacing = table()->borderVerticalSpacing();
     for(size_t rowIndex = 0; rowIndex < m_rows.size(); ++rowIndex) {
         auto rowBox = m_rows[rowIndex];
+        rowBox->setHasRepeatedTableHeader(false);
         if(fragmentainer) {
             if(rowAlwaysBreakBefore(rowBox, fragmentainer))
                 rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
@@ -1370,11 +1361,12 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
             auto fragmentHeight = fragmentainer->fragmentHeightForOffset(rowTop);
             if(fragmentHeight > 0.f) {
                 auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowTop, AssociateWithLatterFragment);
-                if(isNearlyEqual(remainingHeight, fragmentHeight)) {
+                if(fragmentHeight - remainingHeight <= verticalSpacing + kEpsilon) {
                     if(table()->isBorderCollapsed())
                         rowTop += rowBox->borderTop();
                     if(headerHeight && !rowBox->isContinuation() && !rowBox->rowAbove()->section()->isTableHeader()) {
                         rowTop += headerHeight + verticalSpacing;
+                        rowBox->setHasRepeatedTableHeader(true);
                     }
                 }
             }

@@ -215,10 +215,12 @@ public:
     void setIsFlexItem(bool value) { m_isFlexItem = value; }
 
     bool hasColumnFlowBox() const { return m_hasColumnFlowBox; }
+    bool hasRepeatedTableHeader() const { return m_hasRepeatedTableHeader; }
     bool hasTransform() const { return m_hasTransform; }
     bool hasLayer() const { return m_hasLayer; }
 
     void setHasColumnFlowBox(bool value) { m_hasColumnFlowBox = value; }
+    void setHasRepeatedTableHeader(bool value) { m_hasRepeatedTableHeader = value; }
     void setHasTransform(bool value) { m_hasTransform = value; }
     void setHasLayer(bool value) { m_hasLayer = value; }
 
@@ -283,6 +285,7 @@ private:
     bool m_isLastInFlowChild : 1 {false};
     bool m_canContainFixedPositionedBoxes : 1 {false};
     bool m_hasColumnFlowBox : 1 {false};
+    bool m_hasRepeatedTableHeader : 1 {false};
     bool m_hasTransform : 1 {false};
     bool m_hasLayer : 1 {false};
 };
