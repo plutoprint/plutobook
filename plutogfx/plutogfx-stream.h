@@ -25,7 +25,6 @@ void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* 
 uint32_t plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
     const void* data, uint32_t length, int level);
 
-void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const char* value);
 void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float value);
 
 void plutogfx_output_stream_write_pdf_u16_hex(plutogfx_output_stream_t* stream, uint16_t value);

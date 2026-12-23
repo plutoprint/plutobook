@@ -187,11 +187,6 @@ uint32_t plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* strea
     return total;
 }
 
-void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const char* value)
-{
-    plutogfx_output_stream_write(stream, value, strlen(value));
-}
-
 static double power_of_ten(int exponent)
 {
     static const double powers[] = {
@@ -342,6 +337,20 @@ static char* ensure_buffer(plutogfx_output_stream_t* stream, char* buffer, char*
     if(buf + length > buffer + BUFFER_SIZE)
         return flush_buffer(stream, buffer, buf);
     return buf;
+}
+
+static char* append_string(plutogfx_output_stream_t* stream, char* buffer, char* buf, const char* value)
+{
+    const size_t length = strlen(value);
+    if(length > BUFFER_SIZE) {
+        buf = flush_buffer(stream, buffer, buf);
+        plutogfx_output_stream_write(stream, value, length);
+        return buf;
+    }
+
+    buf = ensure_buffer(stream, buffer, buf, length);
+    memcpy(buf, value, length);
+    return buf + length;
 }
 
 void plutogfx_output_stream_write_pdf_text(plutogfx_output_stream_t* stream, const char* value)
@@ -503,13 +512,12 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
             buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
             buf += format_integer(buf, va_arg(args, unsigned int), width);
             break;
-        case 's':
-            buf = flush_buffer(stream, buffer, buf);
-            plutogfx_output_stream_write_string(stream, va_arg(args, const char*));
-            break;
         case 'g':
             buf = ensure_buffer(stream, buffer, buf, MAX_FLOAT_DECIMAL_LENGTH);
             buf += format_float(buf, va_arg(args, double), precision);
+            break;
+        case 's':
+            buf = append_string(stream, buffer, buf, va_arg(args, const char*));
             break;
         default:
             assert(false);
