@@ -2061,7 +2061,8 @@ static int pdf_canvas_write_info(plutogfx_pdf_canvas_t* canvas)
     write_pdf_info_entry(canvas->output, "Creator", canvas->creator);
     write_pdf_info_entry(canvas->output, "Producer", canvas->producer);
     write_pdf_date_entry(canvas->output, "CreationDate", canvas->creation_date);
-    write_pdf_date_entry(canvas->output, "ModDate", canvas->modification_date);
+    if(canvas->modification_date)
+        write_pdf_date_entry(canvas->output, "ModDate", canvas->modification_date);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
     pdf_canvas_end_object(canvas);
     return info;

@@ -533,12 +533,8 @@ bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, u
     canvas.setAuthor(m_author);
     canvas.setKeywords(m_keywords);
     canvas.setCreator(m_creator);
-
-    if(!m_creationDate.isNull())
-        canvas.setCreationDate(m_creationDate);
-    if(!m_modificationDate.isNull()) {
-        canvas.setModificationDate(m_modificationDate);
-    }
+    canvas.setCreationDate(m_creationDate);
+    canvas.setModificationDate(m_modificationDate);
 
     canvas.setCompressionLevel(m_compressionLevel);
     canvas.setImageQuality(m_imageQuality);

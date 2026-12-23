@@ -487,8 +487,8 @@ typedef enum _plutobook_pdf_metadata {
  * Metadata is written when the document is finished, so it can be set at any time before.
  * `PLUTOBOOK_PDF_METADATA_CREATION_DATE` and `PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE` are in
  * ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss. A date with a time can
- * end with "Z" for UTC, or with an offset such as "+01:00". A date that is not set is written as
- * the current time.
+ * end with "Z" for UTC, or with an offset such as "+01:00". A creation date that is not set
+ * is written as the current time.
  *
  * @param canvas A pointer to a PDF canvas.
  * @param meta The metadata field to set.
@@ -740,8 +740,8 @@ PLUTOBOOK_API void plutobook_clear_content(plutobook_t* book);
  *
  * `PLUTOBOOK_PDF_METADATA_CREATION_DATE` and `PLUTOBOOK_PDF_METADATA_MODIFICATION_DATE` are in
  * ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss. A date with a time can
- * end with "Z" for UTC, or with an offset such as "+01:00". A date that is not set is written as
- * the current time.
+ * end with "Z" for UTC, or with an offset such as "+01:00". A creation date that is not set
+ * is written as the current time.
  * All other fields can be any string.
  *
  * @param book A pointer to a `plutobook_t` object.
