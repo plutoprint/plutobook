@@ -417,13 +417,32 @@ void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, cons
 }
 
 #define MAX_INTEGER_LENGTH 32
-#define LENGTH_MODIFIER_LONG 0x100
-#define LENGTH_MODIFIER_LONG_LONG 0x200
+
+static int format_integer(char* buffer, int64_t value, int width)
+{
+    int length = 0;
+    if(value < 0) {
+        buffer[length++] = '-';
+        value = -value;
+    }
+
+    char reversed[MAX_INTEGER_LENGTH];
+    int count = 0;
+    do {
+        reversed[count++] = '0' + value % 10;
+        value /= 10;
+    } while(value != 0);
+
+    while(length + count < width)
+        reversed[count++] = '0';
+    while(count > 0)
+        buffer[length++] = reversed[--count];
+    return length;
+}
 
 void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char* format, va_list args)
 {
     char buffer[BUFFER_SIZE];
-    char format_buffer[32];
 
     char* buf = buffer;
     const char* fmt = format;
@@ -441,72 +460,40 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
             continue;
         }
 
-        const char* format_start = fmt++;
-        while(*fmt >= '0' && *fmt <= '9') {
-            ++fmt;
-        }
-
-        int modifier = 0;
-        if(*fmt == 'l') {
-            modifier = LENGTH_MODIFIER_LONG;
-            ++fmt;
-            if(*fmt == 'l') {
-                modifier = LENGTH_MODIFIER_LONG_LONG;
-                ++fmt;
-            }
-        }
-
-        int format_length = fmt - format_start + 1;
-        assert(format_length < sizeof(format_buffer));
-        memcpy(format_buffer, format_start, format_length);
-        format_buffer[format_length] = '\0';
-
-        int specifier = *fmt | modifier;
         ++fmt;
 
+        int width = 0;
+        if(*fmt == '0') {
+            ++fmt;
+            while(*fmt >= '0' && *fmt <= '9')
+                width = width * 10 + (*fmt++ - '0');
+            assert(*fmt == 'd' || *fmt == 'u');
+            assert(width <= MAX_INTEGER_LENGTH);
+        }
+
+        const char specifier = *fmt++;
         switch(specifier) {
         case '%':
-            assert(format_length == 2);
             buf = ensure_buffer(stream, buffer, buf, 1);
             *buf++ = specifier;
             break;
         case 'c':
-            assert(format_length == 2);
             buf = ensure_buffer(stream, buffer, buf, 1);
             *buf++ = va_arg(args, int);
             break;
         case 'd':
+            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
+            buf += format_integer(buf, va_arg(args, int), width);
+            break;
         case 'u':
-        case 'o':
-        case 'x':
-        case 'X':
             buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
-            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, int));
-            break;
-        case 'd' | LENGTH_MODIFIER_LONG:
-        case 'u' | LENGTH_MODIFIER_LONG:
-        case 'o' | LENGTH_MODIFIER_LONG:
-        case 'x' | LENGTH_MODIFIER_LONG:
-        case 'X' | LENGTH_MODIFIER_LONG:
-            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
-            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, long int));
-            break;
-        case 'd' | LENGTH_MODIFIER_LONG_LONG:
-        case 'u' | LENGTH_MODIFIER_LONG_LONG:
-        case 'o' | LENGTH_MODIFIER_LONG_LONG:
-        case 'x' | LENGTH_MODIFIER_LONG_LONG:
-        case 'X' | LENGTH_MODIFIER_LONG_LONG:
-            buf = ensure_buffer(stream, buffer, buf, MAX_INTEGER_LENGTH);
-            buf += snprintf(buf, MAX_INTEGER_LENGTH, format_buffer, va_arg(args, long long int));
+            buf += format_integer(buf, va_arg(args, unsigned int), width);
             break;
         case 's':
-            assert(format_length == 2);
             buf = flush_buffer(stream, buffer, buf);
             plutogfx_output_stream_write_string(stream, va_arg(args, const char*));
             break;
-        case 'f':
         case 'g':
-            assert(format_length == 2);
             buf = ensure_buffer(stream, buffer, buf, MAX_FLOAT_DECIMAL_LENGTH);
             buf += format_float(buf, va_arg(args, double));
             break;
