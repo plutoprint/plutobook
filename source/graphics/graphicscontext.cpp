@@ -270,14 +270,14 @@ void GraphicsContext::popLayer(float opacity, BlendMode blendMode, plutogfx_pict
 
 void GraphicsContext::addLink(std::string_view url, const Rect& rect)
 {
-    if(!url.empty()) {
+    if(!url.empty() && plutogfx_canvas_get_type(m_canvas) == PLUTOGFX_CANVAS_TYPE_PDF) {
         plutogfx_canvas_add_link(m_canvas, std::string(url).data(), &rect);
     }
 }
 
 void GraphicsContext::addDest(std::string_view name, const Point& location)
 {
-    if(!name.empty()) {
+    if(!name.empty() && plutogfx_canvas_get_type(m_canvas) == PLUTOGFX_CANVAS_TYPE_PDF) {
         plutogfx_canvas_add_dest(m_canvas, std::string(name).data(), &location);
     }
 }
