@@ -8,7 +8,18 @@
 
 #include "fragmentbuilder.h"
 
+#include <cmath>
+
 namespace plutobook {
+
+float FragmentBuilder::nextFragmentBoundary(float offset, FragmentBoundaryRule rule) const
+{
+    auto remainingHeight = fragmentRemainingHeightForOffset(offset, rule);
+    auto boundary = offset + remainingHeight;
+    if(boundary - offset < remainingHeight)
+        boundary = std::nextafter(boundary, boundary + 1.f);
+    return boundary;
+}
 
 float FragmentBuilder::applyForcedFragmentBreak(float offset)
 {
@@ -18,7 +29,7 @@ float FragmentBuilder::applyForcedFragmentBreak(float offset)
         auto rule = AssociateWithFormerFragment;
         if(isAtFragmentFlowStart(offset))
             rule = AssociateWithLatterFragment;
-        offset += fragmentRemainingHeightForOffset(offset, rule);
+        offset = nextFragmentBoundary(offset, rule);
     }
 
     return offset;
@@ -62,7 +73,7 @@ float FragmentBuilder::adjustOffsetInFragmentFlow(float offset, float height, fl
 
     setFragmentBreak(offset, height - remainingHeight);
     if(!isAtFragmentStart && unbreakableHeight > remainingHeight + kEpsilon && unbreakableHeight <= fragmentHeight + kEpsilon)
-        return offset + remainingHeight;
+        return nextFragmentBoundary(offset, AssociateWithLatterFragment);
     return offset;
 }
 

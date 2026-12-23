@@ -1215,7 +1215,7 @@ float BlockFlowBox::collapseMargins(MarginInfo& marginInfo, FragmentBuilder* fra
     if(fragmentainer && top > beforeCollapseTop) {
         auto fragmentHeight = fragmentainer->fragmentHeightForOffset(beforeCollapseTop);
         if(fragmentHeight > 0.f) {
-            auto newTop = std::min(top, beforeCollapseTop + fragmentainer->fragmentRemainingHeightForOffset(beforeCollapseTop, AssociateWithLatterFragment));
+            auto newTop = std::min(top, fragmentainer->nextFragmentBoundary(beforeCollapseTop, AssociateWithLatterFragment));
             setHeight(height() + (newTop - top));
             top = newTop;
         }
@@ -1229,14 +1229,15 @@ void BlockFlowBox::handleBottomOfBlock(MarginInfo& marginInfo, FragmentBuilder* 
     marginInfo.setAtBottomOfBlock(true);
     if(!marginInfo.canCollapseWithMarginBottom() && !marginInfo.canCollapseWithMarginTop()) {
         auto margin = marginInfo.margin();
+        auto newHeight = margin + height();
         if(fragmentainer && margin > 0.f) {
             auto fragmentHeight = fragmentainer->fragmentHeightForOffset(height());
             if(fragmentHeight > 0.f) {
-                margin = std::min(margin, fragmentainer->fragmentRemainingHeightForOffset(height(), AssociateWithFormerFragment));
+                newHeight = std::min(newHeight, fragmentainer->nextFragmentBoundary(height(), AssociateWithFormerFragment));
             }
         }
 
-        setHeight(margin + height());
+        setHeight(newHeight);
     }
 
     if(fragmentainer && bottom > 0.f && height() > top) {
@@ -1244,7 +1245,7 @@ void BlockFlowBox::handleBottomOfBlock(MarginInfo& marginInfo, FragmentBuilder* 
         if(fragmentHeight > 0.f) {
             auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(height(), AssociateWithLatterFragment);
             if(bottom > remainingHeight && remainingHeight < fragmentHeight) {
-                setHeight(height() + remainingHeight);
+                setHeight(fragmentainer->nextFragmentBoundary(height(), AssociateWithLatterFragment));
             }
         }
     }
@@ -1388,7 +1389,7 @@ float BlockFlowBox::estimateVerticalPosition(BoxFrame* child, FragmentBuilder* f
     if(fragmentainer && estimatedTop > height()) {
         auto fragmentHeight = fragmentainer->fragmentHeightForOffset(height());
         if(fragmentHeight > 0.f) {
-            estimatedTop = std::min(estimatedTop, height() + fragmentainer->fragmentRemainingHeightForOffset(height(), AssociateWithLatterFragment));
+            estimatedTop = std::min(estimatedTop, fragmentainer->nextFragmentBoundary(height(), AssociateWithLatterFragment));
         }
     }
 

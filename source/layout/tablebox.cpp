@@ -1421,7 +1421,7 @@ void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHei
                         auto requiredHeight = footerHeight + verticalSpacing + rowBelow->maxHeight();
                         auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowTop, AssociateWithLatterFragment);
                         if(requiredHeight > remainingHeight + kEpsilon && requiredHeight <= fragmentHeight + kEpsilon) {
-                            rowTop += remainingHeight;
+                            rowTop = fragmentainer->nextFragmentBoundary(rowTop, AssociateWithLatterFragment);
                         }
                     }
                 }
