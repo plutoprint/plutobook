@@ -1165,12 +1165,14 @@ static const char* to_pdf_colorspace(plutogfx_colorspace_t colorspace)
     case PLUTOGFX_COLORSPACE_RGB:
         return "DeviceRGB";
     default:
-        return NULL;
+        assert(false);
     }
+
+    return NULL;
 }
 
 static int pdf_canvas_write_jpeg_image(plutogfx_pdf_canvas_t* canvas,
-    const uint8_t* data, uint32_t length, int width, int height, const char* colorspace)
+    const uint8_t* data, uint32_t length, int width, int height, plutogfx_colorspace_t colorspace)
 {
     pdf_stream_object_t image_stream;
     pdf_canvas_begin_stream(canvas, &image_stream, -1, false,
@@ -1181,36 +1183,42 @@ static int pdf_canvas_write_jpeg_image(plutogfx_pdf_canvas_t* canvas,
                             "/ColorSpace /%s\n"
                             "/BitsPerComponent 8\n"
                             "/Filter /DCTDecode\n",
-                            width, height, colorspace);
+                            width, height, to_pdf_colorspace(colorspace));
     pdf_canvas_write_stream_data(canvas, &image_stream, data, length);
     pdf_canvas_end_stream(canvas, &image_stream);
     return image_stream.object;
 }
 
-static int pdf_canvas_write_image_data(plutogfx_pdf_canvas_t* canvas,
-    const uint8_t* data, uint32_t length, int width, int height, const char* colorspace, int smask)
+static int pdf_canvas_write_reduced_quality_image(plutogfx_pdf_canvas_t* canvas, const plutogfx_image_t* image,
+    uint32_t original_length, plutogfx_colorspace_t colorspace)
 {
-    char smask_buf[32];
-    if(smask)
-        snprintf(smask_buf, sizeof(smask_buf), "/SMask %d 0 R\n", smask);
-    pdf_stream_object_t image_stream;
-    pdf_canvas_begin_stream(canvas, &image_stream, -1, true,
-                            "/Type /XObject\n"
-                            "/Subtype /Image\n"
-                            "/Width %d\n"
-                            "/Height %d\n"
-                            "/ColorSpace /%s\n"
-                            "/BitsPerComponent 8\n"
-                            "%s",
-                            width, height, colorspace,
-                            smask ? smask_buf : "");
-    pdf_canvas_write_stream_data(canvas, &image_stream, data, length);
-    pdf_canvas_end_stream(canvas, &image_stream);
-    return image_stream.object;
+    if(canvas->image_quality >= 100) {
+        return 0;
+    }
+
+    int object = 0;
+    plutogfx_output_stream_t* stream = plutogfx_memory_stream_create();
+    if(plutogfx_image_write_to_jpeg_stream(image, stream, canvas->image_quality)) {
+        uint8_t* data;
+        const uint32_t length = plutogfx_memory_stream_get_content(stream, &data);
+        if(length < original_length) {
+            object = pdf_canvas_write_jpeg_image(canvas, data, length, image->width, image->height, colorspace);
+        }
+    }
+
+    plutogfx_output_stream_destroy(stream);
+    return object;
 }
 
 static int pdf_canvas_write_image(plutogfx_pdf_canvas_t* canvas, const plutogfx_image_t* image)
 {
+    if(image->jpeg_data && image->jpeg_colorspace != PLUTOGFX_COLORSPACE_UNKNOWN) {
+        const int object = pdf_canvas_write_reduced_quality_image(canvas, image, image->jpeg_length, image->jpeg_colorspace);
+        if(object == 0)
+            return pdf_canvas_write_jpeg_image(canvas, image->jpeg_data, image->jpeg_length, image->width, image->height, image->jpeg_colorspace);
+        return object;
+    }
+
     const uint8_t* pixels = plutogfx_image_get_pixels(image);
     const int width = plutogfx_image_get_width(image);
     const int height = plutogfx_image_get_height(image);
@@ -1243,9 +1251,50 @@ static int pdf_canvas_write_image(plutogfx_pdf_canvas_t* canvas, const plutogfx_
     }
 
     int smask = 0;
-    if(has_alpha)
-        smask = pdf_canvas_write_image_data(canvas, alpha, count, width, height, "DeviceGray", 0);
-    const int object = pdf_canvas_write_image_data(canvas, rgb, count * 3, width, height, "DeviceRGB", smask);
+    if(has_alpha) {
+        pdf_stream_object_t mask_stream;
+        pdf_canvas_begin_stream(canvas, &mask_stream, -1, true,
+                                "/Type /XObject\n"
+                                "/Subtype /Image\n"
+                                "/Width %d\n"
+                                "/Height %d\n"
+                                "/ColorSpace /DeviceGray\n"
+                                "/BitsPerComponent 8\n",
+                                width, height);
+        pdf_canvas_write_stream_data(canvas, &mask_stream, alpha, count);
+        pdf_canvas_end_stream(canvas, &mask_stream);
+        smask = mask_stream.object;
+    }
+
+    plutogfx_output_stream_t* stream = plutogfx_memory_stream_create();
+    plutogfx_output_stream_write_compressed(stream, rgb, count * 3, canvas->compression_level);
+
+    uint8_t* data;
+    const uint32_t length = plutogfx_memory_stream_get_content(stream, &data);
+
+    int object = 0;
+    if(smask == 0)
+        object = pdf_canvas_write_reduced_quality_image(canvas, image, length, PLUTOGFX_COLORSPACE_RGB);
+    if(object == 0) {
+        char smask_buf[32];
+        if(smask)
+            snprintf(smask_buf, sizeof(smask_buf), "/SMask %d 0 R\n", smask);
+        pdf_stream_object_t image_stream;
+        pdf_canvas_begin_stream(canvas, &image_stream, -1, true,
+                                "/Type /XObject\n"
+                                "/Subtype /Image\n"
+                                "/Width %d\n"
+                                "/Height %d\n"
+                                "/ColorSpace /DeviceRGB\n"
+                                "/BitsPerComponent 8\n"
+                                "%s",
+                                width, height, smask ? smask_buf : "");
+        plutogfx_output_stream_write(canvas->output, data, length);
+        pdf_canvas_end_stream(canvas, &image_stream);
+        object = image_stream.object;
+    }
+
+    plutogfx_output_stream_destroy(stream);
     free(rgb);
     free(alpha);
     return object;
@@ -1259,19 +1308,7 @@ static int pdf_canvas_get_image_object(plutogfx_pdf_canvas_t* canvas, plutogfx_i
         }
     }
 
-    const int width = plutogfx_image_get_width(image);
-    const int height = plutogfx_image_get_height(image);
-
-    int object = 0;
-    if(image->jpeg_data) {
-        const char* colorspace = to_pdf_colorspace(image->jpeg_colorspace);
-        if(colorspace) {
-            object = pdf_canvas_write_jpeg_image(canvas, image->jpeg_data, image->jpeg_length, width, height, colorspace);
-        }
-    }
-
-    if(object == 0)
-        object = pdf_canvas_write_image(canvas, image);
+    const int object = pdf_canvas_write_image(canvas, image);
     plutogfx_array_ensure(&canvas->image_entries, 1);
     pdf_image_entry_t* entry = plutogfx_array_end(&canvas->image_entries);
     entry->image = plutogfx_image_reference(image);

@@ -508,7 +508,7 @@ PLUTOBOOK_API void plutobook_pdf_canvas_set_compression_level(plutobook_canvas_t
  *
  * @param canvas A pointer to a PDF canvas.
  * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
- *                keeps images as they are; lower values re-encode them as JPEG.
+ *                keeps images as they are; lower values re-encode opaque images as JPEG when that is smaller.
  */
 PLUTOBOOK_API void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int quality);
 
@@ -777,7 +777,7 @@ PLUTOBOOK_API int plutobook_get_compression_level(const plutobook_t* book);
  *
  * @param book A pointer to a `plutobook_t` object.
  * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
- *                keeps images as they are; lower values re-encode them as JPEG.
+ *                keeps images as they are; lower values re-encode opaque images as JPEG when that is smaller.
  */
 PLUTOBOOK_API void plutobook_set_image_quality(plutobook_t* book, int quality);
 

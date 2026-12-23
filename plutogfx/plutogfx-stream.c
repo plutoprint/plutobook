@@ -144,7 +144,7 @@ void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* 
     stream->position += length;
 }
 
-int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
+uint32_t plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
     const void* data, uint32_t length, int level)
 {
     assert(level >= -1 && level <= 9);
@@ -166,7 +166,7 @@ int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
     zs.avail_in = (uInt)length;
 
     Bytef buffer[4096];
-    int total = 0;
+    uint32_t total = 0;
     int ret;
 
     do {

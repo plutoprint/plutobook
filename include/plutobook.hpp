@@ -1071,7 +1071,7 @@ public:
      * @brief Sets the quality for images.
      *
      * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
-     *                keeps images as they are; lower values re-encode them as JPEG.
+     *                keeps images as they are; lower values re-encode opaque images as JPEG when that is smaller.
      */
     void setImageQuality(int quality);
 };
@@ -1206,7 +1206,7 @@ public:
      * @brief Sets the quality for images in PDF output.
      *
      * @param quality From 0 (smallest output) to 100 (best quality). 100, the default,
-     *                keeps images as they are; lower values re-encode them as JPEG.
+     *                keeps images as they are; lower values re-encode opaque images as JPEG when that is smaller.
      */
     void setImageQuality(int quality) { m_imageQuality = quality; }
 

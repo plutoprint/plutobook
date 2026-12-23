@@ -375,10 +375,12 @@ bool plutogfx_image_write_to_jpeg_stream(const plutogfx_image_t* image, plutogfx
         return false;
     }
 
+    const int subsamp = image->jpeg_colorspace == PLUTOGFX_COLORSPACE_GRAY ? TJSAMP_GRAY : TJSAMP_420;
+
     unsigned char* jpeg_data = NULL;
     unsigned long jpeg_size = 0;
     if(tjCompress2(tj, image->pixels, image->width, image->stride, image->height, PLUTOGFX_TJPF_ARGB32,
-        &jpeg_data, &jpeg_size, TJSAMP_420, PLUTOGFX_CLAMP(quality, 1, 100), 0) == -1) {
+        &jpeg_data, &jpeg_size, subsamp, PLUTOGFX_CLAMP(quality, 1, 100), 0) == -1) {
         plutogfx_set_error_message("jpeg error: %s", tjGetErrorStr2(tj));
         tjFree(jpeg_data);
         tjDestroy(tj);

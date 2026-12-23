@@ -22,7 +22,7 @@ void plutogfx_output_stream_destroy(plutogfx_output_stream_t* stream);
 bool plutogfx_output_stream_close(plutogfx_output_stream_t* stream);
 
 void plutogfx_output_stream_write(plutogfx_output_stream_t* stream, const void* data, uint32_t length);
-int plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
+uint32_t plutogfx_output_stream_write_compressed(plutogfx_output_stream_t* stream,
     const void* data, uint32_t length, int level);
 
 void plutogfx_output_stream_write_string(plutogfx_output_stream_t* stream, const char* value);
