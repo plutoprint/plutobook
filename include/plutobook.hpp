@@ -1045,18 +1045,18 @@ public:
     void setCreator(const PDFString& creator);
 
     /**
-     * @brief Sets the creation date, or removes it if `creationDate` is null.
+     * @brief Sets the creation date, or uses the current time if `creationDate` is null.
      *
-     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
-     * for UTC or a "+hh:mm" or "-hh:mm" offset.
+     * The date is in ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss.
+     * A date with a time can end with "Z" for UTC, or with an offset such as "+01:00".
      */
     void setCreationDate(const PDFString& creationDate);
 
     /**
-     * @brief Sets the modification date, or removes it if `modificationDate` is null.
+     * @brief Sets the modification date, or uses the current time if `modificationDate` is null.
      *
-     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
-     * for UTC or a "+hh:mm" or "-hh:mm" offset.
+     * The date is in ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss.
+     * A date with a time can end with "Z" for UTC, or with an offset such as "+01:00".
      */
     void setModificationDate(const PDFString& modificationDate);
 
@@ -1165,10 +1165,10 @@ public:
     const PDFString& creator() const { return m_creator; }
 
     /**
-     * @brief Sets the creation date, or unsets it if `creationDate` is null.
+     * @brief Sets the creation date, or uses the current time if `creationDate` is null.
      *
-     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
-     * for UTC or a "+hh:mm" or "-hh:mm" offset.
+     * The date is in ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss.
+     * A date with a time can end with "Z" for UTC, or with an offset such as "+01:00".
      */
     void setCreationDate(PDFString creationDate) { m_creationDate = std::move(creationDate); }
 
@@ -1178,10 +1178,10 @@ public:
     const PDFString& creationDate() const { return m_creationDate; }
 
     /**
-     * @brief Sets the modification date, or unsets it if `modificationDate` is null.
+     * @brief Sets the modification date, or uses the current time if `modificationDate` is null.
      *
-     * The date is in ISO-8601 format, YYYY-MM-DDThh:mm:ss, optionally followed by "Z"
-     * for UTC or a "+hh:mm" or "-hh:mm" offset.
+     * The date is in ISO-8601 format: YYYY-MM-DD, YYYY-MM-DDThh:mm or YYYY-MM-DDThh:mm:ss.
+     * A date with a time can end with "Z" for UTC, or with an offset such as "+01:00".
      */
     void setModificationDate(PDFString modificationDate) { m_modificationDate = std::move(modificationDate); }
 

@@ -650,6 +650,8 @@ void Document::setTitle(std::string title)
 
 void Document::setMetadata(std::string_view name, std::string_view content)
 {
+    stripLeadingAndTrailingSpaces(content);
+
     if(equalsIgnoringCase(name, "author")) {
         if(m_book->author().isNull())
             m_book->setAuthor(content);
@@ -660,8 +662,14 @@ void Document::setMetadata(std::string_view name, std::string_view content)
         if(m_book->keywords().isNull())
             m_book->setKeywords(content);
     } else if(equalsIgnoringCase(name, "generator")) {
-        if(m_book->creator().isNull()) {
+        if(m_book->creator().isNull())
             m_book->setCreator(content);
+    } else if(equalsIgnoringCase(name, "dcterms.created")) {
+        if(m_book->creationDate().isNull())
+            m_book->setCreationDate(content);
+    } else if(equalsIgnoringCase(name, "dcterms.modified")) {
+        if(m_book->modificationDate().isNull()) {
+            m_book->setModificationDate(content);
         }
     }
 }

@@ -9,6 +9,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <time.h>
 
 typedef struct {
     char* name;
@@ -1971,6 +1972,84 @@ static void write_pdf_info_entry(plutogfx_output_stream_t* output, const char* k
     }
 }
 
+static void write_pdf_date(plutogfx_output_stream_t* output, const char* key,
+    int year, int month, int day, int hour, int minute, int second,
+    char offset_sign, int offset_hour, int offset_minute)
+{
+    plutogfx_output_stream_printf(output, "/%s (D:%04d%02d%02d%02d%02d%02d", key, year, month, day, hour, minute, second);
+    if(offset_sign)
+        plutogfx_output_stream_printf(output, "%c%02d'%02d", offset_sign, offset_hour, offset_minute);
+    plutogfx_output_stream_printf(output, ")\n");
+}
+
+static void write_pdf_current_date(plutogfx_output_stream_t* output, const char* key)
+{
+    const time_t now = time(NULL);
+    struct tm local, utc;
+#ifdef _WIN32
+    localtime_s(&local, &now);
+    gmtime_s(&utc, &now);
+#else
+    localtime_r(&now, &local);
+    gmtime_r(&now, &utc);
+#endif
+    utc.tm_isdst = local.tm_isdst;
+
+    const int offset = difftime(now, mktime(&utc)) / 60;
+    write_pdf_date(output, key, local.tm_year + 1900, local.tm_mon + 1, local.tm_mday,
+        local.tm_hour, local.tm_min, local.tm_sec,
+        offset < 0 ? '-' : '+', abs(offset) / 60, abs(offset) % 60);
+}
+
+static void write_pdf_date_entry(plutogfx_output_stream_t* output, const char* key, const char* value)
+{
+    if(value == NULL) {
+        write_pdf_current_date(output, key);
+        return;
+    }
+
+    int index = 0;
+
+    int year, month, day;
+    int hour = 0, minute = 0, second = 0;
+    const int count = sscanf(value, "%4d-%2d-%2d%nT%2d:%2d%n:%2d%n",
+        &year, &month, &day, &index, &hour, &minute, &index, &second, &index);
+    if(index == 0) {
+        return;
+    }
+
+    char offset_sign = 0;
+    int offset_hour = 0, offset_minute = 0;
+    if(count > 4) {
+        if(count == 6 && value[index] == '.') {
+            do {
+                index++;
+            } while(value[index] >= '0' && value[index] <= '9');
+        }
+
+        if(value[index] == 'Z') {
+            offset_sign = '+';
+            index++;
+        } else if(value[index] == '+' || value[index] == '-') {
+            int length = 0;
+            offset_sign = value[index++];
+            if(sscanf(value + index, "%2d:%2d%n", &offset_hour, &offset_minute, &length) != 2)
+                return;
+            index += length;
+        }
+    }
+
+    if(value[index] != '\0')
+        return;
+    if(year < 0 || month < 1 || month > 12 || day < 1 || day > 31
+        || hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59
+        || offset_hour < 0 || offset_hour > 23 || offset_minute < 0 || offset_minute > 59) {
+        return;
+    }
+
+    write_pdf_date(output, key, year, month, day, hour, minute, second, offset_sign, offset_hour, offset_minute);
+}
+
 static int pdf_canvas_write_info(plutogfx_pdf_canvas_t* canvas)
 {
     int info = pdf_canvas_begin_object(canvas, -1);
@@ -1981,8 +2060,8 @@ static int pdf_canvas_write_info(plutogfx_pdf_canvas_t* canvas)
     write_pdf_info_entry(canvas->output, "Keywords", canvas->keywords);
     write_pdf_info_entry(canvas->output, "Creator", canvas->creator);
     write_pdf_info_entry(canvas->output, "Producer", canvas->producer);
-    write_pdf_info_entry(canvas->output, "CreationDate", canvas->creation_date);
-    write_pdf_info_entry(canvas->output, "ModDate", canvas->modification_date);
+    write_pdf_date_entry(canvas->output, "CreationDate", canvas->creation_date);
+    write_pdf_date_entry(canvas->output, "ModDate", canvas->modification_date);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
     pdf_canvas_end_object(canvas);
     return info;
