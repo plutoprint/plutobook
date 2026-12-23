@@ -206,11 +206,13 @@ static double power_of_ten(int exponent)
     return pow(10, exponent);
 }
 
-#define MAX_FLOAT_DECIMAL_LENGTH (2 + 9 - FLT_MIN_10_EXP)
+#define DEFAULT_FLOAT_DIGITS 6
+#define MAX_FLOAT_DIGITS 8
+#define MAX_FLOAT_DECIMAL_LENGTH (2 + MAX_FLOAT_DIGITS - FLT_MIN_10_EXP)
 
-static int format_float(char* buffer, float value)
+static int format_float(char* buffer, float value, int min_digits)
 {
-    static const double log10_2 = 0.3010299956639812;
+    assert(min_digits > 0 && min_digits <= MAX_FLOAT_DIGITS);
 
     int length = 0;
     if(isinf(value))
@@ -225,6 +227,8 @@ static int format_float(char* buffer, float value)
         value = -value;
     }
 
+    static const double log10_2 = 0.3010299956639812;
+
     int binary_exponent;
     frexp(value, &binary_exponent);
     int decimal_exponent = floor(log10_2 * binary_exponent);
@@ -233,7 +237,7 @@ static int format_float(char* buffer, float value)
     }
 
     const int fixed_point_digits = decimal_exponent + 4;
-    const int significant_digits = PLUTOGFX_CLAMP(fixed_point_digits, 6, 8);
+    const int significant_digits = PLUTOGFX_CLAMP(fixed_point_digits, min_digits, MAX_FLOAT_DIGITS);
     int decimal_shift = decimal_exponent - significant_digits + 1;
     long digits = lround(value * power_of_ten(-decimal_shift));
 
@@ -242,7 +246,7 @@ static int format_float(char* buffer, float value)
         ++decimal_shift;
     }
 
-    char reversed[9];
+    char reversed[MAX_FLOAT_DIGITS];
     int count = 0;
     do {
         reversed[count++] = '0' + digits % 10;
@@ -280,7 +284,7 @@ static int format_float(char* buffer, float value)
 void plutogfx_output_stream_write_float(plutogfx_output_stream_t* stream, float value)
 {
     char buffer[MAX_FLOAT_DECIMAL_LENGTH];
-    plutogfx_output_stream_write(stream, buffer, format_float(buffer, value));
+    plutogfx_output_stream_write(stream, buffer, format_float(buffer, value, DEFAULT_FLOAT_DIGITS));
 }
 
 static char* escape_byte(char* buf, char cc)
@@ -420,6 +424,8 @@ void plutogfx_output_stream_write_pdf_uri(plutogfx_output_stream_t* stream, cons
 
 static int format_integer(char* buffer, int64_t value, int width)
 {
+    assert(width <= MAX_INTEGER_LENGTH);
+
     int length = 0;
     if(value < 0) {
         buffer[length++] = '-';
@@ -468,7 +474,15 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
             while(*fmt >= '0' && *fmt <= '9')
                 width = width * 10 + (*fmt++ - '0');
             assert(*fmt == 'd' || *fmt == 'u');
-            assert(width <= MAX_INTEGER_LENGTH);
+        }
+
+        int precision = DEFAULT_FLOAT_DIGITS;
+        if(*fmt == '.') {
+            ++fmt;
+            precision = 0;
+            while(*fmt >= '0' && *fmt <= '9')
+                precision = precision * 10 + (*fmt++ - '0');
+            assert(*fmt == 'g');
         }
 
         const char specifier = *fmt++;
@@ -495,7 +509,7 @@ void plutogfx_output_stream_vprintf(plutogfx_output_stream_t* stream, const char
             break;
         case 'g':
             buf = ensure_buffer(stream, buffer, buf, MAX_FLOAT_DECIMAL_LENGTH);
-            buf += format_float(buf, va_arg(args, double));
+            buf += format_float(buf, va_arg(args, double), precision);
             break;
         default:
             assert(false);

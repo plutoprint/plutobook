@@ -201,7 +201,7 @@ static void write_pdf_matrix(plutogfx_output_stream_t* stream, const plutogfx_ma
         return;
     }
 
-    plutogfx_output_stream_printf(stream, "%g %g %g %g %g %g cm\n",
+    plutogfx_output_stream_printf(stream, "%.8g %.8g %.8g %.8g %g %g cm\n",
                                   matrix->a, matrix->b, matrix->c,
                                   matrix->d, matrix->e, matrix->f);
 }
@@ -871,7 +871,7 @@ static void pdf_canvas_set_solid_paint(plutogfx_pdf_canvas_t* canvas,
     plutogfx_color_t color, float opacity, plutogfx_blend_mode_t blend_mode, bool stroke)
 {
     plutogfx_output_stream_printf(canvas->target->stream,
-                                  "%g %g %g %s\n" ,
+                                  "%.3g %.3g %.3g %s\n",
                                   PLUTOGFX_COLOR_REDF(color), PLUTOGFX_COLOR_GREENF(color), PLUTOGFX_COLOR_BLUEF(color),
                                   stroke ? "RG" : "rg");
     int gstate = pdf_canvas_add_alpha_blend_gstate(canvas, opacity * PLUTOGFX_COLOR_ALPHAF(color), blend_mode, stroke);
@@ -913,9 +913,9 @@ static void write_pdf_gradient_color(plutogfx_output_stream_t* stream,
     plutogfx_color_t color, bool alpha)
 {
     if(alpha) {
-        plutogfx_output_stream_printf(stream, "[%g]", PLUTOGFX_COLOR_ALPHAF(color));
+        plutogfx_output_stream_printf(stream, "[%.3g]", PLUTOGFX_COLOR_ALPHAF(color));
     } else {
-        plutogfx_output_stream_printf(stream, "[%g %g %g]",
+        plutogfx_output_stream_printf(stream, "[%.3g %.3g %.3g]",
                                       PLUTOGFX_COLOR_REDF(color), PLUTOGFX_COLOR_GREENF(color), PLUTOGFX_COLOR_BLUEF(color));
     }
 }
@@ -1057,7 +1057,7 @@ static int pdf_canvas_write_gradient_pattern(plutogfx_pdf_canvas_t* canvas, cons
                                   "<<\n"
                                   "/Type /Pattern\n"
                                   "/PatternType 2\n"
-                                  "/Matrix [%g %g %g %g %g %g]\n"
+                                  "/Matrix [%.8g %.8g %.8g %.8g %g %g]\n"
                                   "/Shading <<\n"
                                   "/ShadingType %d\n"
                                   "/ColorSpace /%s\n",
@@ -1375,7 +1375,7 @@ static void pdf_canvas_set_image_paint(plutogfx_pdf_canvas_t* canvas, const plut
                             "/BBox [0 0 %d %d]\n"
                             "/XStep %g\n"
                             "/YStep %g\n"
-                            "/Matrix [%g %g %g %g %g %g]\n"
+                            "/Matrix [%.8g %.8g %.8g %.8g %g %g]\n"
                             "/Resources << /XObject << /I%d %d 0 R >> >>\n",
                             width, height, step.x, step.y,
                             pattern_matrix.a, pattern_matrix.b, pattern_matrix.c,
@@ -1460,7 +1460,7 @@ static void pdf_canvas_set_picture_paint(plutogfx_pdf_canvas_t* canvas, const pl
                             "/BBox [%g %g %g %g]\n"
                             "/XStep %g\n"
                             "/YStep %g\n"
-                            "/Matrix [%g %g %g %g %g %g]\n"
+                            "/Matrix [%.8g %.8g %.8g %.8g %g %g]\n"
                             "/Resources << /XObject << /X%d %d 0 R >> >>\n",
                             extents.x, extents.y, extents.x + extents.w, extents.y + extents.h,
                             step.x, step.y,
