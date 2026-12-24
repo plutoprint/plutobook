@@ -511,6 +511,13 @@ bool Book::writeToPdf(OutputStream& output, uint32_t pageStart, uint32_t pageEnd
     return writeToPdf(stream_write_func, &output, pageStart, pageEnd, pageStep);
 }
 
+static bool isPageInRange(uint32_t pageNum, uint32_t pageStart, uint32_t pageEnd)
+{
+    if(pageStart <= pageEnd)
+        return pageNum >= pageStart && pageNum <= pageEnd;
+    return pageNum >= pageEnd && pageNum <= pageStart;
+}
+
 bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, uint32_t pageStart, uint32_t pageEnd, int pageStep) const
 {
     if(pageStep == 0) {
@@ -539,7 +546,7 @@ bool Book::writeToPdf(plutobook_stream_write_func_t write_func, void* closure, u
     canvas.setCompressionLevel(m_compressionLevel);
     canvas.setImageQuality(m_imageQuality);
 
-    for(auto pageNum = pageStart; pageStep > 0 ? pageNum <= pageEnd : pageNum >= pageEnd; pageNum += pageStep) {
+    for(auto pageNum = pageStart; isPageInRange(pageNum, pageStart, pageEnd); pageNum += pageStep) {
         canvas.beginPage(pageSizeAt(pageNum - 1));
         renderPage(canvas, pageNum - 1);
         canvas.endPage();
