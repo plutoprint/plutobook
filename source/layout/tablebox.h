@@ -45,8 +45,12 @@ public:
     std::optional<float> lastLineBaseline() const final;
     std::optional<float> inlineBlockBaseline() const final;
 
-    std::optional<float> repeatedHeaderTop(const TableSectionBox* header, const Rect& pageRect, const Point& offset) const;
-    std::optional<float> repeatedFooterTop(const TableSectionBox* footer, const Rect& pageRect, const Point& offset) const;
+    float repeatedSectionHeight(const TableSectionBox* section) const;
+    float repeatedHeaderHeight() const;
+    float repeatedFooterHeight() const;
+
+    std::optional<float> repeatedHeaderTop(const Rect& pageRect, const Point& offset) const;
+    std::optional<float> repeatedFooterTop(const Rect& pageRect, const Point& offset) const;
 
     float unbreakableHeight(const FragmentBuilder* fragmentainer) const final;
 
@@ -76,11 +80,13 @@ public:
     float availableHorizontalSpace() const;
 
     void layoutCaption(TableCaptionBox* caption, FragmentBuilder* fragmentainer);
+    void layoutSections(FragmentBuilder* fragmentainer, float tableHeight);
     void layout(FragmentBuilder* fragmentainer) final;
     void build() final;
 
     void paintDecorations(const PaintInfo& info, const Point& offset) final;
     void paintContents(const PaintInfo& info, const Point& offset, PaintPhase phase) final;
+    void paintRepeatedSection(TableSectionBox* section, float sectionTop, const PaintInfo& info, const Point& offset, PaintPhase phase) const;
 
     const char* name() const final { return "TableBox"; }
 
@@ -186,7 +192,8 @@ public:
     void distributeExcessHeightToRows(float distributableHeight);
     void updateRowMaxHeights();
 
-    void layoutRows(FragmentBuilder* fragmentainer, float headerHeight, float footerHeight);
+    void layoutRows(FragmentBuilder* fragmentainer);
+    void stretchSpanningCells();
     void layout(FragmentBuilder* fragmentainer) final;
     void build() final;
 
@@ -255,6 +262,8 @@ public:
 
     TableRowBox* rowAbove() const;
     TableRowBox* rowBelow() const;
+
+    void layoutCells(FragmentBuilder* fragmentainer);
 
     TableSectionBox* section() const;
     TableBox* table() const { return section()->table(); }

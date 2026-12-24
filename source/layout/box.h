@@ -214,6 +214,12 @@ public:
     void setIsSelectItem(bool value) { m_isSelectItem = value; }
     void setIsFlexItem(bool value) { m_isFlexItem = value; }
 
+    bool canRepeatTableHeader() const { return m_canRepeatTableHeader; }
+    bool canRepeatTableFooter() const { return m_canRepeatTableFooter; }
+
+    void setCanRepeatTableHeader(bool value) { m_canRepeatTableHeader = value; }
+    void setCanRepeatTableFooter(bool value) { m_canRepeatTableFooter = value; }
+
     bool hasColumnFlowBox() const { return m_hasColumnFlowBox; }
     bool hasRepeatedTableHeader() const { return m_hasRepeatedTableHeader; }
     bool hasTransform() const { return m_hasTransform; }
@@ -284,6 +290,8 @@ private:
     bool m_isFirstInFlowChild : 1 {false};
     bool m_isLastInFlowChild : 1 {false};
     bool m_canContainFixedPositionedBoxes : 1 {false};
+    bool m_canRepeatTableHeader : 1 {false};
+    bool m_canRepeatTableFooter : 1 {false};
     bool m_hasColumnFlowBox : 1 {false};
     bool m_hasRepeatedTableHeader : 1 {false};
     bool m_hasTransform : 1 {false};

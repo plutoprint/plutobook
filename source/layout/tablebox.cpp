@@ -132,8 +132,28 @@ std::optional<float> TableBox::inlineBlockBaseline() const
     return firstLineBaseline();
 }
 
-std::optional<float> TableBox::repeatedHeaderTop(const TableSectionBox* header, const Rect& pageRect, const Point& offset) const
+float TableBox::repeatedSectionHeight(const TableSectionBox* section) const
 {
+    if(section && isPaginatedTable())
+        return section->height();
+    return 0.f;
+}
+
+float TableBox::repeatedHeaderHeight() const
+{
+    return repeatedSectionHeight(headerSection());
+}
+
+float TableBox::repeatedFooterHeight() const
+{
+    return repeatedSectionHeight(footerSection());
+}
+
+std::optional<float> TableBox::repeatedHeaderTop(const Rect& pageRect, const Point& offset) const
+{
+    auto headerHeight = repeatedHeaderHeight();
+    if(headerHeight == 0.f)
+        return std::nullopt;
     for(auto section : m_sections) {
         auto sectionTop = offset.y + section->y();
         for(auto row : section->rows()) {
@@ -141,7 +161,7 @@ std::optional<float> TableBox::repeatedHeaderTop(const TableSectionBox* header, 
             if(rowTop >= pageRect.bottom())
                 return std::nullopt;
             if(rowTop >= pageRect.y && row->hasRepeatedTableHeader()) {
-                return rowTop - m_borderVerticalSpacing - header->height();
+                return rowTop - m_borderVerticalSpacing - headerHeight;
             }
         }
     }
@@ -149,13 +169,12 @@ std::optional<float> TableBox::repeatedHeaderTop(const TableSectionBox* header, 
     return std::nullopt;
 }
 
-std::optional<float> TableBox::repeatedFooterTop(const TableSectionBox* footer, const Rect& pageRect, const Point& offset) const
+std::optional<float> TableBox::repeatedFooterTop(const Rect& pageRect, const Point& offset) const
 {
-    if(pageRect.bottom() >= offset.y + footer->y())
+    auto footerHeight = repeatedFooterHeight();
+    if(footerHeight == 0.f)
         return std::nullopt;
     for(auto section : m_sections | std::views::reverse) {
-        if(section->isTableHeader() || section->isTableFooter())
-            continue;
         auto sectionTop = offset.y + section->y();
         if(sectionTop >= pageRect.bottom())
             continue;
@@ -163,11 +182,10 @@ std::optional<float> TableBox::repeatedFooterTop(const TableSectionBox* footer, 
             auto rowTop = sectionTop + row->y();
             if(rowTop >= pageRect.bottom())
                 continue;
-            auto footerTop = rowTop + row->height() + m_borderVerticalSpacing;
-            if(footerTop <= pageRect.y || footerTop + footer->height() > pageRect.bottom())
+            if(!row->canRepeatTableFooter())
                 return std::nullopt;
-            auto rowBelow = row->rowBelow();
-            if(rowBelow->isContinuation() || rowBelow->section()->isTableFooter())
+            auto footerTop = rowTop + row->height() + m_borderVerticalSpacing;
+            if(footerTop <= pageRect.y || footerTop + footerHeight > pageRect.bottom())
                 return std::nullopt;
             return footerTop;
         }
@@ -197,12 +215,8 @@ float TableBox::unbreakableHeight(const FragmentBuilder* fragmentainer) const
         }
 
         auto unbreakableHeight = section->unbreakableHeight(fragmentainer) + m_borderVerticalSpacing;
-        if(isPaginatedTable() && !section->isTableFooter()) {
-            if(auto footer = footerSection()) {
-                unbreakableHeight += footer->height();
-            }
-        }
-
+        if(!section->isTableFooter())
+            unbreakableHeight += repeatedFooterHeight();
         return leadingHeight + unbreakableHeight;
     }
 
@@ -311,6 +325,63 @@ void TableBox::layoutCaption(TableCaptionBox* caption, FragmentBuilder* fragment
     }
 }
 
+void TableBox::layoutSections(FragmentBuilder* fragmentainer, float tableHeight)
+{
+    size_t sectionCount = 0;
+    size_t bodySectionCount = 0;
+    float totalSectionHeight = 0.f;
+    float totalBodySectionHeight = 0.f;
+    for(auto section : m_sections) {
+        section->layout(nullptr);
+        totalSectionHeight += section->height();
+        ++sectionCount;
+        if(!section->isTableHeader() && !section->isTableFooter()) {
+            totalBodySectionHeight += section->height();
+            ++bodySectionCount;
+        }
+    }
+
+    auto hasBodySections = bodySectionCount > 0;
+    auto distributableSectionCount = hasBodySections ? bodySectionCount : sectionCount;
+    auto distributableSectionHeight = hasBodySections ? totalBodySectionHeight : totalSectionHeight;
+    auto distributableTableHeight = tableHeight - totalSectionHeight - m_borderVerticalSpacing * (sectionCount + 1);
+    for(auto section : m_sections) {
+        if(distributableTableHeight > 0.f && !(hasBodySections && (section->isTableHeader() || section->isTableFooter()))) {
+            if(distributableSectionHeight > 0.f) {
+                section->distributeExcessHeightToRows(distributableTableHeight * section->height() / distributableSectionHeight);
+            } else {
+                section->distributeExcessHeightToRows(distributableTableHeight / distributableSectionCount);
+            }
+        }
+
+        section->updateRowMaxHeights();
+    }
+
+    auto sectionTop = height() + m_borderVerticalSpacing;
+    for(auto section : m_sections) {
+        if(fragmentainer) {
+            sectionTop = fragmentainer->applyFragmentBreakBefore(section, sectionTop);
+            sectionTop = fragmentainer->applyFragmentBreakInside(section, sectionTop);
+            fragmentainer->enterFragment(sectionTop);
+        }
+
+        section->setY(sectionTop);
+        section->setX(borderAndPaddingLeft() + m_borderHorizontalSpacing);
+        section->layoutRows(fragmentainer);
+        section->updateOverflowRect();
+        if(fragmentainer) {
+            fragmentainer->leaveFragment(sectionTop);
+        }
+
+        sectionTop += section->height() + m_borderVerticalSpacing;
+        if(fragmentainer) {
+            sectionTop = fragmentainer->applyFragmentBreakAfter(section, sectionTop);
+        }
+    }
+
+    setHeight(sectionTop);
+}
+
 void TableBox::layout(FragmentBuilder* fragmentainer)
 {
     updateWidth();
@@ -351,69 +422,7 @@ void TableBox::layout(FragmentBuilder* fragmentainer)
             }
         }
 
-        size_t sectionCount = 0;
-        size_t bodySectionCount = 0;
-        float totalSectionHeight = 0.f;
-        float totalBodySectionHeight = 0.f;
-        for(auto section : m_sections) {
-            section->layout(nullptr);
-            totalSectionHeight += section->height();
-            ++sectionCount;
-            if(!section->isTableHeader() && !section->isTableFooter()) {
-                totalBodySectionHeight += section->height();
-                ++bodySectionCount;
-            }
-        }
-
-        auto hasBodySections = bodySectionCount > 0;
-        auto distributableSectionCount = hasBodySections ? bodySectionCount : sectionCount;
-        auto distributableSectionHeight = hasBodySections ? totalBodySectionHeight : totalSectionHeight;
-        auto distributableTableHeight = tableHeight - totalSectionHeight - m_borderVerticalSpacing * (sectionCount + 1);
-        for(auto section : m_sections) {
-            if(distributableTableHeight > 0.f && !(hasBodySections && (section->isTableHeader() || section->isTableFooter()))) {
-                if(distributableSectionHeight > 0.f) {
-                    section->distributeExcessHeightToRows(distributableTableHeight * section->height() / distributableSectionHeight);
-                } else {
-                    section->distributeExcessHeightToRows(distributableTableHeight / distributableSectionCount);
-                }
-            }
-
-            section->updateRowMaxHeights();
-        }
-
-        const auto* header = headerSection();
-        const auto* footer = footerSection();
-
-        auto sectionTop = height() + m_borderVerticalSpacing;
-        for(auto section : m_sections) {
-            if(fragmentainer) {
-                sectionTop = fragmentainer->applyFragmentBreakBefore(section, sectionTop);
-                sectionTop = fragmentainer->applyFragmentBreakInside(section, sectionTop);
-                fragmentainer->enterFragment(sectionTop);
-            }
-
-            float headerHeight = 0;
-            float footerHeight = 0;
-            if(isPaginatedTable() && !section->isTableHeader() && !section->isTableFooter()) {
-                if(header) headerHeight = header->height();
-                if(footer) footerHeight = footer->height();
-            }
-
-            section->setY(sectionTop);
-            section->setX(borderAndPaddingLeft() + m_borderHorizontalSpacing);
-            section->layoutRows(fragmentainer, headerHeight, footerHeight);
-            section->updateOverflowRect();
-            if(fragmentainer) {
-                fragmentainer->leaveFragment(sectionTop);
-            }
-
-            sectionTop += section->height() + m_borderVerticalSpacing;
-            if(fragmentainer) {
-                sectionTop = fragmentainer->applyFragmentBreakAfter(section, sectionTop);
-            }
-        }
-
-        setHeight(sectionTop);
+        layoutSections(fragmentainer, tableHeight);
     }
 
     setHeight(height() + borderAndPaddingBottom());
@@ -515,6 +524,22 @@ void TableBox::build()
         }
     }
 
+    if(footerSection || headerSection) {
+        TableRowBox* prevRow = nullptr;
+        for(auto section : m_sections) {
+            if(section->isTableHeader() || section->isTableFooter())
+                continue;
+            for(auto row : section->rows()) {
+                if(prevRow && !row->isContinuation()) {
+                    prevRow->setCanRepeatTableFooter(footerSection != nullptr);
+                    row->setCanRepeatTableHeader(headerSection != nullptr);
+                }
+
+                prevRow = row;
+            }
+        }
+    }
+
     if(auto caption = topCaption()) {
         caption->setIsFirstInFlowChild(true);
     } else if(auto section = topSection()) {
@@ -548,6 +573,17 @@ void TableBox::paintDecorations(const PaintInfo& info, const Point& offset)
     }
 }
 
+void TableBox::paintRepeatedSection(TableSectionBox* section, float sectionTop, const PaintInfo& info, const Point& offset, PaintPhase phase) const
+{
+    Point sectionOffset(offset.x, sectionTop - section->y());
+    section->paint(info, sectionOffset, phase);
+    if(phase == PaintPhase::Decorations && m_collapsedBorderEdges && isBorderCollapsed()) {
+        for(const auto& edge : *m_collapsedBorderEdges) {
+            section->paintCollapsedBorders(info, sectionOffset, edge);
+        }
+    }
+}
+
 void TableBox::paintContents(const PaintInfo& info, const Point& offset, PaintPhase phase)
 {
     for(auto caption : m_captions) {
@@ -562,23 +598,11 @@ void TableBox::paintContents(const PaintInfo& info, const Point& offset, PaintPh
         }
     }
 
-    auto shouldPaintCollapsedBorders = phase == PaintPhase::Decorations && m_collapsedBorderEdges && isBorderCollapsed();
-    if(isPaginatedTable()) {
-        if(auto footer = footerSection()) {
-            const auto& pageRect = info.rect();
-            if(auto footerTop = repeatedFooterTop(footer, pageRect, offset)) {
-                Point footerOffset(offset.x, footerTop.value() - footer->y());
-                footer->paint(info, footerOffset, phase);
-                if(shouldPaintCollapsedBorders) {
-                    for(const auto& edge : *m_collapsedBorderEdges) {
-                        footer->paintCollapsedBorders(info, footerOffset, edge);
-                    }
-                }
-            }
-        }
+    if(auto footerTop = repeatedFooterTop(info.rect(), offset)) {
+        paintRepeatedSection(footerSection(), footerTop.value(), info, offset, phase);
     }
 
-    if(shouldPaintCollapsedBorders) {
+    if(phase == PaintPhase::Decorations && m_collapsedBorderEdges && isBorderCollapsed()) {
         for(const auto& edge : *m_collapsedBorderEdges) {
             for(auto section : m_sections | std::views::reverse) {
                 section->paintCollapsedBorders(info, offset, edge);
@@ -586,19 +610,8 @@ void TableBox::paintContents(const PaintInfo& info, const Point& offset, PaintPh
         }
     }
 
-    if(isPaginatedTable()) {
-        if(auto header = headerSection()) {
-            const auto& pageRect = info.rect();
-            if(auto headerTop = repeatedHeaderTop(header, pageRect, offset)) {
-                Point headerOffset(offset.x, headerTop.value() - header->y());
-                header->paint(info, headerOffset, phase);
-                if(shouldPaintCollapsedBorders) {
-                    for(const auto& edge : *m_collapsedBorderEdges) {
-                        header->paintCollapsedBorders(info, headerOffset, edge);
-                    }
-                }
-            }
-        }
+    if(auto headerTop = repeatedHeaderTop(info.rect(), offset)) {
+        paintRepeatedSection(headerSection(), headerTop.value(), info, offset, phase);
     }
 }
 
@@ -1344,102 +1357,94 @@ static bool rowAlwaysBreakAfter(const TableRowBox* rowBox, const FragmentBuilder
     return false;
 }
 
-void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer, float headerHeight, float footerHeight)
+static float applyBreakBeforeRow(TableRowBox* rowBox, float rowTop, FragmentBuilder* fragmentainer)
 {
-    float rowTop = 0;
+    if(rowAlwaysBreakBefore(rowBox, fragmentainer))
+        rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
+    const auto* table = rowBox->table();
+    auto verticalSpacing = table->borderVerticalSpacing();
+    auto rowHeight = rowBox->maxHeight() + verticalSpacing;
+    auto unbreakableHeight = rowBox->unbreakableHeight(fragmentainer) + verticalSpacing;
+    rowTop = fragmentainer->adjustOffsetInFragmentFlow(rowTop, rowHeight, unbreakableHeight);
+
+    rowBox->setHasRepeatedTableHeader(false);
+    auto fragmentHeight = fragmentainer->fragmentHeightForOffset(rowTop);
+    if(fragmentHeight <= 0.f)
+        return rowTop;
+    auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowTop, AssociateWithLatterFragment);
+    if(fragmentHeight - remainingHeight > verticalSpacing + kEpsilon)
+        return rowTop;
+    if(table->isBorderCollapsed())
+        rowTop += rowBox->borderTop();
+    auto headerHeight = table->repeatedHeaderHeight();
+    if(headerHeight > 0.f && rowBox->canRepeatTableHeader()) {
+        rowTop += headerHeight + verticalSpacing;
+        rowBox->setHasRepeatedTableHeader(true);
+    }
+
+    return rowTop;
+}
+
+static float applyBreakAfterRow(const TableRowBox* rowBox, float rowBottom, FragmentBuilder* fragmentainer)
+{
+    const auto* table = rowBox->table();
+    auto footerHeight = table->repeatedFooterHeight();
+    if(footerHeight > 0.f && rowBox->canRepeatTableFooter()) {
+        auto requiredHeight = footerHeight + table->borderVerticalSpacing() + rowBox->rowBelow()->maxHeight();
+        auto fragmentHeight = fragmentainer->fragmentHeightForOffset(rowBottom);
+        auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowBottom, AssociateWithLatterFragment);
+        if(requiredHeight > remainingHeight + kEpsilon && requiredHeight <= fragmentHeight + kEpsilon) {
+            rowBottom = fragmentainer->nextFragmentBoundary(rowBottom, AssociateWithLatterFragment);
+        }
+    }
+
+    if(rowAlwaysBreakAfter(rowBox, fragmentainer))
+        rowBottom = fragmentainer->applyForcedFragmentBreak(rowBottom);
+    return rowBottom;
+}
+
+void TableSectionBox::layoutRows(FragmentBuilder* fragmentainer)
+{
+    float rowTop = 0.f;
     auto verticalSpacing = table()->borderVerticalSpacing();
-    for(size_t rowIndex = 0; rowIndex < m_rows.size(); ++rowIndex) {
-        auto rowBox = m_rows[rowIndex];
-        rowBox->setHasRepeatedTableHeader(false);
+    for(auto rowBox : m_rows) {
         if(fragmentainer) {
-            if(rowAlwaysBreakBefore(rowBox, fragmentainer))
-                rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
-            auto rowHeight = rowBox->maxHeight() + verticalSpacing;
-            auto unbreakableHeight = rowBox->unbreakableHeight(fragmentainer) + verticalSpacing;
-            rowTop = fragmentainer->adjustOffsetInFragmentFlow(rowTop, rowHeight, unbreakableHeight);
-
-            auto fragmentHeight = fragmentainer->fragmentHeightForOffset(rowTop);
-            if(fragmentHeight > 0.f) {
-                auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowTop, AssociateWithLatterFragment);
-                if(fragmentHeight - remainingHeight <= verticalSpacing + kEpsilon) {
-                    if(table()->isBorderCollapsed())
-                        rowTop += rowBox->borderTop();
-                    if(headerHeight && !rowBox->isContinuation() && !rowBox->rowAbove()->section()->isTableHeader()) {
-                        rowTop += headerHeight + verticalSpacing;
-                        rowBox->setHasRepeatedTableHeader(true);
-                    }
-                }
-            }
-
+            rowTop = applyBreakBeforeRow(rowBox, rowTop, fragmentainer);
             fragmentainer->enterFragment(rowTop);
         }
 
         rowBox->setX(0.f);
         rowBox->setY(rowTop);
-        float rowHeightIncreaseForFragmentation = 0;
-        for(const auto& cell : rowBox->cells()) {
-            if(!cell.isPrimary())
-                continue;
-            cell->setY(0.f);
-            cell->layout(fragmentainer);
-            if(fragmentainer && cell->height() > cell->overrideHeight()) {
-                rowHeightIncreaseForFragmentation = std::max(rowHeightIncreaseForFragmentation, cell->height() - cell->overrideHeight());
-                cell->setHeight(cell->overrideHeight());
-            }
-        }
-
+        rowBox->layoutCells(fragmentainer);
+        rowBox->updateOverflowRect();
         if(fragmentainer) {
             fragmentainer->leaveFragment(rowTop);
-            if(rowHeightIncreaseForFragmentation > 0) {
-                rowBox->setHeight(rowHeightIncreaseForFragmentation + rowBox->height());
-                rowBox->setMaxHeight(rowHeightIncreaseForFragmentation + rowBox->maxHeight());
-                for(const auto& cell : rowBox->cells()) {
-                    if(cell.isPrimary()) {
-                        cell->setHeight(rowHeightIncreaseForFragmentation + cell->height());
-                        cell->updateOverflowRect();
-                    }
-                }
-            }
         }
 
-        rowBox->updateOverflowRect();
         rowTop += rowBox->height() + verticalSpacing;
         if(fragmentainer) {
-            if(footerHeight) {
-                auto rowBelow = rowBox->rowBelow();
-                if(!rowBelow->isContinuation() && !rowBelow->section()->isTableFooter()) {
-                    auto fragmentHeight = fragmentainer->fragmentHeightForOffset(rowTop);
-                    if(fragmentHeight > 0.f) {
-                        auto requiredHeight = footerHeight + verticalSpacing + rowBelow->maxHeight();
-                        auto remainingHeight = fragmentainer->fragmentRemainingHeightForOffset(rowTop, AssociateWithLatterFragment);
-                        if(requiredHeight > remainingHeight + kEpsilon && requiredHeight <= fragmentHeight + kEpsilon) {
-                            rowTop = fragmentainer->nextFragmentBoundary(rowTop, AssociateWithLatterFragment);
-                        }
-                    }
-                }
-            }
-
-            if(rowAlwaysBreakAfter(rowBox, fragmentainer)) {
-                rowTop = fragmentainer->applyForcedFragmentBreak(rowTop);
-            }
+            rowTop = applyBreakAfterRow(rowBox, rowTop, fragmentainer);
         }
     }
 
-    if(fragmentainer) {
-        for(auto cellBox : m_spanningCells) {
-            auto firstRow = cellBox->firstRow();
-            auto lastRow = cellBox->lastRow();
-            auto height = lastRow->y() + lastRow->height() - firstRow->y();
-            if(height > cellBox->height()) {
-                cellBox->setHeight(height);
-                cellBox->updateOverflowRect();
-                firstRow->setMaxHeight(std::max(height, firstRow->maxHeight()));
-                firstRow->updateOverflowRect();
-            }
-        }
-    }
-
+    if(fragmentainer)
+        stretchSpanningCells();
     setHeight(rowTop - verticalSpacing);
+}
+
+void TableSectionBox::stretchSpanningCells()
+{
+    for(auto cellBox : m_spanningCells) {
+        auto firstRow = cellBox->firstRow();
+        auto lastRow = cellBox->lastRow();
+        auto height = lastRow->y() + lastRow->height() - firstRow->y();
+        if(height > cellBox->height()) {
+            cellBox->setHeight(height);
+            cellBox->updateOverflowRect();
+            firstRow->setMaxHeight(std::max(height, firstRow->maxHeight()));
+            firstRow->updateOverflowRect();
+        }
+    }
 }
 
 static void distributeSpanCellToRows(TableCellBox* cellBox, std::span<TableRowBox*> allRows, float borderSpacing)
@@ -1785,6 +1790,29 @@ float TableRowBox::unbreakableHeight(const FragmentBuilder* fragmentainer) const
     }
 
     return unbreakableHeight;
+}
+
+void TableRowBox::layoutCells(FragmentBuilder* fragmentainer)
+{
+    float heightIncrease = 0.f;
+    for(const auto& cell : m_cells) {
+        if(cell.isPrimary()) {
+            cell->setY(0.f);
+            cell->layout(fragmentainer);
+            heightIncrease = std::max(heightIncrease, cell->height() - cell->overrideHeight());
+        }
+    }
+
+    if(fragmentainer && heightIncrease > 0.f) {
+        setHeight(height() + heightIncrease);
+        setMaxHeight(maxHeight() + heightIncrease);
+        for(const auto& cell : m_cells) {
+            if(cell.isPrimary()) {
+                cell->setHeight(cell->overrideHeight() + heightIncrease);
+                cell->updateOverflowRect();
+            }
+        }
+    }
 }
 
 TableRowBox* TableRowBox::rowAbove() const
