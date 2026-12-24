@@ -9,6 +9,7 @@
 #include "tablebox.h"
 #include "borderpainter.h"
 #include "fragmentbuilder.h"
+#include "document.h"
 
 #include <span>
 #include <ranges>
@@ -134,7 +135,7 @@ std::optional<float> TableBox::inlineBlockBaseline() const
 
 float TableBox::repeatedSectionHeight(const TableSectionBox* section) const
 {
-    if(section && isPaginatedTable())
+    if(section && isPaginatedTable() && section->height() < document()->containerHeight())
         return section->height();
     return 0.f;
 }
