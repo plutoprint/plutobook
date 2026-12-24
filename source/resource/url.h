@@ -9,73 +9,61 @@
 #ifndef PLUTOBOOK_URL_H
 #define PLUTOBOOK_URL_H
 
-#include "ada.h"
+#include <ostream>
+#include <string>
+#include <string_view>
 
 namespace plutobook {
 
 class Url {
 public:
-    Url();
+    Url() = default;
     explicit Url(std::string_view input);
+
+    static Url fromFilename(std::string_view filename);
 
     Url complete(std::string_view input) const;
 
-    bool protocolIs(std::string_view protocol) const;
-    bool isHierarchical() const { return !m_aggregator.has_opaque_path; }
-    bool isValid() const { return m_aggregator.is_valid; }
+    bool protocolIs(std::string_view protocol) const { return scheme() == protocol; }
+    bool isHierarchical() const { return m_isHierarchical; }
+    bool isValid() const { return m_isValid; }
 
-    const std::string& value() const { return m_aggregator.get_buffer(); }
+    const std::string& value() const { return m_value; }
 
-    std::string_view protocol() const { return m_aggregator.get_protocol(); }
-    std::string_view path() const { return m_aggregator.get_pathname(); }
-    std::string_view query() const { return m_aggregator.get_search(); }
-    std::string_view fragment() const { return m_aggregator.get_hash(); }
-
-    std::string_view withoutFragment() const;
+    std::string_view fragment() const;
+    std::string_view withoutFragment() const { return slice(0, m_queryEnd); }
 
 private:
-    explicit Url(ada::url_aggregator aggregator);
-    ada::url_aggregator m_aggregator;
+    Url(std::string_view input, const Url* base);
+
+    std::string_view slice(size_t begin, size_t end) const { return std::string_view(m_value).substr(begin, end - begin); }
+    std::string_view scheme() const { return slice(0, m_schemeEnd); }
+    std::string_view authority() const { return slice(m_schemeEnd + 1, m_authorityEnd); }
+    std::string_view path() const { return slice(m_pathBegin, m_pathEnd); }
+    std::string_view query() const { return slice(m_pathEnd, m_queryEnd); }
+
+    std::string m_value;
+    size_t m_schemeEnd{0};
+    size_t m_authorityEnd{0};
+    size_t m_pathBegin{0};
+    size_t m_pathEnd{0};
+    size_t m_queryEnd{0};
+    bool m_isHierarchical{false};
+    bool m_isValid{false};
+
+    friend class UrlParser;
 };
 
-inline Url::Url()
+inline std::string_view Url::fragment() const
 {
-    m_aggregator.is_valid = false;
+    if(m_queryEnd + 1 < m_value.length())
+        return slice(m_queryEnd, m_value.length());
+    return std::string_view();
 }
 
-inline Url::Url(std::string_view input)
-    : Url(ada::parser::parse_url(input))
-{
-}
+bool isWindowsDrivePath(std::string_view input);
 
-inline Url::Url(ada::url_aggregator aggregator)
-    : m_aggregator(std::move(aggregator))
-{
-}
-
-inline Url Url::complete(std::string_view input) const
-{
-    const ada::url_aggregator* base = nullptr;
-    if(m_aggregator.is_valid)
-        base = &m_aggregator;
-    return Url(ada::parser::parse_url(input, base));
-}
-
-inline bool Url::protocolIs(std::string_view protocol) const
-{
-    auto value = m_aggregator.get_protocol();
-    if(!value.empty() && value.back() == ':')
-        value.remove_suffix(1);
-    return value == protocol;
-}
-
-inline std::string_view Url::withoutFragment() const
-{
-    const auto& components = m_aggregator.get_components();
-    if(components.hash_start == ada::url_components::omitted)
-        return m_aggregator.get_href();
-    return m_aggregator.get_href().substr(0, components.hash_start);
-}
+std::string percentDecode(std::string_view input);
 
 inline const Url& aboutBlankUrl()
 {

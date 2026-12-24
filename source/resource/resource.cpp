@@ -203,24 +203,6 @@ static bool base64Decode(std::string_view input, ByteArray& output)
     return true;
 }
 
-static std::string percentDecode(std::string_view input)
-{
-    std::string output;
-    output.reserve(input.length());
-    while(!input.empty()) {
-        auto cc = input.front();
-        if(cc == '%' && input.length() > 2 && isHexDigit(input[1]) && isHexDigit(input[2])) {
-            output.push_back(toHexByte(input[1], input[2]));
-            input.remove_prefix(3);
-        } else {
-            output.push_back(cc);
-            input.remove_prefix(1);
-        }
-    }
-
-    return output;
-}
-
 constexpr std::string_view kDataUrlPrefix = "data:";
 
 static ResourceData loadDataUrl(std::string_view input)
@@ -486,6 +468,10 @@ Url ResourceLoader::completeUrl(std::string_view input)
         return Url();
     }
 
+    if(isWindowsDrivePath(input)) {
+        return Url::fromFilename(input);
+    }
+
     Url completeUrl(input);
     if(completeUrl.isValid()) {
         return completeUrl;
@@ -500,7 +486,7 @@ Url ResourceLoader::completeUrl(std::string_view input)
     auto u8string = abspath.u8string();
     std::string path(u8string.begin(), u8string.end());
 
-    return Url(ada::href_from_file(path));
+    return Url::fromFilename(path);
 }
 
 DefaultResourceFetcher* defaultResourceFetcher()
