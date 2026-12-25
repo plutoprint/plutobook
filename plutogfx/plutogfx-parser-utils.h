@@ -38,12 +38,11 @@ static inline bool plutogfx_parse_number(const char** begin, const char* end, fl
         ++it;
         if(it >= end || !PLUTOGFX_IS_NUM(*it))
             return false;
-        float divisor = 1.f;
+        float scale = 1.f;
         do {
-            fraction = 10.f * fraction + (*it++ - '0');
-            divisor *= 10.f;
+            scale *= 0.1f;
+            fraction += scale * (*it++ - '0');
         } while(it < end && PLUTOGFX_IS_NUM(*it));
-        fraction /= divisor;
     }
 
     if(it < end && (*it == 'e' || *it == 'E')) {
