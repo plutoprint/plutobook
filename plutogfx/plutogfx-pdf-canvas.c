@@ -72,6 +72,7 @@ typedef struct pdf_target {
     plutogfx_rect_t extents;
     pdf_resources_t resources;
     pdf_clip_range_array_t clip_ranges;
+    bool needs_group;
 } pdf_target_t;
 
 typedef struct {
@@ -125,6 +126,7 @@ static pdf_target_t* pdf_target_create(pdf_target_t* parent, const plutogfx_rect
     plutogfx_array_init(&target->resources.forms);
     plutogfx_array_init(&target->resources.fonts);
     plutogfx_array_init(&target->clip_ranges);
+    target->needs_group = false;
     return target;
 }
 
@@ -299,6 +301,7 @@ static void pdf_canvas_push_layer(void* closure, const plutogfx_canvas_state_t* 
     if(canvas->target == NULL)
         return;
     canvas->target = pdf_target_create(canvas->target, &state->extents);
+    canvas->target->needs_group = bounds != NULL;
 }
 
 static int pdf_canvas_request_object(plutogfx_pdf_canvas_t* canvas)
@@ -543,6 +546,10 @@ static int pdf_canvas_add_alpha_blend_gstate(plutogfx_pdf_canvas_t* canvas,
         return 0;
     }
 
+    if(blend_mode != PLUTOGFX_BLEND_MODE_NORMAL) {
+        canvas->target->needs_group = true;
+    }
+
     int gstate = 0;
     for(int i = 0; i < canvas->alpha_blend_entries.size; i++) {
         const pdf_alpha_blend_entry_t* entry = &canvas->alpha_blend_entries.data[i];
@@ -718,6 +725,38 @@ static int pdf_canvas_mask_form(plutogfx_pdf_canvas_t* canvas, int form, plutogf
     return masked_form;
 }
 
+static void merge_pdf_resource_objects(plutogfx_int_array_t* objects, const plutogfx_int_array_t* source)
+{
+    const int size = objects->size;
+    for(int i = 0; i < source->size; i++) {
+        bool found = false;
+        for(int j = 0; j < size && !found; j++)
+            found = objects->data[j] == source->data[i];
+        if(!found) {
+            plutogfx_array_push(objects, source->data[i]);
+        }
+    }
+}
+
+static void pdf_target_merge_layer(pdf_target_t* target, const pdf_target_t* layer)
+{
+    for(int i = 0; i < layer->clip_ranges.size; i++) {
+        assert(!layer->clip_ranges.data[i].save);
+    }
+
+    merge_pdf_resource_objects(&target->resources.gstates, &layer->resources.gstates);
+    merge_pdf_resource_objects(&target->resources.patterns, &layer->resources.patterns);
+    merge_pdf_resource_objects(&target->resources.images, &layer->resources.images);
+    merge_pdf_resource_objects(&target->resources.forms, &layer->resources.forms);
+    merge_pdf_resource_objects(&target->resources.fonts, &layer->resources.fonts);
+
+    uint8_t* data;
+    const int length = plutogfx_memory_stream_get_content(layer->stream, &data);
+    plutogfx_output_stream_printf(target->stream, "q\n");
+    plutogfx_output_stream_write(target->stream, data, length);
+    plutogfx_output_stream_printf(target->stream, "Q\n");
+}
+
 static void pdf_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* state,
     const plutogfx_composite_t* composite)
 {
@@ -737,6 +776,14 @@ static void pdf_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* s
         op = PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER;
     if(op == PLUTOGFX_COMPOSITE_OPERATOR_CLEAR) {
         pdf_canvas_take_destination(canvas, false);
+        pdf_target_destroy(source_layer);
+        return;
+    }
+
+    if(canvas->target != canvas->page && op == PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER
+        && composite->blend_mode == PLUTOGFX_BLEND_MODE_NORMAL && composite->opacity == 1.f
+        && composite->mask == NULL && !source_layer->needs_group) {
+        pdf_target_merge_layer(canvas->target, source_layer);
         pdf_target_destroy(source_layer);
         return;
     }
