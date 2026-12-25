@@ -112,6 +112,7 @@ plutogfx_color_t plutogfx_color_from_hsla(float h, float s, float l, float a);
 plutogfx_color_t plutogfx_color_with_alpha(plutogfx_color_t color, int alpha);
 plutogfx_color_t plutogfx_color_multiply_alpha(plutogfx_color_t color, float factor);
 
+bool plutogfx_color_from_name(plutogfx_color_t* color, const char* name, int length);
 int plutogfx_color_parse(plutogfx_color_t* color, const char* data, int length);
 
 typedef struct {
