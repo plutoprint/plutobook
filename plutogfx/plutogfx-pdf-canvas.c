@@ -89,7 +89,7 @@ typedef struct {
 
     pdf_font_array_t fonts;
 
-    plutogfx_int_array_t xref_positions;
+    plutogfx_uint32_array_t xref_positions;
     plutogfx_int_array_t page_objects;
     plutogfx_int_array_t page_annotations;
 
@@ -2131,15 +2131,15 @@ static void pdf_canvas_write_trailer(plutogfx_pdf_canvas_t* canvas)
     int catalog = pdf_canvas_write_catalog(canvas);
     int info = pdf_canvas_write_info(canvas);
 
-    const plutogfx_int_array_t* xref_positions = &canvas->xref_positions;
-    const int startxref = canvas->output->position;
+    const plutogfx_uint32_array_t* xref_positions = &canvas->xref_positions;
+    const uint32_t startxref = canvas->output->position;
     plutogfx_output_stream_printf(canvas->output,
                                   "xref\n"
                                   "0 %d\n"
                                   "0000000000 65535 f \n",
                                   xref_positions->size);
     for(int i = 1; i < xref_positions->size; i++)
-        plutogfx_output_stream_printf(canvas->output, "%010d 00000 n \n", xref_positions->data[i]);
+        plutogfx_output_stream_printf(canvas->output, "%010u 00000 n \n", xref_positions->data[i]);
     plutogfx_output_stream_printf(canvas->output,
                                   "trailer\n"
                                   "<<\n"
@@ -2148,7 +2148,7 @@ static void pdf_canvas_write_trailer(plutogfx_pdf_canvas_t* canvas)
                                   "/Info %d 0 R\n"
                                   ">>\n"
                                   "startxref\n"
-                                  "%d\n"
+                                  "%u\n"
                                   "%%%%EOF\n",
                                   xref_positions->size, catalog, info, startxref);
 }
