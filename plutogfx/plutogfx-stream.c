@@ -585,10 +585,3 @@ int plutogfx_memory_stream_get_content(const plutogfx_output_stream_t* stream, u
         *data = memory_stream->content.data;
     return memory_stream->content.size;
 }
-
-void plutogfx_memory_stream_reset(plutogfx_output_stream_t* stream)
-{
-    plutogfx_memory_stream_t* memory_stream = (plutogfx_memory_stream_t*)(stream);
-    plutogfx_array_clear(&memory_stream->content);
-    stream->position = 0;
-}

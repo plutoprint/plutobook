@@ -47,6 +47,5 @@ plutogfx_output_stream_t* plutogfx_output_stream_create_for_file(const char* fil
 
 plutogfx_output_stream_t* plutogfx_memory_stream_create(void);
 int plutogfx_memory_stream_get_content(const plutogfx_output_stream_t* stream, uint8_t** data);
-void plutogfx_memory_stream_reset(plutogfx_output_stream_t* stream);
 
 #endif // PLUTOGFX_STREAM_H
