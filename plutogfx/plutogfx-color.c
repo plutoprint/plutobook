@@ -1,7 +1,6 @@
 #include "plutogfx.h"
 #include "plutogfx-parser-utils.h"
 
-#include <ctype.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -234,7 +233,7 @@ bool plutogfx_color_from_name(plutogfx_color_t* color, const char* name, int len
 
     char lower_name[MAX_NAME + 1];
     for(int i = 0; i < length; i++)
-        lower_name[i] = tolower(name[i]);
+        lower_name[i] = plutogfx_to_lower(name[i]);
     lower_name[length] = '\0';
 
     const color_entry_t* entry = bsearch(lower_name, colormap, sizeof(colormap) / sizeof(color_entry_t),
@@ -277,7 +276,7 @@ int plutogfx_color_parse(plutogfx_color_t* color, const char* data, int length)
     if(plutogfx_skip_delim(&it, end, '#')) {
         int r, g, b, a = 255;
         const char* begin = it;
-        while(it < end && isxdigit(*it))
+        while(it < end && PLUTOGFX_IS_HEX_DIGIT(*it))
             ++it;
         int count = it - begin;
         if(count == 3 || count == 4) {
@@ -302,8 +301,8 @@ int plutogfx_color_parse(plutogfx_color_t* color, const char* data, int length)
     } else {
         int name_length = 0;
         char name[MAX_NAME + 1];
-        while(it < end && name_length < MAX_NAME && isalpha(*it))
-            name[name_length++] = tolower(*it++);
+        while(it < end && name_length < MAX_NAME && PLUTOGFX_IS_ALPHA(*it))
+            name[name_length++] = plutogfx_to_lower(*it++);
         name[name_length] = '\0';
 
         if(strcmp(name, "transparent") == 0) {

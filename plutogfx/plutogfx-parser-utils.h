@@ -8,7 +8,16 @@
 #define PLUTOGFX_IS_NUM(c) ((c) >= '0' && (c) <= '9')
 #define PLUTOGFX_IS_ALPHA(c) (((c) >= 'a' && (c) <= 'z') || ((c) >= 'A' && (c) <= 'Z'))
 #define PLUTOGFX_IS_ALNUM(c) (PLUTOGFX_IS_ALPHA(c) || PLUTOGFX_IS_NUM(c))
+#define PLUTOGFX_IS_HEX_ALPHA(c) (((c) >= 'a' && (c) <= 'f') || ((c) >= 'A' && (c) <= 'F'))
+#define PLUTOGFX_IS_HEX_DIGIT(c) (PLUTOGFX_IS_HEX_ALPHA(c) || PLUTOGFX_IS_NUM(c))
 #define PLUTOGFX_IS_WS(c) ((c) == ' ' || (c) == '\t' || (c) == '\n' || (c) == '\r')
+
+static inline char plutogfx_to_lower(char c)
+{
+    if(c >= 'A' && c <= 'Z')
+        return c + ('a' - 'A');
+    return c;
+}
 
 static inline bool plutogfx_parse_number(const char** begin, const char* end, float* number)
 {
