@@ -2269,7 +2269,7 @@ static const uint16_t kLowercaseOffsets[] = {
     2127, 2169, 2180, 2204, 2218, 2231
 };
 
-inline const HTMLEntity* firstEntryStartingWith(char cc)
+static const HTMLEntity* firstEntryStartingWith(char cc)
 {
     if(cc >= 'A' && cc <= 'Z')
         return kHtmlEntities + kUppercaseOffsets[cc - 'A'];
@@ -2278,7 +2278,7 @@ inline const HTMLEntity* firstEntryStartingWith(char cc)
     return nullptr;
 }
 
-inline const HTMLEntity* lastEntryStartingWith(char cc)
+static const HTMLEntity* lastEntryStartingWith(char cc)
 {
     if(cc >= 'A' && cc <= 'Z')
         return kHtmlEntities + kUppercaseOffsets[cc - 'A' + 1] - 1;
@@ -2287,12 +2287,12 @@ inline const HTMLEntity* lastEntryStartingWith(char cc)
     return nullptr;
 }
 
-inline const HTMLEntity* halfway(const HTMLEntity* left, const HTMLEntity* right)
+static const HTMLEntity* halfway(const HTMLEntity* left, const HTMLEntity* right)
 {
     return &left[(right - left) / 2];
 }
 
-inline int compare(const HTMLEntity* entry, size_t offset, char cc)
+static int compare(const HTMLEntity* entry, size_t offset, char cc)
 {
     if(offset >= entry->length)
         return -1;

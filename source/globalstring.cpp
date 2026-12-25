@@ -42,7 +42,7 @@ const HeapString* GlobalStringTable::add(std::string_view value)
     return &*m_table.emplace_hint(lb, m_heap.createString(value));
 }
 
-GlobalStringTable* globalStringTable()
+static GlobalStringTable* globalStringTable()
 {
     static GlobalStringTable table;
     return &table;

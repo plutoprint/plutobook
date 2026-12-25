@@ -84,7 +84,7 @@ void SVGTransformableContainerBox::render(const SVGRenderState& state) const
     renderChildren(newState);
 }
 
-inline const SVGUseElement* toSVGUseElement(const SVGElement* element)
+static const SVGUseElement* toSVGUseElement(const SVGElement* element)
 {
     if(element->tagName() == useTag)
         return static_cast<const SVGUseElement*>(element);

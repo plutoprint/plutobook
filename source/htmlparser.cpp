@@ -12,7 +12,7 @@
 
 namespace plutobook {
 
-inline bool isNumberedHeaderTag(const GlobalString& tagName)
+static bool isNumberedHeaderTag(const GlobalString& tagName)
 {
     return tagName == h1Tag
         || tagName == h2Tag
@@ -22,7 +22,7 @@ inline bool isNumberedHeaderTag(const GlobalString& tagName)
         || tagName == h6Tag;
 }
 
-inline bool isImpliedEndTag(const GlobalString& tagName)
+static bool isImpliedEndTag(const GlobalString& tagName)
 {
     return tagName == ddTag
         || tagName == dtTag
@@ -34,7 +34,7 @@ inline bool isImpliedEndTag(const GlobalString& tagName)
         || tagName == rtTag;
 }
 
-inline bool causesFosterParenting(const GlobalString& tagName)
+static bool causesFosterParenting(const GlobalString& tagName)
 {
     return tagName == tableTag
         || tagName == tbodyTag
@@ -43,12 +43,12 @@ inline bool causesFosterParenting(const GlobalString& tagName)
         || tagName == trTag;
 }
 
-inline bool isNumberedHeaderElement(const Element* element)
+static bool isNumberedHeaderElement(const Element* element)
 {
     return isNumberedHeaderTag(element->tagName());
 }
 
-inline bool isSpecialElement(const Element* element)
+static bool isSpecialElement(const Element* element)
 {
     const auto& tagName = element->tagName();
     if(element->namespaceURI() == svgNs) {
@@ -142,7 +142,7 @@ inline bool isSpecialElement(const Element* element)
         || tagName == xmpTag;
 }
 
-inline bool isHTMLIntegrationPoint(const Element* element)
+static bool isHTMLIntegrationPoint(const Element* element)
 {
     if(element->namespaceURI() == mathmlNs
         && element->tagName() == annotation_xmlTag) {
@@ -163,7 +163,7 @@ inline bool isHTMLIntegrationPoint(const Element* element)
     return false;
 }
 
-inline bool isMathMLTextIntegrationPoint(const Element* element)
+static bool isMathMLTextIntegrationPoint(const Element* element)
 {
     if(element->namespaceURI() == mathmlNs) {
         return element->tagName() == miTag
@@ -176,7 +176,7 @@ inline bool isMathMLTextIntegrationPoint(const Element* element)
     return false;
 }
 
-inline bool isScopeMarker(const Element* element)
+static bool isScopeMarker(const Element* element)
 {
     const auto& tagName = element->tagName();
     if(element->namespaceURI() == svgNs) {
@@ -203,20 +203,20 @@ inline bool isScopeMarker(const Element* element)
         || tagName == htmlTag;
 }
 
-inline bool isListItemScopeMarker(const Element* element)
+static bool isListItemScopeMarker(const Element* element)
 {
     return isScopeMarker(element)
         || element->tagName() == olTag
         || element->tagName() == ulTag;
 }
 
-inline bool isTableScopeMarker(const Element* element)
+static bool isTableScopeMarker(const Element* element)
 {
     return element->tagName() == tableTag
         || element->tagName() == htmlTag;
 }
 
-inline bool isTableBodyScopeMarker(const Element* element)
+static bool isTableBodyScopeMarker(const Element* element)
 {
     return element->tagName() == tbodyTag
         || element->tagName() == tfootTag
@@ -224,26 +224,26 @@ inline bool isTableBodyScopeMarker(const Element* element)
         || element->tagName() == htmlTag;
 }
 
-inline bool isTableRowScopeMarker(const Element* element)
+static bool isTableRowScopeMarker(const Element* element)
 {
     return element->tagName() == trTag
         || element->tagName() == htmlTag;
 }
 
-inline bool isForeignContentScopeMarker(const Element* element)
+static bool isForeignContentScopeMarker(const Element* element)
 {
     return isMathMLTextIntegrationPoint(element)
         || isHTMLIntegrationPoint(element)
         || element->namespaceURI() == xhtmlNs;
 }
 
-inline bool isButtonScopeMarker(const Element* element)
+static bool isButtonScopeMarker(const Element* element)
 {
     return isScopeMarker(element)
         || element->tagName() == buttonTag;
 }
 
-inline bool isSelectScopeMarker(const Element* element)
+static bool isSelectScopeMarker(const Element* element)
 {
     return element->tagName() != optgroupTag
         && element->tagName() != optionTag;

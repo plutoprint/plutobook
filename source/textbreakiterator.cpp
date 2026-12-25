@@ -94,7 +94,7 @@ static const uint8_t kAsciiLineBreakTable[][(kAsciiLineBreakTableLastChar - kAsc
 #undef AL
 #undef F
 
-inline bool shouldBreakAfter(UChar lastCh, UChar ch, UChar nextCh)
+static bool shouldBreakAfter(UChar lastCh, UChar ch, UChar nextCh)
 {
     if(ch == '-' && isDigit(nextCh))
         return isAlnum(lastCh);
@@ -108,7 +108,7 @@ inline bool shouldBreakAfter(UChar lastCh, UChar ch, UChar nextCh)
     return false;
 }
 
-inline bool needsLineBreakIterator(UChar ch)
+static bool needsLineBreakIterator(UChar ch)
 {
     return ch > kAsciiLineBreakTableLastChar && ch != kNoBreakSpaceCharacter;
 }

@@ -363,7 +363,7 @@ constexpr bool isCollapsibleSpaceCharacter(UChar cc)
     return cc == kSpaceCharacter || cc == kNewlineCharacter || cc == kTabulationCharacter || cc == kCarriageReturnCharacter;
 }
 
-inline bool shouldRemoveNewline(const UString& text, int index, UChar cc)
+static bool shouldRemoveNewline(const UString& text, int index, UChar cc)
 {
     assert(index == text.length() || text[index] == kSpaceCharacter);
     if(index > 0 && text[index - 1] == kZeroWidthSpaceCharacter)

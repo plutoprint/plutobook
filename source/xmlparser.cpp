@@ -20,7 +20,7 @@ XMLParser::XMLParser(XMLDocument* document)
 {
 }
 
-inline XMLParser* getParser(void* userData)
+static XMLParser* getParser(void* userData)
 {
     return (XMLParser*)(userData);
 }

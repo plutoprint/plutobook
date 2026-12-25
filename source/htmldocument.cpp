@@ -31,7 +31,7 @@ HTMLElement::HTMLElement(Document* document, const GlobalString& tagName)
 {
 }
 
-inline bool isFirstLetterPunctuation(UChar32 cc)
+static bool isFirstLetterPunctuation(UChar32 cc)
 {
     switch(u_charType(cc)) {
     case U_START_PUNCTUATION:
@@ -542,7 +542,7 @@ std::optional<int> HTMLLIElement::value() const
     return parseIntegerAttribute(valueAttr);
 }
 
-std::string_view listTypeAttributeToStyleName(std::string_view value)
+static std::string_view listTypeAttributeToStyleName(std::string_view value)
 {
     if(value == "a")
         return "lower-alpha";
