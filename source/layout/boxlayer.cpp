@@ -162,11 +162,11 @@ void BoxLayer::paintLayerContents(BoxLayer* rootLayer, GraphicsContext& context,
 
     Rect paintRect(rect);
     if(clipping) {
-        if(clipRect.isEmpty())
+        paintRect.intersect(clipRect);
+        if(paintRect.isEmpty())
             return;
         context.save();
         context.clipRoundedRect(m_box->style()->getBorderRoundedRect(clipRect, true, true));
-        paintRect.intersect(clipRect);
     }
 
     auto compositing = m_opacity < 1.f || m_box->style()->hasBlendMode();
@@ -212,7 +212,7 @@ void BoxLayer::paintLayerColumnContents(BoxLayer* rootLayer, GraphicsContext& co
     for(auto row = column.firstRow(); row; row = row->nextRow()) {
         auto rowOffset = adjustedOffset + row->location();
         auto clipRect = row->visualOverflowRect().translated(rowOffset);
-        if(clipRect.isEmpty())
+        if(!clipRect.intersects(rect))
             continue;
         context.save();
         context.clipRect(clipRect);
