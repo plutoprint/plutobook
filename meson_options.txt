@@ -17,4 +17,4 @@ option('autodetect-ca', type : 'feature', value : 'auto',
     description : 'Enable automatic CA bundle detection at runtime')
 
 option('tools', type : 'feature', value : 'auto',
-    description : 'Build the html2pdf and html2png command-line tools')
+    description : 'Build the html2pdf and html2image command-line tools')

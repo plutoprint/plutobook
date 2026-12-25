@@ -595,6 +595,8 @@ bool Book::writeToImage(plutobook_stream_write_func_t write_func, void* closure,
     ImageCanvas canvas(width, height);
     if(canvas.isNull())
         return false;
+    if(format == ImageFormat::Jpeg)
+        canvas.clearSurface(1, 1, 1, 1);
     canvas.scale(xScale, yScale);
     renderDocument(canvas, 0, 0, docWidth, docHeight);
     return canvas.writeToStream(write_func, closure, format, quality);

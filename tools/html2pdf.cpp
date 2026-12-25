@@ -6,193 +6,151 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "plutobook.hpp"
-#include "argparser.h"
+#include "commandline.h"
+#include "inputoutput.h"
 
 #include <cstdio>
+#include <cstdlib>
 
 using namespace plutobook;
 
-enum class PageSizeType {
-    A3,
-    A4,
-    A5,
-    B4,
-    B5,
-    Letter,
-    Legal,
-    Ledger
-};
-
-static PageSize getPageSize(PageSizeType sizeType)
-{
-    switch(sizeType) {
-    case PageSizeType::A3:
-        return PageSize::A3;
-    case PageSizeType::A4:
-        return PageSize::A4;
-    case PageSizeType::A5:
-        return PageSize::A5;
-    case PageSizeType::B4:
-        return PageSize::B4;
-    case PageSizeType::B5:
-        return PageSize::B5;
-    case PageSizeType::Letter:
-        return PageSize::Letter;
-    case PageSizeType::Legal:
-        return PageSize::Legal;
-    case PageSizeType::Ledger:
-        return PageSize::Ledger;
-    }
-
-    return PageSize::A4;
-}
-
-static bool size_func(void* closure, const char* value)
-{
-    static const ArgEnum<PageSizeType> choices[] = {
-        {"a3", PageSizeType::A3},
-        {"a4", PageSizeType::A4},
-        {"a5", PageSizeType::A5},
-        {"b4", PageSizeType::B4},
-        {"b5", PageSizeType::B5},
-        {"letter", PageSizeType::Letter},
-        {"legal", PageSizeType::Legal},
-        {"ledger", PageSizeType::Ledger},
-    };
-
-    return parseArgChoices(closure, value, choices, std::size(choices));
-}
-
-static bool media_func(void* closure, const char* value)
-{
-    static const ArgEnum<MediaType> choices[] = {
-        {"print", MediaType::Print},
-        {"screen", MediaType::Screen}
-    };
-
-    return parseArgChoices(closure, value, choices, std::size(choices));
-}
-
 enum class Orientation {
-    None,
     Portrait,
     Landscape
 };
 
-static bool orientation_func(void* closure, const char* value)
-{
-    static const ArgEnum<Orientation> choices[] = {
-        {"portrait", Orientation::Portrait},
-        {"landscape", Orientation::Landscape}
-    };
+struct PageRange {
+    uint32_t start = kMinPageCount;
+    uint32_t end = kMaxPageCount;
+    int step = 1;
+};
 
-    return parseArgChoices(closure, value, choices, std::size(choices));
+static bool writeOutput(const Book& book, const std::string& output, const PageRange& pages)
+{
+    if(output != kStandardStream)
+        return book.writeToPdf(output, pages.start, pages.end, pages.step);
+    StandardOutput stream;
+    return book.writeToPdf(stream, pages.start, pages.end, pages.step) && stream.flush();
 }
 
 int main(int argc, char* argv[])
 {
-    const char* input = "";
-    const char* output = "";
+    std::string input;
+    std::string output;
 
-    PageSizeType size = PageSizeType::A4;
+    PageSize size = PageSize::A4;
+    std::optional<Length> width;
+    std::optional<Length> height;
+    std::optional<Orientation> orientation;
+
+    Length margin = {72};
+    std::optional<Length> marginTop;
+    std::optional<Length> marginRight;
+    std::optional<Length> marginBottom;
+    std::optional<Length> marginLeft;
+
     MediaType media = MediaType::Print;
-    Orientation orientation = Orientation::None;
+    std::string userStyle;
+    PageRange pages;
 
-    float width = -1;
-    float height = -1;
+    int imageQuality = 100;
+    int compressionLevel = -1;
 
-    float margin = 72;
-    float margin_top = -1;
-    float margin_right = -1;
-    float margin_bottom = -1;
-    float margin_left = -1;
+    std::optional<std::string> title;
+    std::optional<std::string> subject;
+    std::optional<std::string> author;
+    std::optional<std::string> keywords;
+    std::optional<std::string> creator;
 
-    int page_start = kMinPageCount;
-    int page_end = kMaxPageCount;
-    int page_step = 1;
-
-    const char* user_style = "";
-    const char* user_script = "";
-
-    const char* title = nullptr;
-    const char* subject = nullptr;
-    const char* author = nullptr;
-    const char* keywords = nullptr;
-    const char* creator = nullptr;
-
-    ArgDesc args[] = {
-        {"input", ArgType::String, &input, nullptr, "Specify the input HTML filename or URL"},
-        {"output", ArgType::String, &output, nullptr, "Specify the output PDF filename"},
-
-        {"--size", ArgType::Choice, &size, size_func, "Specify the page size (eg. A4)"},
-        {"--media", ArgType::Choice, &media, media_func, "Specify the media type (eg. print, screen)"},
-        {"--orientation", ArgType::Choice, &orientation, orientation_func, "Specify the page orientation (eg. portrait, landscape)"},
-
-        {"--width", ArgType::Length, &width, nullptr, "Specify the page width (eg. 210mm)"},
-        {"--height", ArgType::Length, &height, nullptr, "Specify the page height (eg. 297mm)"},
-
-        {"--margin", ArgType::Length, &margin, nullptr, "Specify the page margin (eg. 72pt)"},
-        {"--margin-top", ArgType::Length, &margin_top, nullptr, "Specify the page margin top (eg. 72pt)"},
-        {"--margin-right", ArgType::Length, &margin_right, nullptr, "Specify the page margin right (eg. 72pt)"},
-        {"--margin-bottom", ArgType::Length, &margin_bottom, nullptr, "Specify the page margin bottom (eg. 72pt)"},
-        {"--margin-left", ArgType::Length, &margin_left, nullptr, "Specify the page margin left (eg. 72pt)"},
-
-        {"--page-start", ArgType::Int, &page_start, nullptr, "Specify the first page number to print"},
-        {"--page-end", ArgType::Int, &page_end, nullptr, "Specify the last page number to print"},
-        {"--page-step", ArgType::Int, &page_step, nullptr, "Specify the page step value"},
-
-        {"--user-style", ArgType::String, &user_style, nullptr, "Specify the user-defined CSS style"},
-        {"--user-script", ArgType::String, &user_script, nullptr, "Specify the user-defined JavaScript"},
-
-        {"--title", ArgType::String, &title, nullptr, "Set PDF document title"},
-        {"--subject", ArgType::String, &subject, nullptr, "Set PDF document subject"},
-        {"--author", ArgType::String, &author, nullptr, "Set PDF document author"},
-        {"--keywords", ArgType::String, &keywords, nullptr, "Set PDF document keywords"},
-        {"--creator", ArgType::String, &creator, nullptr, "Set PDF document creator"},
-        {nullptr}
+    const Choices<PageSize> sizes = {
+        {"a3", PageSize::A3},
+        {"a4", PageSize::A4},
+        {"a5", PageSize::A5},
+        {"b4", PageSize::B4},
+        {"b5", PageSize::B5},
+        {"letter", PageSize::Letter},
+        {"legal", PageSize::Legal},
+        {"ledger", PageSize::Ledger}
     };
 
-    parseArgs("html2pdf", "Convert HTML to PDF", args, argc, argv);
+    const Choices<Orientation> orientations = {
+        {"portrait", Orientation::Portrait},
+        {"landscape", Orientation::Landscape}
+    };
 
-    PageSize pageSize(getPageSize(size));
-    if(width >= 0)
-        pageSize.setWidth(width);
-    if(height >= 0) {
-        pageSize.setHeight(height);
+    const Choices<MediaType> mediaTypes = {
+        {"print", MediaType::Print},
+        {"screen", MediaType::Screen}
+    };
+
+    CommandLine commandLine("html2pdf", "Convert HTML to PDF");
+
+    commandLine.addArgument("input", input, "HTML file or URL, or - for standard input");
+    commandLine.addArgument("output", output, "PDF file, or - for standard output");
+
+    commandLine.addOption("--size", size, sizes, "Page size");
+    commandLine.addOption("--width", width, "Page width, such as 210mm");
+    commandLine.addOption("--height", height, "Page height, such as 297mm");
+    commandLine.addOption("--orientation", orientation, orientations, "Page orientation");
+
+    commandLine.addOption("--margin", margin, "Margin on all sides (default 72pt)");
+    commandLine.addOption("--margin-top", marginTop, "Top margin");
+    commandLine.addOption("--margin-right", marginRight, "Right margin");
+    commandLine.addOption("--margin-bottom", marginBottom, "Bottom margin");
+    commandLine.addOption("--margin-left", marginLeft, "Left margin");
+
+    commandLine.addOption("--media", media, mediaTypes, "CSS media type");
+    commandLine.addOption("--user-style", userStyle, "Extra CSS to apply");
+
+    commandLine.addOption("--page-start", pages.start, "First page to write");
+    commandLine.addOption("--page-end", pages.end, "Last page to write");
+    commandLine.addOption("--page-step", pages.step, "Page step, negative to count down");
+
+    commandLine.addOption("--image-quality", imageQuality, "Image quality, 0 to 100 (default 100)");
+    commandLine.addOption("--compression-level", compressionLevel, "Compression level, 0 to 9");
+
+    commandLine.addOption("--title", title, "Document title");
+    commandLine.addOption("--subject", subject, "Document subject");
+    commandLine.addOption("--author", author, "Document author");
+    commandLine.addOption("--keywords", keywords, "Document keywords");
+    commandLine.addOption("--creator", creator, "Document creator");
+
+    commandLine.parse(argc, argv);
+
+    if(width)
+        size.setWidth(width->points);
+    if(height) {
+        size.setHeight(height->points);
     }
 
     if(orientation == Orientation::Portrait) {
-        pageSize = pageSize.portrait();
+        size = size.portrait();
     } else if(orientation == Orientation::Landscape) {
-        pageSize = pageSize.landscape();
+        size = size.landscape();
     }
 
-    PageMargins margins(margin, margin, margin, margin);
-    if(margin_top >= 0)
-        margins.setTop(margin_top);
-    if(margin_right >= 0)
-        margins.setRight(margin_right);
-    if(margin_bottom >= 0)
-        margins.setBottom(margin_bottom);
-    if(margin_left >= 0) {
-        margins.setLeft(margin_left);
-    }
+    const PageMargins margins(
+        marginTop.value_or(margin).points,
+        marginRight.value_or(margin).points,
+        marginBottom.value_or(margin).points,
+        marginLeft.value_or(margin).points
+    );
 
-    Book book(pageSize, margins, media);
+    Book book(size, margins, media);
+    book.setImageQuality(imageQuality);
+    book.setCompressionLevel(compressionLevel);
+    if(loadInput(book, input, userStyle)) {
+        if(title) book.setTitle(*title);
+        if(subject) book.setSubject(*subject);
+        if(author) book.setAuthor(*author);
+        if(keywords) book.setKeywords(*keywords);
+        if(creator) book.setCreator(*creator);
 
-    if(book.loadUrl(input, user_style, user_script)) {
-        if(title) book.setTitle(title);
-        if(subject) book.setSubject(subject);
-        if(author) book.setAuthor(author);
-        if(keywords) book.setKeywords(keywords);
-        if(creator) book.setCreator(creator);
-
-        if(book.writeToPdf(output, page_start, page_end, page_step)) {
-            return 0;
+        if(writeOutput(book, output, pages)) {
+            return EXIT_SUCCESS;
         }
     }
 
-    fprintf(stderr, "ERROR: %s\n", plutobook_get_error_message());
-    return 1;
+    std::fprintf(stderr, "html2pdf: error: %s\n", plutobook_get_error_message());
+    return EXIT_FAILURE;
 }

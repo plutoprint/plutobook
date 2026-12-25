@@ -147,7 +147,7 @@ jobs:
           cp -v CREDITS LICENSE $package/
           cp -av "$stage"/lib/libplutobook.so* $package/lib/
 
-          for tool in html2pdf html2png; do
+          for tool in html2pdf html2image; do
             cp -v "$stage/bin/$tool" $package/tools/
             patchelf --set-rpath '$ORIGIN/../lib' "$package/tools/$tool"
           done
@@ -259,7 +259,7 @@ jobs:
           lib=$(basename "$(otool -D "$stage"/lib/libplutobook.dylib | tail -n 1)")
           install_name_tool -id "@rpath/$lib" "plutobook-macos-arm64/lib/$lib"
 
-          for tool in html2pdf html2png; do
+          for tool in html2pdf html2image; do
             cp -v "$stage/bin/$tool" plutobook-macos-arm64/tools/
             old=$(otool -L "plutobook-macos-arm64/tools/$tool" | awk '/libplutobook/ { print $1 }')
             install_name_tool -change "$old" "@rpath/$lib" "plutobook-macos-arm64/tools/$tool"
@@ -351,7 +351,7 @@ jobs:
             -Dtools=enabled \
             -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
             -Dcpp_args='-DCAIRO_WIN32_STATIC_BUILD -DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION'
-          meson compile -C build plutobook html2pdf html2png
+          meson compile -C build plutobook html2pdf html2image
           meson install -C build --no-rebuild --skip-subprojects --strip
           ccache --show-stats
 

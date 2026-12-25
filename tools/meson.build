@@ -1,10 +1,5 @@
-argparser_lib = static_library('argparser', 'argparser.cpp',
-    dependencies: plutobook_dep
-)
-
-foreach tool : ['html2pdf', 'html2png']
-    executable(tool, tool + '.cpp',
-        link_with: argparser_lib,
+foreach tool : ['html2pdf', 'html2image']
+    executable(tool, [tool + '.cpp', 'commandline.cpp', 'inputoutput.cpp'],
         dependencies: plutobook_dep,
         install: true
     )
