@@ -789,6 +789,14 @@ static void pdf_canvas_pop_layer(void* closure, const plutogfx_canvas_state_t* s
         return;
     }
 
+    const bool keeps_destination = op == PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER
+        || op == PLUTOGFX_COMPOSITE_OPERATOR_DEST_OVER
+        || op == PLUTOGFX_COMPOSITE_OPERATOR_DEST_OUT;
+    if(keeps_destination && source_layer->stream->position == 0) {
+        pdf_target_destroy(source_layer);
+        return;
+    }
+
     if(canvas->target != canvas->page && op == PLUTOGFX_COMPOSITE_OPERATOR_SRC_OVER
         && composite->blend_mode == PLUTOGFX_BLEND_MODE_NORMAL && composite->opacity == 1.f
         && composite->mask == NULL && !source_layer->needs_group) {
