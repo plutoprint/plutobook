@@ -259,9 +259,18 @@ static void write_pdf_transformed_path(plutogfx_output_stream_t* stream, const p
     }
 }
 
-static void pdf_target_begin_clip_range(pdf_target_t* target, bool save)
+static void pdf_target_begin_clip_range(pdf_target_t* target)
 {
-    const pdf_clip_range_t range = {target->stream->position, target->stream->position, save};
+    if(target->clip_ranges.size > 0) {
+        pdf_clip_range_t* range = &plutogfx_array_back(&target->clip_ranges);
+        if(range->save) {
+            range->start = target->stream->position;
+            plutogfx_output_stream_printf(target->stream, "q\n");
+            range->end = target->stream->position;
+        }
+    }
+
+    const pdf_clip_range_t range = {target->stream->position, target->stream->position, false};
     plutogfx_array_push(&target->clip_ranges, range);
 }
 
@@ -275,9 +284,8 @@ static void pdf_canvas_save(void* closure)
     plutogfx_pdf_canvas_t* canvas = closure;
     if(canvas->target == NULL)
         return;
-    pdf_target_begin_clip_range(canvas->target, true);
-    plutogfx_output_stream_printf(canvas->target->stream, "q\n");
-    pdf_target_end_clip_range(canvas->target);
+    const pdf_clip_range_t range = {0, 0, true};
+    plutogfx_array_push(&canvas->target->clip_ranges, range);
 }
 
 static void pdf_canvas_restore(void* closure)
@@ -287,12 +295,13 @@ static void pdf_canvas_restore(void* closure)
         return;
     pdf_clip_range_array_t* clip_ranges = &canvas->target->clip_ranges;
     while(clip_ranges->size > 0) {
-        if(clip_ranges->data[--clip_ranges->size].save) {
+        const pdf_clip_range_t* range = &clip_ranges->data[--clip_ranges->size];
+        if(range->save) {
+            if(range->end > range->start)
+                plutogfx_output_stream_printf(canvas->target->stream, "Q\n");
             break;
         }
     }
-
-    plutogfx_output_stream_printf(canvas->target->stream, "Q\n");
 }
 
 static void pdf_canvas_push_layer(void* closure, const plutogfx_canvas_state_t* state, const plutogfx_rect_t* bounds)
@@ -642,10 +651,10 @@ static int pdf_canvas_take_destination(plutogfx_pdf_canvas_t* canvas, bool write
         plutogfx_output_stream_write(clip_stream, data + range->start, range->end - range->start);
         range->start = start;
         range->end = clip_stream->position;
-        if(range->save) {
-            saves++;
-        } else {
+        if(!range->save) {
             clips++;
+        } else if(range->end > range->start) {
+            saves++;
         }
     }
 
@@ -858,7 +867,7 @@ static void pdf_canvas_clip_rect(void* closure, const plutogfx_canvas_state_t* s
 
     plutogfx_output_stream_t* stream = canvas->target->stream;
 
-    pdf_target_begin_clip_range(canvas->target, false);
+    pdf_target_begin_clip_range(canvas->target);
     if(horizontal_first || vertical_first) {
         const float x = plutogfx_minf(points[0].x, points[2].x);
         const float y = plutogfx_minf(points[0].y, points[2].y);
@@ -880,7 +889,7 @@ static void pdf_canvas_clip_path(void* closure, const plutogfx_canvas_state_t* s
     plutogfx_pdf_canvas_t* canvas = closure;
     if(canvas->target == NULL)
         return;
-    pdf_target_begin_clip_range(canvas->target, false);
+    pdf_target_begin_clip_range(canvas->target);
     write_pdf_transformed_path(canvas->target->stream, path,
         clip_rule, &state->matrix, PDF_PATH_TYPE_CLIP);
     pdf_target_end_clip_range(canvas->target);
