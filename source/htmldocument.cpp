@@ -786,9 +786,9 @@ HTMLTablePartElement::HTMLTablePartElement(Document* document, const GlobalStrin
 HTMLTableElement* HTMLTablePartElement::findParentTable() const
 {
     auto parent = parentElement();
-    while(parent && !parent->isOfType(xhtmlNs, tableTag))
+    while(parent && !is<HTMLTableElement>(parent))
         parent = parent->parentElement();
-    return static_cast<HTMLTableElement*>(parent);
+    return to<HTMLTableElement>(parent);
 }
 
 void HTMLTablePartElement::collectAttributeStyle(std::string& output, const GlobalString& name, const HeapString& value) const

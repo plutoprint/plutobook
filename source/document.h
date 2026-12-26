@@ -35,6 +35,14 @@ public:
     virtual bool isSVGDocument() const { return false; }
     virtual bool isXMLDocument() const { return false; }
 
+    virtual bool isHTMLTablePartElement() const { return false; }
+    virtual bool isSVGGraphicsElement() const { return false; }
+    virtual bool isSVGGeometryElement() const { return false; }
+    virtual bool isSVGShapeElement() const { return false; }
+    virtual bool isSVGTextContentElement() const { return false; }
+    virtual bool isSVGTextPositioningElement() const { return false; }
+    virtual bool isSVGGradientElement() const { return false; }
+
     bool isRootNode() const;
     bool isSVGRootNode() const;
     bool isOfType(const GlobalString& namespaceURI, const GlobalString& tagName) const;

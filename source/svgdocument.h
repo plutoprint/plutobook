@@ -92,6 +92,8 @@ class SVGGraphicsElement : public SVGElement {
 public:
     SVGGraphicsElement(Document* document, const GlobalString& tagName);
 
+    bool isSVGGraphicsElement() const final { return true; }
+
     const Transform& transform() const { return m_transform.value(); }
     SVGResourcePaintServerBox* getPainter(std::string_view id) const;
     SVGPaintServer getPaintServer(const SVGPaint& paint, float opacity) const;
@@ -101,6 +103,11 @@ public:
 
 private:
     SVGTransform m_transform;
+};
+
+template<>
+struct is_a<SVGGraphicsElement> {
+    static bool check(const Node& value) { return value.isSVGGraphicsElement(); }
 };
 
 class SVGSVGElement final : public SVGGraphicsElement, public SVGFitToViewBox {
@@ -129,6 +136,11 @@ private:
     SVGLength m_height;
 };
 
+template<>
+struct is_a<SVGSVGElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, svgTag); }
+};
+
 class SVGUseElement final : public SVGGraphicsElement, public SVGURIReference {
 public:
     SVGUseElement(Document* document);
@@ -146,6 +158,11 @@ private:
     SVGLength m_y;
     SVGLength m_width;
     SVGLength m_height;
+};
+
+template<>
+struct is_a<SVGUseElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, useTag); }
 };
 
 class Image;
@@ -205,7 +222,14 @@ class SVGGeometryElement : public SVGGraphicsElement {
 public:
     SVGGeometryElement(Document* document, const GlobalString& tagName);
 
+    bool isSVGGeometryElement() const final { return true; }
+
     SVGResourceMarkerBox* getMarker(std::string_view id) const;
+};
+
+template<>
+struct is_a<SVGGeometryElement> {
+    static bool check(const Node& value) { return value.isSVGGeometryElement(); }
 };
 
 class SVGPathElement final : public SVGGeometryElement {
@@ -220,13 +244,25 @@ private:
     SVGPath m_d;
 };
 
+template<>
+struct is_a<SVGPathElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, pathTag); }
+};
+
 class SVGShapeElement : public SVGGeometryElement {
 public:
     SVGShapeElement(Document* document, const GlobalString& tagName);
 
+    bool isSVGShapeElement() const final { return true; }
+
     virtual Rect getPath(Path& path) const = 0;
 
     Box* createBox(const RefPtr<BoxStyle>& style) final;
+};
+
+template<>
+struct is_a<SVGShapeElement> {
+    static bool check(const Node& value) { return value.isSVGShapeElement(); }
 };
 
 class SVGLineElement final : public SVGShapeElement {
@@ -319,6 +355,8 @@ class SVGTextContentElement : public SVGGraphicsElement {
 public:
     SVGTextContentElement(Document* document, const GlobalString& tagName);
 
+    bool isSVGTextContentElement() const final { return true; }
+
     const SVGLength& textLength() const { return m_textLength; }
     const SVGLengthAdjustType lengthAdjust() const { return m_lengthAdjust.value(); }
 
@@ -327,9 +365,16 @@ private:
     SVGEnumeration<SVGLengthAdjustType> m_lengthAdjust;
 };
 
+template<>
+struct is_a<SVGTextContentElement> {
+    static bool check(const Node& value) { return value.isSVGTextContentElement(); }
+};
+
 class SVGTextPositioningElement : public SVGTextContentElement {
 public:
     SVGTextPositioningElement(Document* document, const GlobalString& tagName);
+
+    bool isSVGTextPositioningElement() const final { return true; }
 
     const SVGLengthList& x() const { return m_x; }
     const SVGLengthList& y() const { return m_y; }
@@ -343,6 +388,11 @@ private:
     SVGLengthList m_dx;
     SVGLengthList m_dy;
     SVGNumberList m_rotate;
+};
+
+template<>
+struct is_a<SVGTextPositioningElement> {
+    static bool check(const Node& value) { return value.isSVGTextPositioningElement(); }
 };
 
 class SVGTSpanElement final : public SVGTextPositioningElement {
@@ -451,6 +501,11 @@ private:
     SVGEnumeration<SVGUnitsType> m_patternContentUnits;
 };
 
+template<>
+struct is_a<SVGPatternElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, patternTag); }
+};
+
 class SVGPatternAttributes {
 public:
     SVGPatternAttributes() = default;
@@ -528,11 +583,18 @@ private:
     SVGNumberPercentage m_offset;
 };
 
+template<>
+struct is_a<SVGStopElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, stopTag); }
+};
+
 class SVGGradientAttributes;
 
 class SVGGradientElement : public SVGElement, public SVGURIReference {
 public:
     SVGGradientElement(Document* document, const GlobalString& tagName);
+
+    bool isSVGGradientElement() const final { return true; }
 
     const Transform& gradientTransform() const { return m_gradientTransform.value(); }
     const SVGUnitsType gradientUnits() const { return m_gradientUnits.value(); }
@@ -543,6 +605,11 @@ private:
     SVGTransform m_gradientTransform;
     SVGEnumeration<SVGUnitsType> m_gradientUnits;
     SVGEnumeration<SVGSpreadMethodType> m_spreadMethod;
+};
+
+template<>
+struct is_a<SVGGradientElement> {
+    static bool check(const Node& value) { return value.isSVGGradientElement(); }
 };
 
 class SVGGradientAttributes {
@@ -596,6 +663,11 @@ private:
     SVGLength m_y1;
     SVGLength m_x2;
     SVGLength m_y2;
+};
+
+template<>
+struct is_a<SVGLinearGradientElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, linearGradientTag); }
 };
 
 class SVGLinearGradientAttributes : public SVGGradientAttributes {
@@ -652,6 +724,11 @@ private:
     SVGLength m_r;
     SVGLength m_fx;
     SVGLength m_fy;
+};
+
+template<>
+struct is_a<SVGRadialGradientElement> {
+    static bool check(const Node& value) { return value.isOfType(svgNs, radialGradientTag); }
 };
 
 class SVGRadialGradientAttributes : public SVGGradientAttributes {

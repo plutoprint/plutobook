@@ -111,14 +111,14 @@ Size SVGElement::currentViewportSize() const
 {
     if(auto rootBox = to<SVGRootBox>(box()))
         return rootBox->contentBoxSize();
-    auto parent = to<SVGElement>(parentNode());
-    while(parent && parent->tagName() != svgTag) {
-        parent = to<SVGElement>(parent->parentNode());
+    auto parent = parentNode();
+    while(parent && !is<SVGSVGElement>(parent)) {
+        parent = parent->parentNode();
     }
 
-    assert(parent && parent->isOfType(svgNs, svgTag));
-    auto element = static_cast<const SVGSVGElement*>(parent);
-
+    auto element = to<SVGSVGElement>(parent);
+    if(element == nullptr)
+        return Size();
     if(auto rootBox = to<SVGRootBox>(element->box())) {
         const auto viewBoxRect = element->currentViewBoxRect();
         if(!viewBoxRect.isEmpty())
@@ -835,11 +835,11 @@ SVGPatternAttributes SVGPatternElement::collectPatternAttributes() const
             }
         }
 
-        auto targetElement = current->getTargetElement(document());
-        if(!targetElement || targetElement->tagName() != patternTag)
+        auto targetElement = to<SVGPatternElement>(current->getTargetElement(document()));
+        if(targetElement == nullptr)
             break;
         processedPatterns.insert(current);
-        current = static_cast<const SVGPatternElement*>(targetElement);
+        current = targetElement;
         if(processedPatterns.contains(current)) {
             break;
         }
@@ -893,7 +893,7 @@ void SVGGradientElement::collectGradientAttributes(SVGGradientAttributes& attrib
         attributes.setGradientUnits(this);
     if(!attributes.hasGradientContentElement()) {
         for(auto child = firstChild(); child; child = child->nextSibling()) {
-            if(child->isOfType(svgNs, stopTag)) {
+            if(is<SVGStopElement>(child)) {
                 attributes.setGradientContentElement(this);
                 break;
             }
@@ -921,8 +921,7 @@ SVGLinearGradientAttributes SVGLinearGradientElement::collectGradientAttributes(
     const SVGGradientElement* current = this;
     while(true) {
         current->collectGradientAttributes(attributes);
-        if(current->tagName() == linearGradientTag) {
-            auto element = static_cast<const SVGLinearGradientElement*>(current);
+        if(auto element = to<SVGLinearGradientElement>(current)) {
             if(!attributes.hasX1() && element->hasAttribute(x1Attr))
                 attributes.setX1(element);
             if(!attributes.hasY1() && element->hasAttribute(y1Attr))
@@ -934,11 +933,11 @@ SVGLinearGradientAttributes SVGLinearGradientElement::collectGradientAttributes(
             }
         }
 
-        auto targetElement = current->getTargetElement(document());
-        if(!targetElement || !(targetElement->tagName() == linearGradientTag || targetElement->tagName() == radialGradientTag))
+        auto targetElement = to<SVGGradientElement>(current->getTargetElement(document()));
+        if(targetElement == nullptr)
             break;
         processedGradients.insert(current);
-        current = static_cast<const SVGGradientElement*>(targetElement);
+        current = targetElement;
         if(processedGradients.contains(current)) {
             break;
         }
@@ -975,8 +974,7 @@ SVGRadialGradientAttributes SVGRadialGradientElement::collectGradientAttributes(
     const SVGGradientElement* current = this;
     while(true) {
         current->collectGradientAttributes(attributes);
-        if(current->tagName() == radialGradientTag) {
-            auto element = static_cast<const SVGRadialGradientElement*>(current);
+        if(auto element = to<SVGRadialGradientElement>(current)) {
             if(!attributes.hasCx() && element->hasAttribute(cxAttr))
                 attributes.setCx(element);
             if(!attributes.hasCy() && element->hasAttribute(cyAttr))
@@ -990,11 +988,11 @@ SVGRadialGradientAttributes SVGRadialGradientElement::collectGradientAttributes(
             }
         }
 
-        auto targetElement = current->getTargetElement(document());
-        if(!targetElement || !(targetElement->tagName() == linearGradientTag || targetElement->tagName() == radialGradientTag))
+        auto targetElement = to<SVGGradientElement>(current->getTargetElement(document()));
+        if(targetElement == nullptr)
             break;
         processedGradients.insert(current);
-        current = static_cast<const SVGGradientElement*>(targetElement);
+        current = targetElement;
         if(processedGradients.contains(current)) {
             break;
         }

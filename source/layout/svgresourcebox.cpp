@@ -88,7 +88,7 @@ static const Box* toClipContent(const Box* child)
     if(child->style()->isVisibilityHidden())
         return nullptr;
     if(auto container = to<SVGTransformableContainerBox>(child)) {
-        if(container->element()->tagName() != useTag)
+        if(!is<SVGUseElement>(container->element()))
             return nullptr;
         return container->firstChild();
     }
@@ -347,8 +347,7 @@ static std::vector<plutogfx_gradient_stop_t> buildGradientStops(const SVGGradien
 
     float previousOffset = 0.f;
     for(auto child = element->firstChild(); child; child = child->nextSibling()) {
-        if(child->isOfType(svgNs, stopTag)) {
-            auto stopElement = static_cast<const SVGStopElement*>(child);
+        if(auto stopElement = to<SVGStopElement>(child)) {
             auto stopColor = stopElement->stopColorIncludingOpacity();
             auto offset = std::max(previousOffset, stopElement->offset());
             gradientStops.push_back({offset, stopColor.value()});

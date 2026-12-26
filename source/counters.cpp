@@ -95,8 +95,7 @@ void Counters::update(const Box* box)
 
     auto element = to<HTMLElement>(box->node());
     if(element && !hasListReset) {
-        if(element->tagName() == olTag) {
-            auto olElement = static_cast<HTMLOLElement*>(element);
+        if(auto olElement = to<HTMLOLElement>(element)) {
             reset(listItemGlo, clampAdd(olElement->start(), -1));
         } else if(element->tagName() == ulTag
             || element->tagName() == dirTag
@@ -111,8 +110,8 @@ void Counters::update(const Box* box)
     }
 
     updateCounters(box, CSSPropertyID::CounterSet, hasListSet, hasPageCounter);
-    if(element && !hasListSet && element->tagName() == liTag) {
-        auto liElement = static_cast<HTMLLIElement*>(element);
+    auto liElement = to<HTMLLIElement>(element);
+    if(liElement && !hasListSet) {
         if(auto value = liElement->value()) {
             set(listItemGlo, *value);
         }

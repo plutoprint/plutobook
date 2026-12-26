@@ -96,6 +96,11 @@ public:
     void collectAttributeStyle(std::string& output, const GlobalString& name, const HeapString& value) const final;
 };
 
+template<>
+struct is_a<HTMLLIElement> {
+    static bool check(const Node& value) { return value.isOfType(xhtmlNs, liTag); }
+};
+
 class HTMLOLElement final : public HTMLElement {
 public:
     HTMLOLElement(Document* document);
@@ -103,6 +108,11 @@ public:
     int start() const;
 
     void collectAttributeStyle(std::string& output, const GlobalString& name, const HeapString& value) const final;
+};
+
+template<>
+struct is_a<HTMLOLElement> {
+    static bool check(const Node& value) { return value.isOfType(xhtmlNs, olTag); }
 };
 
 class HTMLTableElement final : public HTMLElement {
@@ -151,13 +161,25 @@ private:
     Frame m_frame = Frame::Unset;
 };
 
+template<>
+struct is_a<HTMLTableElement> {
+    static bool check(const Node& value) { return value.isOfType(xhtmlNs, tableTag); }
+};
+
 class HTMLTablePartElement : public HTMLElement {
 public:
     HTMLTablePartElement(Document* document, const GlobalString& tagName);
 
+    bool isHTMLTablePartElement() const final { return true; }
+
     HTMLTableElement* findParentTable() const;
 
     void collectAttributeStyle(std::string& output, const GlobalString& name, const HeapString& value) const override;
+};
+
+template<>
+struct is_a<HTMLTablePartElement> {
+    static bool check(const Node& value) { return value.isHTMLTablePartElement(); }
 };
 
 class HTMLTableSectionElement final : public HTMLTablePartElement {

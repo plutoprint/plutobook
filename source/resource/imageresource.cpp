@@ -200,7 +200,7 @@ RefPtr<SVGImage> SVGImage::create(Book* book, std::string_view content, std::str
     auto document = SVGDocument::create(book, baseUrl);
     if(!document->parse(content))
         return nullptr;
-    if(!document->rootElement()->isOfType(svgNs, svgTag)) {
+    if(!is<SVGSVGElement>(document->rootElement())) {
         plutobook_set_error_message("invalid SVG image: root element must be <svg> in the \"http://www.w3.org/2000/svg\" namespace");
         return nullptr;
     }
@@ -273,9 +273,7 @@ SVGImage::SVGImage(std::unique_ptr<SVGDocument> document)
 
 SVGSVGElement* SVGImage::rootElement() const
 {
-    auto element = m_document->rootElement();
-    assert(element && element->isOfType(svgNs, svgTag));
-    return static_cast<SVGSVGElement*>(element);
+    return to<SVGSVGElement>(m_document->rootElement());
 }
 
 plutogfx_picture_t* SVGImage::picture()

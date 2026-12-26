@@ -42,11 +42,8 @@ SVGTextPathBox::SVGTextPathBox(SVGTextPathElement* element, const RefPtr<BoxStyl
 Path SVGTextPathBox::textPath() const
 {
     auto targetElement = element()->getTargetElement(document());
-    if(targetElement && targetElement->tagName() == pathTag) {
-        auto pathElement = static_cast<SVGPathElement*>(targetElement);
+    if(auto pathElement = to<SVGPathElement>(targetElement))
         return pathElement->path().transformed(pathElement->transform());
-    }
-
     return Path();
 }
 

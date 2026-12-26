@@ -84,17 +84,10 @@ void SVGTransformableContainerBox::render(const SVGRenderState& state) const
     renderChildren(newState);
 }
 
-static const SVGUseElement* toSVGUseElement(const SVGElement* element)
-{
-    if(element->tagName() == useTag)
-        return static_cast<const SVGUseElement*>(element);
-    return nullptr;
-}
-
 void SVGTransformableContainerBox::layout()
 {
     m_localTransform = element()->transform();
-    if(auto useElement = toSVGUseElement(element())) {
+    if(auto useElement = to<SVGUseElement>(element())) {
         SVGLengthContext lengthContext(useElement);
         const Point translation = {
             lengthContext.valueForLength(useElement->x()),
