@@ -1521,20 +1521,20 @@ RefPtr<CSSValue> CSSParser::consumeNoneOrNormal(CSSTokenStream& input)
     return consumeNormal(input);
 }
 
-RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool negative)
+RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || (input->integer() < 0 && !negative))
+    if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || (input->integer() < 0 && !allowNegativeValues))
         return nullptr;
     auto value = input->integer();
     input.consumeIncludingWhitespace();
     return CSSIntegerValue::create(m_heap, value);
 }
 
-RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool negative)
+RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(auto value = consumeAuto(input))
         return value;
-    return consumeInteger(input, negative);
+    return consumeInteger(input, allowNegativeValues);
 }
 
 RefPtr<CSSValue> CSSParser::consumePositiveInteger(CSSTokenStream& input)
@@ -1560,29 +1560,29 @@ RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrNone(CSSTokenStream& input)
     return consumePositiveInteger(input);
 }
 
-RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool negative)
+RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !negative))
+    if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !allowNegativeValues))
         return nullptr;
     auto value = input->number();
     input.consumeIncludingWhitespace();
     return CSSNumberValue::create(m_heap, value);
 }
 
-RefPtr<CSSValue> CSSParser::consumePercent(CSSTokenStream& input, bool negative)
+RefPtr<CSSValue> CSSParser::consumePercent(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !negative))
+    if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !allowNegativeValues))
         return nullptr;
     auto value = input->number();
     input.consumeIncludingWhitespace();
     return CSSPercentValue::create(m_heap, value);
 }
 
-RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool negative)
+RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeNumber(input, negative))
+    if(auto value = consumeNumber(input, allowNegativeValues))
         return value;
-    return consumePercent(input, negative);
+    return consumePercent(input, allowNegativeValues);
 }
 
 static std::optional<CSSLengthUnits> matchUnitType(std::string_view name)
@@ -1738,7 +1738,7 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
     return true;
 }
 
-static bool isValidCalcExpression(const CSSCalcList& values, bool unitless)
+static bool isValidCalcExpression(const CSSCalcList& values, bool allowUnitlessLengths)
 {
     std::vector<bool> stack;
     for(const auto& item : values) {
@@ -1776,10 +1776,10 @@ static bool isValidCalcExpression(const CSSCalcList& values, bool unitless)
         }
     }
 
-    return stack.size() == 1 && (unitless || stack.back());
+    return stack.size() == 1 && (allowUnitlessLengths || stack.back());
 }
 
-RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool negative, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
     if(input->type() != CSSToken::Type::Function || !isValidCalcFunction(input->data()))
         return nullptr;
@@ -1790,31 +1790,31 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool negative, bo
         return nullptr;
     }
 
-    unitless |= m_context.allowUnitlessLengths();
+    allowUnitlessLengths |= m_context.allowUnitlessLengths();
     while(!stack.empty()) {
         if(stack.back().type() == CSSToken::Type::Delim)
             values.emplace_back(convertCalcDelim(stack.back()));
         stack.pop_back();
     }
 
-    if(!isValidCalcExpression(values, unitless))
+    if(!isValidCalcExpression(values, allowUnitlessLengths))
         return nullptr;
     input.consumeWhitespace();
     guard.release();
-    return CSSCalcValue::create(m_heap, negative, unitless, std::move(values));
+    return CSSCalcValue::create(m_heap, allowNegativeValues, allowUnitlessLengths, std::move(values));
 }
 
-RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool negative, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
-    if(auto value = consumeCalc(input, negative, unitless))
+    if(auto value = consumeCalc(input, allowNegativeValues, allowUnitlessLengths))
         return value;
     if(input->type() != CSSToken::Type::Dimension && input->type() != CSSToken::Type::Number)
         return nullptr;
     auto value = input->number();
-    if(value < 0.0 && !negative)
+    if(value < 0.0 && !allowNegativeValues)
         return nullptr;
     if(input->type() == CSSToken::Type::Number) {
-        if(value && !unitless && !m_context.allowUnitlessLengths())
+        if(value && !allowUnitlessLengths && !m_context.allowUnitlessLengths())
             return nullptr;
         input.consumeIncludingWhitespace();
         return CSSLengthValue::create(m_heap, value, CSSLengthUnits::None);
@@ -1827,42 +1827,42 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool negative, 
     return CSSLengthValue::create(m_heap, value, unitType.value());
 }
 
-RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool negative, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
-    if(auto value = consumePercent(input, negative))
+    if(auto value = consumePercent(input, allowNegativeValues))
         return value;
-    return consumeLength(input, negative, unitless);
+    return consumeLength(input, allowNegativeValues, allowUnitlessLengths);
 }
 
-RefPtr<CSSValue> CSSParser::consumeLengthOrAuto(CSSTokenStream& input, bool negative, bool unitless)
-{
-    if(auto value = consumeAuto(input))
-        return value;
-    return consumeLength(input, negative, unitless);
-}
-
-RefPtr<CSSValue> CSSParser::consumeLengthOrNormal(CSSTokenStream& input, bool negative, bool unitless)
-{
-    if(auto value = consumeNormal(input))
-        return value;
-    return consumeLength(input, negative, unitless);
-}
-
-RefPtr<CSSValue> CSSParser::consumeLengthOrPercentOrAuto(CSSTokenStream& input, bool negative, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeLengthOrAuto(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
     if(auto value = consumeAuto(input))
         return value;
-    return consumeLengthOrPercent(input, negative, unitless);
+    return consumeLength(input, allowNegativeValues, allowUnitlessLengths);
 }
 
-RefPtr<CSSValue> CSSParser::consumeLengthOrPercentOrNormal(CSSTokenStream& input, bool negative, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeLengthOrNormal(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
     if(auto value = consumeNormal(input))
         return value;
-    return consumeLengthOrPercent(input, negative, unitless);
+    return consumeLength(input, allowNegativeValues, allowUnitlessLengths);
 }
 
-RefPtr<CSSValue> CSSParser::consumeWidthOrHeight(CSSTokenStream& input, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeLengthOrPercentOrAuto(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
+{
+    if(auto value = consumeAuto(input))
+        return value;
+    return consumeLengthOrPercent(input, allowNegativeValues, allowUnitlessLengths);
+}
+
+RefPtr<CSSValue> CSSParser::consumeLengthOrPercentOrNormal(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
+{
+    if(auto value = consumeNormal(input))
+        return value;
+    return consumeLengthOrPercent(input, allowNegativeValues, allowUnitlessLengths);
+}
+
+RefPtr<CSSValue> CSSParser::consumeWidthOrHeight(CSSTokenStream& input, bool allowUnitlessLengths)
 {
     static constexpr CSSIdentValueEntry table[] = {
         {"min-content", CSSValueID::MinContent},
@@ -1872,21 +1872,21 @@ RefPtr<CSSValue> CSSParser::consumeWidthOrHeight(CSSTokenStream& input, bool uni
 
     if(auto value = consumeIdent(input, table))
         return value;
-    return consumeLengthOrPercent(input, false, unitless);
+    return consumeLengthOrPercent(input, false, allowUnitlessLengths);
 }
 
-RefPtr<CSSValue> CSSParser::consumeWidthOrHeightOrAuto(CSSTokenStream& input, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeWidthOrHeightOrAuto(CSSTokenStream& input, bool allowUnitlessLengths)
 {
     if(auto value = consumeAuto(input))
         return value;
-    return consumeWidthOrHeight(input, unitless);
+    return consumeWidthOrHeight(input, allowUnitlessLengths);
 }
 
-RefPtr<CSSValue> CSSParser::consumeWidthOrHeightOrNone(CSSTokenStream& input, bool unitless)
+RefPtr<CSSValue> CSSParser::consumeWidthOrHeightOrNone(CSSTokenStream& input, bool allowUnitlessLengths)
 {
     if(auto value = consumeNone(input))
         return value;
-    return consumeWidthOrHeight(input, unitless);
+    return consumeWidthOrHeight(input, allowUnitlessLengths);
 }
 
 RefPtr<CSSValue> CSSParser::consumeString(CSSTokenStream& input)
