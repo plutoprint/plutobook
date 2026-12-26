@@ -966,7 +966,7 @@ std::optional<CSSCalc> CSSCalcValue::resolve(const CSSLengthResolver& resolver) 
                 stack.push_back(item);
             } else {
                 auto value = resolver.resolveLength(item.value, item.units);
-                stack.emplace_back(value, CSSLengthUnits::Pixels);
+                stack.emplace_back(value, CSSLengthUnits::Pixels, item.percent);
             }
         } else {
             assert(stack.size() >= 2);
@@ -978,21 +978,21 @@ std::optional<CSSCalc> CSSCalcValue::resolve(const CSSLengthResolver& resolver) 
             switch(item.op) {
             case CSSCalcOperator::Add:
                 assert(right.units == left.units);
-                stack.emplace_back(left.value + right.value, right.units);
+                stack.emplace_back(left.value + right.value, right.units, left.percent + right.percent);
                 break;
             case CSSCalcOperator::Sub:
                 assert(right.units == left.units);
-                stack.emplace_back(left.value - right.value, right.units);
+                stack.emplace_back(left.value - right.value, right.units, left.percent - right.percent);
                 break;
             case CSSCalcOperator::Mul:
                 assert(right.units == CSSLengthUnits::None || left.units == CSSLengthUnits::None);
-                stack.emplace_back(left.value * right.value, std::max(left.units, right.units));
+                stack.emplace_back(left.value * right.value, std::max(left.units, right.units), left.percent * right.value + left.value * right.percent);
                 break;
             case CSSCalcOperator::Div:
                 assert(right.units == CSSLengthUnits::None);
                 if(right.value == 0)
                     return std::nullopt;
-                stack.emplace_back(left.value / right.value, left.units);
+                stack.emplace_back(left.value / right.value, left.units, left.percent / right.value);
                 break;
             case CSSCalcOperator::Min:
                 assert(right.units == left.units);
@@ -1010,9 +1010,9 @@ std::optional<CSSCalc> CSSCalcValue::resolve(const CSSLengthResolver& resolver) 
 
     assert(stack.size() == 1);
     auto result = stack.back();
-    if(result.value < 0 && !m_negative)
-        return std::nullopt;
-    assert(m_unitless || result.units != CSSLengthUnits::None);
+    if(result.percent == 0 && !m_allowNegativeValues)
+        result.value = std::max(0.f, result.value);
+    assert(m_allowUnitlessLengths || result.units != CSSLengthUnits::None);
     return result;
 }
 

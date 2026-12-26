@@ -875,19 +875,26 @@ struct is_a<CSSNumberValue> {
 
 class CSSPercentValue final : public CSSValue {
 public:
-    static RefPtr<CSSPercentValue> create(Heap* heap, float value);
+    static RefPtr<CSSPercentValue> create(Heap* heap, float value, float addend = 0.f, bool allowNegativeValues = true);
 
     float value() const { return m_value; }
+    float addend() const { return m_addend; }
+    bool allowNegativeValues() const { return m_allowNegativeValues; }
     CSSValueType type() const final { return CSSValueType::Percent; }
 
 private:
-    CSSPercentValue(float value) : m_value(value) {}
+    CSSPercentValue(float value, float addend, bool allowNegativeValues)
+        : m_value(value), m_addend(addend), m_allowNegativeValues(allowNegativeValues)
+    {}
+
     float m_value;
+    float m_addend;
+    bool m_allowNegativeValues;
 };
 
-inline RefPtr<CSSPercentValue> CSSPercentValue::create(Heap* heap, float value)
+inline RefPtr<CSSPercentValue> CSSPercentValue::create(Heap* heap, float value, float addend, bool allowNegativeValues)
 {
-    return adoptPtr(new (heap) CSSPercentValue(value));
+    return adoptPtr(new (heap) CSSPercentValue(value, addend, allowNegativeValues));
 }
 
 template<>
@@ -1052,45 +1059,63 @@ enum class CSSCalcOperator : uint8_t {
     Max
 };
 
+enum class CalcType : uint8_t {
+    Number,
+    Length,
+    Percent
+};
+
 struct CSSCalc {
     CSSCalc() = default;
     explicit CSSCalc(CSSCalcOperator op) : op(op) {}
-    CSSCalc(float value, CSSLengthUnits units = CSSLengthUnits::None)
-        : value(value), units(units)
+    CSSCalc(float value, CSSLengthUnits units = CSSLengthUnits::None, float percent = 0)
+        : value(value), percent(percent), units(units)
     {}
 
+    CalcType type() const;
+
     float value = 0;
+    float percent = 0;
     CSSLengthUnits units = CSSLengthUnits::None;
     CSSCalcOperator op = CSSCalcOperator::None;
 };
+
+inline CalcType CSSCalc::type() const
+{
+    if(units == CSSLengthUnits::None)
+        return CalcType::Number;
+    if(percent == 0)
+        return CalcType::Length;
+    return CalcType::Percent;
+}
 
 using CSSCalcList = std::pmr::vector<CSSCalc>;
 
 class CSSCalcValue final : public CSSValue {
 public:
-    static RefPtr<CSSCalcValue> create(Heap* heap, bool negative, bool unitless, CSSCalcList values);
+    static RefPtr<CSSCalcValue> create(Heap* heap, bool allowNegativeValues, bool allowUnitlessLengths, CSSCalcList values);
 
-    const bool negative() const { return m_negative; }
-    const bool unitless() const { return m_unitless; }
+    const bool allowNegativeValues() const { return m_allowNegativeValues; }
+    const bool allowUnitlessLengths() const { return m_allowUnitlessLengths; }
     const CSSCalcList& values() const { return m_values; }
     CSSValueType type() const final { return CSSValueType::Calc; }
 
     std::optional<CSSCalc> resolve(const CSSLengthResolver& resolver) const;
 
 private:
-    CSSCalcValue(bool negative, bool unitless, CSSCalcList values)
-        : m_negative(negative), m_unitless(unitless)
+    CSSCalcValue(bool allowNegativeValues, bool allowUnitlessLengths, CSSCalcList values)
+        : m_allowNegativeValues(allowNegativeValues), m_allowUnitlessLengths(allowUnitlessLengths)
         , m_values(std::move(values))
     {}
 
-    const bool m_negative;
-    const bool m_unitless;
+    const bool m_allowNegativeValues;
+    const bool m_allowUnitlessLengths;
     CSSCalcList m_values;
 };
 
-inline RefPtr<CSSCalcValue> CSSCalcValue::create(Heap* heap, bool negative, bool unitless, CSSCalcList values)
+inline RefPtr<CSSCalcValue> CSSCalcValue::create(Heap* heap, bool allowNegativeValues, bool allowUnitlessLengths, CSSCalcList values)
 {
-    return adoptPtr(new (heap) CSSCalcValue(negative, unitless, std::move(values)));
+    return adoptPtr(new (heap) CSSCalcValue(allowNegativeValues, allowUnitlessLengths, std::move(values)));
 }
 
 template<>

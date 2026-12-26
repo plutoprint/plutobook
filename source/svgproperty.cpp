@@ -336,7 +336,7 @@ float SVGLengthContext::valueForLength(const SVGLength& length) const
 float SVGLengthContext::valueForLength(const Length& length, SVGLengthDirection direction) const
 {
     if(length.isPercent()) {
-        return valueForPercentage(length.value(), direction);
+        return length.calc(viewportDimension(direction));
     }
 
     assert(length.isFixed());

@@ -2126,9 +2126,13 @@ RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
 RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
 {
     const CSSLengthResolver resolver(this);
-    if(auto result = to<CSSCalcValue>(*value).resolve(resolver))
-        return CSSLengthValue::create(heap(), result->value, result->units);
-    return nullptr;
+    const auto& calc = to<CSSCalcValue>(*value);
+    auto result = calc.resolve(resolver);
+    if(result == std::nullopt)
+        return nullptr;
+    if(result->percent)
+        return CSSPercentValue::create(heap(), result->percent, result->value, calc.allowNegativeValues());
+    return CSSLengthValue::create(heap(), result->value, result->units);
 }
 
 float BoxStyle::convertLengthValue(const CSSValue& value) const
@@ -2164,12 +2168,7 @@ float BoxStyle::convertSpacing(const CSSValue& value) const
 
 float BoxStyle::convertLengthOrPercent(const CSSValue& value, float maximum) const
 {
-    if(is<CSSPercentValue>(value)) {
-        const auto& percent = to<CSSPercentValue>(value);
-        return percent.value() * maximum / 100.f;
-    }
-
-    return convertLengthValue(value);
+    return convertLengthOrPercent(value).calc(maximum);
 }
 
 std::optional<float> BoxStyle::convertLengthOrAuto(const CSSValue& value) const
@@ -2195,7 +2194,15 @@ Length BoxStyle::convertLengthOrPercent(const CSSValue& value) const
 {
     if(is<CSSPercentValue>(value)) {
         const auto& percent = to<CSSPercentValue>(value);
-        return Length(Length::Type::Percent, percent.value());
+        return Length(percent.value(), percent.addend(), percent.allowNegativeValues());
+    }
+
+    if(is<CSSCalcValue>(value)) {
+        const auto& calc = to<CSSCalcValue>(value);
+        auto result = calc.resolve(CSSLengthResolver(this));
+        if(result && result->percent) {
+            return Length(result->percent, result->value, calc.allowNegativeValues());
+        }
     }
 
     return convertLength(value);
@@ -2237,7 +2244,7 @@ Length BoxStyle::convertLineHeight(const CSSValue& value) const
         return Length::Auto;
     if(is<CSSPercentValue>(value)) {
         const auto& percent = to<CSSPercentValue>(value);
-        return Length(Length::Type::Fixed, percent.value() * fontSize() / 100.f);
+        return Length(Length::Type::Fixed, convertLengthOrPercent(percent, fontSize()));
     }
 
     const auto& length = to<CSSLengthValue>(value);

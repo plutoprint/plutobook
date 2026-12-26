@@ -91,7 +91,7 @@ private:
     RefPtr<CSSValue> consumePercent(CSSTokenStream& input, bool allowNegativeValues);
     RefPtr<CSSValue> consumeNumber(CSSTokenStream& input, bool allowNegativeValues);
     RefPtr<CSSValue> consumeNumberOrPercent(CSSTokenStream& input, bool allowNegativeValues);
-    RefPtr<CSSValue> consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths);
+    RefPtr<CSSValue> consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages);
     RefPtr<CSSValue> consumeLength(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths);
     RefPtr<CSSValue> consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths);
     RefPtr<CSSValue> consumeLengthOrAuto(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths);

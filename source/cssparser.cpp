@@ -1648,6 +1648,9 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
         if(token.type() == CSSToken::Type::Number) {
             values.emplace_back(token.number());
             block.consumeIncludingWhitespace();
+        } else if(token.type() == CSSToken::Type::Percentage) {
+            values.emplace_back(0.f, CSSLengthUnits::Pixels, token.number());
+            block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Dimension) {
             auto unitType = matchUnitType(token.data());
             if(unitType == std::nullopt)
@@ -1738,35 +1741,39 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
     return true;
 }
 
-static bool isValidCalcExpression(const CSSCalcList& values, bool allowUnitlessLengths)
+static bool isValidCalcExpression(const CSSCalcList& values, bool allowUnitlessLengths, bool allowPercentages)
 {
-    std::vector<bool> stack;
+    std::vector<CalcType> stack;
     for(const auto& item : values) {
         if(item.op == CSSCalcOperator::None) {
-            stack.push_back(item.units != CSSLengthUnits::None);
+            stack.push_back(item.type());
         } else {
             if(stack.size() < 2)
                 return false;
-            bool right = stack.back();
+            auto right = stack.back();
             stack.pop_back();
-            bool left = stack.back();
+            auto left = stack.back();
             stack.pop_back();
             switch(item.op) {
             case CSSCalcOperator::Add:
             case CSSCalcOperator::Sub:
+                if((left == CalcType::Number) != (right == CalcType::Number))
+                    return false;
+                stack.push_back(std::max(left, right));
+                break;
             case CSSCalcOperator::Min:
             case CSSCalcOperator::Max:
-                if(left != right)
+                if(left != right || left == CalcType::Percent)
                     return false;
                 stack.push_back(left);
                 break;
             case CSSCalcOperator::Mul:
-                if(left && right)
+                if(left != CalcType::Number && right != CalcType::Number)
                     return false;
-                stack.push_back(left || right);
+                stack.push_back(std::max(left, right));
                 break;
             case CSSCalcOperator::Div:
-                if(right)
+                if(right != CalcType::Number)
                     return false;
                 stack.push_back(left);
                 break;
@@ -1776,10 +1783,14 @@ static bool isValidCalcExpression(const CSSCalcList& values, bool allowUnitlessL
         }
     }
 
-    return stack.size() == 1 && (allowUnitlessLengths || stack.back());
+    if(stack.size() != 1)
+        return false;
+    if(stack.back() == CalcType::Number)
+        return allowUnitlessLengths;
+    return allowPercentages || stack.back() == CalcType::Length;
 }
 
-RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
+RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages)
 {
     if(input->type() != CSSToken::Type::Function || !isValidCalcFunction(input->data()))
         return nullptr;
@@ -1797,7 +1808,7 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativ
         stack.pop_back();
     }
 
-    if(!isValidCalcExpression(values, allowUnitlessLengths))
+    if(!isValidCalcExpression(values, allowUnitlessLengths, allowPercentages))
         return nullptr;
     input.consumeWhitespace();
     guard.release();
@@ -1806,7 +1817,7 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativ
 
 RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
-    if(auto value = consumeCalc(input, allowNegativeValues, allowUnitlessLengths))
+    if(auto value = consumeCalc(input, allowNegativeValues, allowUnitlessLengths, false))
         return value;
     if(input->type() != CSSToken::Type::Dimension && input->type() != CSSToken::Type::Number)
         return nullptr;
@@ -1830,6 +1841,8 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegat
 RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
 {
     if(auto value = consumePercent(input, allowNegativeValues))
+        return value;
+    if(auto value = consumeCalc(input, allowNegativeValues, allowUnitlessLengths, true))
         return value;
     return consumeLength(input, allowNegativeValues, allowUnitlessLengths);
 }

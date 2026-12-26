@@ -418,9 +418,7 @@ FontSelectionValue FontDescriptionBuilder::size() const
         }
     }
 
-    if(auto percent = to<CSSPercentValue>(m_size))
-        return percent->value() * m_parentStyle->fontSize() / 100.0;
-    return m_parentStyle->convertLengthValue(*m_size);
+    return m_parentStyle->convertLengthOrPercent(*m_size, m_parentStyle->fontSize());
 }
 
 constexpr FontSelectionValue lighterFontWeight(FontSelectionValue weight)
