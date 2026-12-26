@@ -66,6 +66,27 @@ public:
     Box* createBox(const RefPtr<BoxStyle>& style) final;
 };
 
+class HTMLHeadingElement final : public HTMLElement {
+public:
+    HTMLHeadingElement(Document* document, const GlobalString& tagName);
+
+    bool isHTMLHeadingElement() const final { return true; }
+
+    int level() const;
+    int index() const { return m_index; }
+    std::string title() const;
+
+    void finishParsingDocument() final;
+
+private:
+    int m_index{0};
+};
+
+template<>
+struct is_a<HTMLHeadingElement> {
+    static bool check(const Node& value) { return value.isHTMLHeadingElement(); }
+};
+
 class HTMLHRElement final : public HTMLElement {
 public:
     HTMLHRElement(Document* document);

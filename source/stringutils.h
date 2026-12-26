@@ -228,6 +228,21 @@ constexpr void stripLeadingAndTrailingSpaces(std::string_view& input)
     stripTrailingSpaces(input);
 }
 
+static std::string collapseSpaces(std::string_view input)
+{
+    std::string output;
+    stripLeadingAndTrailingSpaces(input);
+    for(auto cc : input) {
+        if(!isSpace(cc)) {
+            output += cc;
+        } else if(output.back() != ' ') {
+            output += ' ';
+        }
+    }
+
+    return output;
+}
+
 static std::string ellipsize(std::string_view input, size_t maxLength = 1024)
 {
     constexpr std::string_view ellipsis = "...";

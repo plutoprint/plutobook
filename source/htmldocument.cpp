@@ -472,6 +472,40 @@ Box* HTMLImageElement::createBox(const RefPtr<BoxStyle>& style)
     return box;
 }
 
+HTMLHeadingElement::HTMLHeadingElement(Document* document, const GlobalString& tagName)
+    : HTMLElement(document, tagName)
+{
+}
+
+int HTMLHeadingElement::level() const
+{
+    return tagName().value().back() - '0';
+}
+
+static void appendTextContent(std::string& output, const Node* node)
+{
+    if(auto text = to<TextNode>(node))
+        output += text->data();
+    if(node->tagName() == brTag)
+        output += ' ';
+    for(auto child = node->firstChild(); child; child = child->nextSibling()) {
+        appendTextContent(output, child);
+    }
+}
+
+std::string HTMLHeadingElement::title() const
+{
+    std::string content;
+    appendTextContent(content, this);
+    return collapseSpaces(content);
+}
+
+void HTMLHeadingElement::finishParsingDocument()
+{
+    m_index = document()->nextHeadingIndex();
+    HTMLElement::finishParsingDocument();
+}
+
 HTMLHRElement::HTMLHRElement(Document* document)
     : HTMLElement(document, hrTag)
 {

@@ -590,6 +590,8 @@ void plutogfx_picture_playback(const plutogfx_picture_t* picture, plutogfx_canva
 
 void plutogfx_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents);
 void plutogfx_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location);
+void plutogfx_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
+    int level, int order, const plutogfx_point_t* location);
 
 plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height);
 

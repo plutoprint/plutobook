@@ -214,3 +214,11 @@ void plutogfx_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const
         canvas->backend->add_dest(canvas, &canvas->state, name, location);
     }
 }
+
+void plutogfx_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
+    int level, int order, const plutogfx_point_t* location)
+{
+    if(canvas->backend->add_bookmark) {
+        canvas->backend->add_bookmark(canvas, &canvas->state, title, level, order, location);
+    }
+}

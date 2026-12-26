@@ -182,6 +182,8 @@ Leaders, such as repeating dots or lines often used in tables of contents, are s
 
 PlutoBook also supports running elements, which make it possible to reuse document content inside headers or footers. Running headers and footers can be created using CSS `position: running(NAME)` on the source element and `content: element(NAME)` inside margin boxes.
 
+PDF output gets bookmarks (the document outline) from the `<h1>` to `<h6>` headings, nested by level. Hidden headings and headings repeated on every page, such as those in running elements, `position: fixed` boxes, and table headers and footers, are left out.
+
 Some limits currently exist. PlutoBook uses only the page size and margin defined for the first page. The `:first`, `:left`, `:right` and `:nth()` pseudo-page selectors are supported, and the first page is a right page in a left-to-right document and a left page in a right-to-left document, so `@page :first:right` and `@page :first:left` match as expected. Blank pages (`:blank`) are not generated yet. Named pages created with the `@page name` syntax are not fully implemented yet, so custom page styles may not apply as expected.
 
 ## Scalable Vector Graphics

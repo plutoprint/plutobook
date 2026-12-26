@@ -343,6 +343,16 @@ void FlowLineBox::addChild(LineBox* child)
     m_children.push_back(child);
 }
 
+bool FlowLineBox::hasStartEdge() const
+{
+    return style()->isLeftToRightDirection() ? m_hasLeftEdge : m_hasRightEdge;
+}
+
+bool FlowLineBox::hasEndEdge() const
+{
+    return style()->isLeftToRightDirection() ? m_hasRightEdge : m_hasLeftEdge;
+}
+
 float FlowLineBox::marginLeft() const
 {
     if(m_hasLeftEdge)
@@ -644,6 +654,9 @@ void FlowLineBox::paintOutlines(const PaintInfo& info, const Point& offset) cons
     Point adjustedOffset(offset + location());
     Rect borderRect(adjustedOffset, size());
     box()->paintOutline(info, borderRect);
+    if(hasStartEdge()) {
+        box()->paintBookmark(info, borderRect);
+    }
 }
 
 void FlowLineBox::paintDecorations(const PaintInfo& info, const Point& offset) const

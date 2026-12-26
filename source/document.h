@@ -35,6 +35,7 @@ public:
     virtual bool isSVGDocument() const { return false; }
     virtual bool isXMLDocument() const { return false; }
 
+    virtual bool isHTMLHeadingElement() const { return false; }
     virtual bool isHTMLTablePartElement() const { return false; }
     virtual bool isSVGGraphicsElement() const { return false; }
     virtual bool isSVGGeometryElement() const { return false; }
@@ -344,9 +345,10 @@ public:
     Heap* heap() const;
 
     bool shouldSetTitle() const;
-    void setTitle(std::string title);
-
+    void setTitle(std::string_view title);
     void setMetadata(std::string_view name, std::string_view content);
+
+    int nextHeadingIndex() { return m_headingCount++; }
 
     const Url& baseUrl() const { return m_baseUrl; }
     void setBaseUrl(Url baseUrl) { m_baseUrl = std::move(baseUrl); }
@@ -438,6 +440,7 @@ private:
     RefPtr<ResourceType> fetchResource(const Url& url);
     float m_containerWidth{0};
     float m_containerHeight{0};
+    int m_headingCount{0};
     Element* m_rootElement{nullptr};
     Book* m_book;
     Url m_baseUrl;

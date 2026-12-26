@@ -243,6 +243,7 @@ public:
     void paintLinkSource(GraphicsContext& context, const Rect& rect) const;
     void paintAnnotation(GraphicsContext& context, const Rect& rect) const;
     void paintAnnotation(const PaintInfo& info, const Rect& rect) const;
+    void paintBookmark(const PaintInfo& info, const Rect& rect) const;
 
     virtual Rect fillBoundingBox() const { return Rect::Invalid; }
     virtual Rect strokeBoundingBox() const { return Rect::Invalid; }

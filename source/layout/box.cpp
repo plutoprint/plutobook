@@ -15,7 +15,7 @@
 #include "borderpainter.h"
 #include "graphicscontext.h"
 #include "imageresource.h"
-#include "document.h"
+#include "htmldocument.h"
 
 #include <cmath>
 
@@ -284,13 +284,41 @@ void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
     paintLinkSource(context, rect);
 }
 
-void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
+static bool startsOnPage(const PaintInfo& info, const Rect& rect)
 {
     const auto& pageRect = info.rect();
-    if(rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f))
+    return rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f);
+}
+
+void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
+{
+    if(startsOnPage(info, rect))
         paintLinkDestination(*info, rect);
     if(!style()->isVisibilityHidden()) {
         paintLinkSource(*info, rect);
+    }
+}
+
+static bool isRepeatedOnPages(const Box* box)
+{
+    while(box) {
+        if(box->isFixedPositioned() || box->isPageMarginBox())
+            return true;
+        if(box->isTableHeader() || box->isTableFooter())
+            return true;
+        box = box->parentBox();
+    }
+
+    return false;
+}
+
+void Box::paintBookmark(const PaintInfo& info, const Rect& rect) const
+{
+    const auto* heading = to<HTMLHeadingElement>(m_node);
+    if(heading == nullptr || style()->isVisibilityHidden())
+        return;
+    if(startsOnPage(info, rect) && !isRepeatedOnPages(this)) {
+        info->addBookmark(heading->title(), heading->level(), heading->index(), rect.origin());
     }
 }
 
@@ -1235,6 +1263,7 @@ void BoxFrame::paintOutlines(const PaintInfo& info, const Point& offset)
 {
     Rect borderRect(offset, size());
     paintOutline(info, borderRect);
+    paintBookmark(info, borderRect);
 }
 
 void BoxFrame::paintDecorations(const PaintInfo& info, const Point& offset)

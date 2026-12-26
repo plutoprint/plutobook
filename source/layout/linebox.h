@@ -157,6 +157,8 @@ public:
     const LineBoxList& children() const { return m_children; }
     bool hasLeftEdge() const { return m_hasLeftEdge; }
     bool hasRightEdge() const { return m_hasRightEdge; }
+    bool hasStartEdge() const;
+    bool hasEndEdge() const;
     bool isEmptyLine() const { return m_isEmptyLine; }
     bool isFirstLine() const { return m_isFirstLine; }
 

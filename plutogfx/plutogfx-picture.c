@@ -525,7 +525,8 @@ static const plutogfx_canvas_backend_t recording_canvas_backend = {
     recording_canvas_draw_image,
     recording_canvas_draw_picture,
     recording_canvas_add_link,
-    recording_canvas_add_dest
+    recording_canvas_add_dest,
+    NULL
 };
 
 plutogfx_canvas_t* plutogfx_recording_canvas_create(const plutogfx_rect_t* extents)

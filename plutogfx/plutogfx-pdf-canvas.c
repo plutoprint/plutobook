@@ -20,6 +20,16 @@ typedef struct {
 PLUTOGFX_ARRAY_TYPEDEF(pdf_named_dest_t, pdf_named_dest_array_t);
 
 typedef struct {
+    char* title;
+    int level;
+    int order;
+    int page_object;
+    plutogfx_point_t location;
+} pdf_bookmark_t;
+
+PLUTOGFX_ARRAY_TYPEDEF(pdf_bookmark_t, pdf_bookmark_array_t);
+
+typedef struct {
     int object;
     plutogfx_blend_mode_t blend_mode : 16;
     unsigned char alpha;
@@ -83,6 +93,7 @@ typedef struct {
     pdf_target_t* target;
 
     pdf_named_dest_array_t named_dests;
+    pdf_bookmark_array_t bookmarks;
     pdf_alpha_blend_entry_array_t alpha_blend_entries;
     pdf_image_entry_array_t image_entries;
     pdf_picture_entry_array_t picture_entries;
@@ -173,6 +184,9 @@ static void pdf_canvas_destroy(void* closure)
     for(int i = 0; i < canvas->named_dests.size; i++)
         free(canvas->named_dests.data[i].name);
     plutogfx_array_destroy(&canvas->named_dests);
+    for(int i = 0; i < canvas->bookmarks.size; i++)
+        free(canvas->bookmarks.data[i].title);
+    plutogfx_array_destroy(&canvas->bookmarks);
     plutogfx_array_destroy(&canvas->alpha_blend_entries);
     for(int i = 0; i < canvas->image_entries.size; i++)
         plutogfx_image_destroy(canvas->image_entries.data[i].image);
@@ -1907,6 +1921,24 @@ static void pdf_canvas_add_dest(void* closure, const plutogfx_canvas_state_t* st
     canvas->named_dests.size += 1;
 }
 
+static void pdf_canvas_add_bookmark(void* closure, const plutogfx_canvas_state_t* state,
+    const char* title, int level, int order, const plutogfx_point_t* location)
+{
+    plutogfx_pdf_canvas_t* canvas = closure;
+    if(canvas->target == NULL)
+        return;
+    pdf_bookmark_t bookmark;
+    bookmark.title = strdup(title);
+    bookmark.level = PLUTOGFX_MAX(level, 1);
+    bookmark.order = order;
+    bookmark.page_object = plutogfx_array_back(&canvas->page_objects);
+
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_multiply(&matrix, &state->matrix, &canvas->page_matrix);
+    plutogfx_matrix_map_point(&matrix, location, &bookmark.location);
+    plutogfx_array_push(&canvas->bookmarks, bookmark);
+}
+
 static const plutogfx_canvas_backend_t pdf_canvas_backend = {
     pdf_canvas_destroy,
     pdf_canvas_save,
@@ -1921,7 +1953,8 @@ static const plutogfx_canvas_backend_t pdf_canvas_backend = {
     pdf_canvas_draw_image,
     pdf_canvas_draw_picture,
     pdf_canvas_add_link,
-    pdf_canvas_add_dest
+    pdf_canvas_add_dest,
+    pdf_canvas_add_bookmark
 };
 
 static void pdf_canvas_write_header(plutogfx_pdf_canvas_t* canvas)
@@ -1985,9 +2018,122 @@ static int pdf_canvas_write_dests_root(plutogfx_pdf_canvas_t* canvas)
     return dests;
 }
 
+static int pdf_bookmark_compare(const void* a, const void* b)
+{
+    const pdf_bookmark_t* a_entry = (const pdf_bookmark_t*)a;
+    const pdf_bookmark_t* b_entry = (const pdf_bookmark_t*)b;
+    if(a_entry->page_object != b_entry->page_object)
+        return a_entry->page_object < b_entry->page_object ? -1 : 1;
+    return (a_entry->order > b_entry->order) - (a_entry->order < b_entry->order);
+}
+
+typedef struct {
+    int object;
+    int level;
+    int parent;
+    int prev;
+    int next;
+    int first;
+    int last;
+    int count;
+} pdf_outline_item_t;
+
+static void link_pdf_outline_items(pdf_outline_item_t* items, int num_items)
+{
+    for(int i = 1; i < num_items; i++) {
+        int parent = i - 1;
+        while(items[parent].level >= items[i].level)
+            parent = items[parent].parent;
+        items[i].parent = parent;
+        items[i].prev = items[parent].last;
+        if(items[i].prev) {
+            items[items[i].prev].next = i;
+        } else {
+            items[parent].first = i;
+        }
+
+        items[parent].last = i;
+    }
+
+    for(int i = num_items - 1; i > 0; i--) {
+        items[items[i].parent].count += items[i].count + 1;
+    }
+}
+
+static void write_pdf_outline_link(plutogfx_output_stream_t* output, const char* key,
+    const pdf_outline_item_t* items, int index)
+{
+    if(index) {
+        plutogfx_output_stream_printf(output, "/%s %d 0 R\n", key, items[index].object);
+    }
+}
+
+static int pdf_canvas_write_outline_root(plutogfx_pdf_canvas_t* canvas, const pdf_outline_item_t* items)
+{
+    const pdf_outline_item_t* root = &items[0];
+    pdf_canvas_begin_object(canvas, root->object);
+    plutogfx_output_stream_printf(canvas->output,
+                                  "<<\n"
+                                  "/Type /Outlines\n"
+                                  "/First %d 0 R\n"
+                                  "/Last %d 0 R\n"
+                                  "/Count %d\n"
+                                  ">>\n",
+                                  items[root->first].object, items[root->last].object, root->count);
+    pdf_canvas_end_object(canvas);
+    return root->object;
+}
+
+static void pdf_canvas_write_outline_item(plutogfx_pdf_canvas_t* canvas,
+    const pdf_outline_item_t* items, int index, const pdf_bookmark_t* bookmark)
+{
+    const pdf_outline_item_t* item = &items[index];
+    pdf_canvas_begin_object(canvas, item->object);
+    plutogfx_output_stream_printf(canvas->output,
+                                  "<<\n"
+                                  "/Title (%s)\n"
+                                  "/Parent %d 0 R\n"
+                                  "/Dest [%d 0 R /XYZ %g %g 0]\n",
+                                  bookmark->title, items[item->parent].object,
+                                  bookmark->page_object, bookmark->location.x, bookmark->location.y);
+    write_pdf_outline_link(canvas->output, "Prev", items, item->prev);
+    write_pdf_outline_link(canvas->output, "Next", items, item->next);
+    write_pdf_outline_link(canvas->output, "First", items, item->first);
+    write_pdf_outline_link(canvas->output, "Last", items, item->last);
+    if(item->count)
+        plutogfx_output_stream_printf(canvas->output, "/Count %d\n", item->count);
+    plutogfx_output_stream_printf(canvas->output, ">>\n");
+    pdf_canvas_end_object(canvas);
+}
+
+static int pdf_canvas_write_outlines(plutogfx_pdf_canvas_t* canvas)
+{
+    pdf_bookmark_array_t* bookmarks = &canvas->bookmarks;
+    if(bookmarks->size == 0)
+        return 0;
+    qsort(bookmarks->data, bookmarks->size, sizeof(bookmarks->data[0]), pdf_bookmark_compare);
+
+    const int num_items = bookmarks->size + 1;
+    pdf_outline_item_t* items = calloc(num_items, sizeof(pdf_outline_item_t));
+    items[0].object = pdf_canvas_request_object(canvas);
+    for(int i = 1; i < num_items; i++) {
+        items[i].object = pdf_canvas_request_object(canvas);
+        items[i].level = bookmarks->data[i - 1].level;
+    }
+
+    link_pdf_outline_items(items, num_items);
+
+    const int root_object = pdf_canvas_write_outline_root(canvas, items);
+    for(int i = 1; i < num_items; i++)
+        pdf_canvas_write_outline_item(canvas, items, i, &bookmarks->data[i - 1]);
+    free(items);
+    return root_object;
+}
+
 static int pdf_canvas_write_catalog(plutogfx_pdf_canvas_t* canvas)
 {
     int dests = pdf_canvas_write_dests_root(canvas);
+    int outlines = pdf_canvas_write_outlines(canvas);
 
     int catalog = pdf_canvas_begin_object(canvas, -1);
     plutogfx_output_stream_printf(canvas->output,
@@ -1997,6 +2143,8 @@ static int pdf_canvas_write_catalog(plutogfx_pdf_canvas_t* canvas)
                                   canvas->page_root);
     if(dests)
         plutogfx_output_stream_printf(canvas->output, "/Names << /Dests %d 0 R >>\n", dests);
+    if(outlines)
+        plutogfx_output_stream_printf(canvas->output, "/Outlines %d 0 R\n", outlines);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
     pdf_canvas_end_object(canvas);
     return catalog;
@@ -2306,6 +2454,7 @@ static plutogfx_canvas_t* pdf_canvas_create(plutogfx_output_stream_t* output, pl
     plutogfx_pdf_canvas_t* canvas = malloc(sizeof(plutogfx_pdf_canvas_t));
     plutogfx_canvas_init(&canvas->base, PLUTOGFX_CANVAS_TYPE_PDF, &PLUTOGFX_EMPTY_RECT, &pdf_canvas_backend);
     plutogfx_array_init(&canvas->named_dests);
+    plutogfx_array_init(&canvas->bookmarks);
     plutogfx_array_init(&canvas->alpha_blend_entries);
     plutogfx_array_init(&canvas->image_entries);
     plutogfx_array_init(&canvas->picture_entries);

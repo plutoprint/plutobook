@@ -809,6 +809,7 @@ static const plutogfx_canvas_backend_t image_canvas_backend = {
     image_canvas_draw_image,
     image_canvas_draw_picture,
     NULL,
+    NULL,
     NULL
 };
 

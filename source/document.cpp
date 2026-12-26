@@ -626,26 +626,9 @@ bool Document::shouldSetTitle() const
     return m_book->title().isNull() && isRootDocument();
 }
 
-void Document::setTitle(std::string title)
+void Document::setTitle(std::string_view title)
 {
-    unsigned int index = 0;
-
-    bool pendingWhitespace = false;
-    for(auto cc : title) {
-        if(!isSpace(cc)) {
-            if(pendingWhitespace) {
-                title[index++] = ' ';
-                pendingWhitespace = false;
-            }
-
-            title[index++] = cc;
-        } else if(index > 0) {
-            pendingWhitespace = true;
-        }
-    }
-
-    title.resize(index);
-    m_book->setTitle(title);
+    m_book->setTitle(collapseSpaces(title));
 }
 
 void Document::setMetadata(std::string_view name, std::string_view content)
@@ -735,6 +718,11 @@ Element* Document::createElement(const GlobalString& namespaceURI, const GlobalS
             return new (m_book->heap()) HTMLFontElement(this);
         if(tagName == imgTag)
             return new (m_book->heap()) HTMLImageElement(this);
+        if(tagName == h1Tag || tagName == h2Tag || tagName == h3Tag
+            || tagName == h4Tag || tagName == h5Tag || tagName == h6Tag) {
+            return new (m_book->heap()) HTMLHeadingElement(this, tagName);
+        }
+
         if(tagName == hrTag)
             return new (m_book->heap()) HTMLHRElement(this);
         if(tagName == brTag)
