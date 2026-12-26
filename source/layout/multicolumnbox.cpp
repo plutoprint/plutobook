@@ -140,7 +140,7 @@ uint32_t MultiColumnRowBox::numberOfColumns() const
     if(height <= 0.f)
         return 1;
     auto count = std::floor(height / m_columnHeight);
-    if(count * m_columnHeight < height)
+    if(count * m_columnHeight + kEpsilon < height)
         count++;
     assert(count >= 1);
     return count;
