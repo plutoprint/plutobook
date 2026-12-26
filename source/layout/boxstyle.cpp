@@ -1076,19 +1076,19 @@ Transform BoxStyle::getTransform(float width, float height) const
         const auto& function = to<CSSFunctionValue>(*operation);
         switch(function.id()) {
         case CSSFunctionID::Translate: {
-            float firstValue = convertLengthOrPercent(width, *function.at(0));
+            float firstValue = convertLengthOrPercent(*function.at(0), width);
             float secondValue = 0.f;
             if(function.size() == 2)
-                secondValue = convertLengthOrPercent(height, *function.at(1));
+                secondValue = convertLengthOrPercent(*function.at(1), height);
             transform.translate(firstValue, secondValue);
             break;
         }
 
         case CSSFunctionID::TranslateX:
-            transform.translate(convertLengthOrPercent(width, *function.at(0)), 0.f);
+            transform.translate(convertLengthOrPercent(*function.at(0), width), 0.f);
             break;
         case CSSFunctionID::TranslateY:
-            transform.translate(0.f, convertLengthOrPercent(height, *function.at(0)));
+            transform.translate(0.f, convertLengthOrPercent(*function.at(0), height));
             break;
         case CSSFunctionID::Scale: {
             float firstValue = convertNumberOrPercent(*function.at(0));
@@ -2162,7 +2162,7 @@ float BoxStyle::convertSpacing(const CSSValue& value) const
     return convertLengthValue(value);
 }
 
-float BoxStyle::convertLengthOrPercent(float maximum, const CSSValue& value) const
+float BoxStyle::convertLengthOrPercent(const CSSValue& value, float maximum) const
 {
     if(is<CSSPercentValue>(value)) {
         const auto& percent = to<CSSPercentValue>(value);
@@ -2246,7 +2246,7 @@ Length BoxStyle::convertLineHeight(const CSSValue& value) const
     return Length(Length::Type::Fixed, convertLengthValue(length));
 }
 
-Length BoxStyle::convertPositionComponent(CSSValueID min, CSSValueID max, const CSSValue& value) const
+Length BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const
 {
     if(is<CSSIdentValue>(value)) {
         const auto& ident = to<CSSIdentValue>(value);
@@ -2266,8 +2266,8 @@ Length BoxStyle::convertPositionComponent(CSSValueID min, CSSValueID max, const 
 LengthPoint BoxStyle::convertPositionCoordinate(const CSSValue& value) const
 {
     const auto& pair = to<CSSPairValue>(value);
-    auto horizontal = convertPositionComponent(CSSValueID::Left, CSSValueID::Right, *pair.first());
-    auto vertical = convertPositionComponent(CSSValueID::Top, CSSValueID::Bottom, *pair.second());
+    auto horizontal = convertPositionComponent(*pair.first(), CSSValueID::Left, CSSValueID::Right);
+    auto vertical = convertPositionComponent(*pair.second(), CSSValueID::Top, CSSValueID::Bottom);
     return LengthPoint(horizontal, vertical);
 }
 

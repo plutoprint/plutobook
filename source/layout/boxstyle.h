@@ -955,7 +955,7 @@ public:
     float convertLengthValue(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;
     float convertSpacing(const CSSValue& value) const;
-    float convertLengthOrPercent(float maximum, const CSSValue& value) const;
+    float convertLengthOrPercent(const CSSValue& value, float maximum) const;
     std::optional<float> convertLengthOrAuto(const CSSValue& value) const;
     std::optional<float> convertLengthOrNormal(const CSSValue& value) const;
     Length convertLength(const CSSValue& value) const;
@@ -963,7 +963,7 @@ public:
     Length convertLengthOrPercentOrAuto(const CSSValue& value) const;
     Length convertWidthOrHeightLength(const CSSValue& value) const;
     Length convertLineHeight(const CSSValue& value) const;
-    Length convertPositionComponent(CSSValueID min, CSSValueID max, const CSSValue& value) const;
+    Length convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const;
     LengthPoint convertPositionCoordinate(const CSSValue& value) const;
     LengthSize convertBorderRadius(const CSSValue& value) const;
     Color convertColor(const CSSValue& value) const;
