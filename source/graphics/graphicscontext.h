@@ -167,7 +167,7 @@ public:
 
     void addLink(std::string_view url, const Rect& rect);
     void addDest(std::string_view name, const Point& location);
-    void addBookmark(std::string_view title, int level, int order, const Point& location);
+    void addBookmark(std::string_view title, int level, bool open, int order, const Point& location);
 
     plutogfx_canvas_t* canvas() const { return m_canvas; }
 

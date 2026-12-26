@@ -781,6 +781,20 @@ int BoxStyle::orphans() const
     return convertInteger(*value);
 }
 
+int BoxStyle::bookmarkLevel() const
+{
+    auto value = get(CSSPropertyID::BookmarkLevel);
+    if(value == nullptr || value->id() == CSSValueID::None)
+        return 0;
+    return convertInteger(*value);
+}
+
+bool BoxStyle::isBookmarkOpen() const
+{
+    auto value = get(CSSPropertyID::BookmarkState);
+    return value == nullptr || value->id() == CSSValueID::Open;
+}
+
 Color BoxStyle::columnRuleColor() const
 {
     auto value = get(CSSPropertyID::ColumnRuleColor);

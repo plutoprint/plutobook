@@ -15,6 +15,7 @@
 
 namespace plutobook {
 
+class CSSAttrValue;
 class CSSProperty;
 class Counters;
 class ContainerNode;
@@ -35,7 +36,6 @@ public:
     virtual bool isSVGDocument() const { return false; }
     virtual bool isXMLDocument() const { return false; }
 
-    virtual bool isHTMLHeadingElement() const { return false; }
     virtual bool isHTMLTablePartElement() const { return false; }
     virtual bool isSVGGraphicsElement() const { return false; }
     virtual bool isSVGGeometryElement() const { return false; }
@@ -50,6 +50,8 @@ public:
 
     const GlobalString& namespaceURI() const;
     const GlobalString& tagName() const;
+
+    std::string textContent() const;
 
     void reparent(ContainerNode* newParent);
     void remove();
@@ -209,6 +211,7 @@ public:
     const Attribute* findAttributePossiblyIgnoringCase(const GlobalString& name) const;
     bool hasAttribute(const GlobalString& name) const;
     const HeapString& getAttribute(const GlobalString& name) const;
+    const HeapString& resolveAttr(const CSSAttrValue& attr) const;
     Url getUrlAttribute(const GlobalString& name) const;
 
     virtual void parseAttribute(const GlobalString& name, const HeapString& value);
@@ -247,6 +250,7 @@ public:
 
     Node* cloneNode(bool deep) override;
     Box* createBox(const RefPtr<BoxStyle>& style) override;
+    void buildBookmark(const Counters& counters, const BoxStyle* style);
     void buildElementChildrenBox(Counters& counters, SelectorFilter& selectorFilter, Box* box);
     void buildBox(Counters& counters, SelectorFilter& selectorFilter, Box* parent) override;
     void finishParsingDocument() override;
@@ -319,6 +323,15 @@ using DocumentResourceMap = std::pmr::map<HeapString, RefPtr<Resource>, std::les
 using DocumentFontMap = std::pmr::map<FontDescription, RefPtr<Font>>;
 using DocumentRunningStyleMap = std::pmr::map<GlobalString, RefPtr<BoxStyle>>;
 
+struct Bookmark {
+    HeapString title;
+    int level;
+    bool open;
+    int order;
+};
+
+using DocumentBookmarkMap = std::pmr::map<const Element*, Bookmark>;
+
 class BoxView;
 class GraphicsContext;
 class Size;
@@ -347,8 +360,6 @@ public:
     bool shouldSetTitle() const;
     void setTitle(std::string_view title);
     void setMetadata(std::string_view name, std::string_view content);
-
-    int nextHeadingIndex() { return m_headingCount++; }
 
     const Url& baseUrl() const { return m_baseUrl; }
     void setBaseUrl(Url baseUrl) { m_baseUrl = std::move(baseUrl); }
@@ -381,6 +392,9 @@ public:
 
     void addRunningStyle(const GlobalString& name, RefPtr<BoxStyle> style);
     RefPtr<BoxStyle> getRunningStyle(const GlobalString& name) const;
+
+    void addBookmark(const Element* element, const HeapString& title, int level, bool open);
+    const Bookmark* getBookmark(const Element* element) const;
 
     void addAuthorStyleSheet(std::string_view content, const Url& baseUrl);
     void addUserStyleSheet(std::string_view content);
@@ -440,7 +454,6 @@ private:
     RefPtr<ResourceType> fetchResource(const Url& url);
     float m_containerWidth{0};
     float m_containerHeight{0};
-    int m_headingCount{0};
     Element* m_rootElement{nullptr};
     Book* m_book;
     Url m_baseUrl;
@@ -450,6 +463,7 @@ private:
     DocumentResourceMap m_resourceCache;
     DocumentFontMap m_fontCache;
     DocumentRunningStyleMap m_runningStyles;
+    DocumentBookmarkMap m_bookmarks;
     CSSStyleSheet m_styleSheet;
 };
 

@@ -830,6 +830,9 @@ public:
     int widows() const;
     int orphans() const;
 
+    int bookmarkLevel() const;
+    bool isBookmarkOpen() const;
+
     Color columnRuleColor() const;
     LineStyle columnRuleStyle() const { return m_columnRuleStyle; }
     float columnRuleWidth() const;

@@ -78,6 +78,31 @@ Box* Node::previousSiblingBox() const
     return nullptr;
 }
 
+std::string Node::textContent() const
+{
+    std::string content;
+
+    const Node* node = this;
+    while(node) {
+        if(auto text = to<TextNode>(node))
+            content += text->data();
+        if(node->tagName() == brTag)
+            content += ' ';
+        if(auto child = node->firstChild()) {
+            node = child;
+            continue;
+        }
+
+        while(node != this && !node->nextSibling())
+            node = node->parentNode();
+        if(node == this)
+            break;
+        node = node->nextSibling();
+    }
+
+    return content;
+}
+
 BoxStyle* Node::style() const
 {
     if(m_box)
@@ -346,6 +371,14 @@ const HeapString& Element::getAttribute(const GlobalString& name) const
     return emptyGlo;
 }
 
+const HeapString& Element::resolveAttr(const CSSAttrValue& attr) const
+{
+    auto attribute = findAttributePossiblyIgnoringCase(attr.name());
+    if(attribute == nullptr)
+        return attr.fallback();
+    return attribute->value();
+}
+
 Url Element::getUrlAttribute(const GlobalString& name) const
 {
     if(auto attribute = findAttribute(name))
@@ -528,6 +561,36 @@ Box* Element::createBox(const RefPtr<BoxStyle>& style)
     return Box::create(this, style);
 }
 
+static std::string buildBookmarkTitle(const Counters& counters, const Element* element, const CSSValue* label)
+{
+    if(label == nullptr)
+        return element->textContent();
+    std::string title;
+    for(const auto& value : to<CSSListValue>(*label)) {
+        if(auto string = to<CSSStringValue>(value)) {
+            title += string->value();
+        } else if(auto attr = to<CSSAttrValue>(value)) {
+            title += element->resolveAttr(*attr);
+        } else if(auto counter = to<CSSCounterValue>(value)) {
+            title += counters.counterText(counter->identifier(), counter->listStyle(), counter->separator());
+        } else {
+            assert(value->id() == CSSValueID::Text);
+            title += element->textContent();
+        }
+    }
+
+    return title;
+}
+
+void Element::buildBookmark(const Counters& counters, const BoxStyle* style)
+{
+    const auto level = style->bookmarkLevel();
+    if(level == 0)
+        return;
+    auto title = buildBookmarkTitle(counters, this, style->get(CSSPropertyID::BookmarkLabel));
+    document()->addBookmark(this, heap()->createString(collapseSpaces(title)), level, style->isBookmarkOpen());
+}
+
 void Element::buildElementChildrenBox(Counters& counters, SelectorFilter& selectorFilter, Box* box)
 {
     if(m_hasElementChildren)
@@ -547,6 +610,7 @@ void Element::buildBox(Counters& counters, SelectorFilter& selectorFilter, Box* 
     if(box == nullptr)
         return;
     parent->addChild(box);
+    buildBookmark(counters, box->style());
     buildElementChildrenBox(counters, selectorFilter, box);
 }
 
@@ -600,6 +664,7 @@ Document::Document(Book* book, std::string_view baseUrl)
     , m_resourceCache(book->heap())
     , m_fontCache(book->heap())
     , m_runningStyles(book->heap())
+    , m_bookmarks(book->heap())
     , m_styleSheet(this)
 {
 }
@@ -718,11 +783,6 @@ Element* Document::createElement(const GlobalString& namespaceURI, const GlobalS
             return new (m_book->heap()) HTMLFontElement(this);
         if(tagName == imgTag)
             return new (m_book->heap()) HTMLImageElement(this);
-        if(tagName == h1Tag || tagName == h2Tag || tagName == h3Tag
-            || tagName == h4Tag || tagName == h5Tag || tagName == h6Tag) {
-            return new (m_book->heap()) HTMLHeadingElement(this, tagName);
-        }
-
         if(tagName == hrTag)
             return new (m_book->heap()) HTMLHRElement(this);
         if(tagName == brTag)
@@ -892,6 +952,20 @@ RefPtr<BoxStyle> Document::getRunningStyle(const GlobalString& name) const
     if(it == m_runningStyles.end())
         return nullptr;
     return it->second;
+}
+
+void Document::addBookmark(const Element* element, const HeapString& title, int level, bool open)
+{
+    const int order = m_bookmarks.size();
+    m_bookmarks.emplace(element, Bookmark{title, level, open, order});
+}
+
+const Bookmark* Document::getBookmark(const Element* element) const
+{
+    auto it = m_bookmarks.find(element);
+    if(it == m_bookmarks.end())
+        return nullptr;
+    return &it->second;
 }
 
 void Document::addAuthorStyleSheet(std::string_view content, const Url& baseUrl)

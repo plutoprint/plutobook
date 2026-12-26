@@ -53,7 +53,7 @@ typedef struct {
     void (*add_link)(void* closure, const plutogfx_canvas_state_t* state, const char* url, const plutogfx_rect_t* extents);
     void (*add_dest)(void* closure, const plutogfx_canvas_state_t* state, const char* name, const plutogfx_point_t* location);
     void (*add_bookmark)(void* closure, const plutogfx_canvas_state_t* state, const char* title,
-        int level, int order, const plutogfx_point_t* location);
+        int level, bool open, int order, const plutogfx_point_t* location);
 } plutogfx_canvas_backend_t;
 
 struct _plutogfx_canvas {

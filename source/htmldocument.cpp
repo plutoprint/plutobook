@@ -152,6 +152,8 @@ void HTMLElement::buildPseudoBox(Counters& counters, SelectorFilter& selectorFil
 void HTMLElement::buildElementBox(Counters& counters, SelectorFilter& selectorFilter, Box* box)
 {
     counters.update(box);
+    buildBookmark(counters, box->style());
+
     counters.push();
     buildPseudoBox(counters, selectorFilter, box, PseudoType::Marker);
     buildPseudoBox(counters, selectorFilter, box, PseudoType::Before);
@@ -470,40 +472,6 @@ Box* HTMLImageElement::createBox(const RefPtr<BoxStyle>& style)
     auto box = new (heap()) ImageBox(this, style);
     box->setImage(std::move(image));
     return box;
-}
-
-HTMLHeadingElement::HTMLHeadingElement(Document* document, const GlobalString& tagName)
-    : HTMLElement(document, tagName)
-{
-}
-
-int HTMLHeadingElement::level() const
-{
-    return tagName().value().back() - '0';
-}
-
-static void appendTextContent(std::string& output, const Node* node)
-{
-    if(auto text = to<TextNode>(node))
-        output += text->data();
-    if(node->tagName() == brTag)
-        output += ' ';
-    for(auto child = node->firstChild(); child; child = child->nextSibling()) {
-        appendTextContent(output, child);
-    }
-}
-
-std::string HTMLHeadingElement::title() const
-{
-    std::string content;
-    appendTextContent(content, this);
-    return collapseSpaces(content);
-}
-
-void HTMLHeadingElement::finishParsingDocument()
-{
-    m_index = document()->nextHeadingIndex();
-    HTMLElement::finishParsingDocument();
 }
 
 HTMLHRElement::HTMLHRElement(Document* document)

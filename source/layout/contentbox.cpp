@@ -307,10 +307,7 @@ const HeapString& ContentBoxBuilder::resolveAttr(const CSSAttrValue& attr) const
 {
     if(m_element == nullptr)
         return emptyGlo;
-    auto attribute = m_element->findAttributePossiblyIgnoringCase(attr.name());
-    if(attribute == nullptr)
-        return attr.fallback();
-    return attribute->value();
+    return m_element->resolveAttr(attr);
 }
 
 } // namespace plutobook

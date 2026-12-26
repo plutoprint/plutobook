@@ -1553,6 +1553,13 @@ RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrAuto(CSSTokenStream& input)
     return consumePositiveInteger(input);
 }
 
+RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrNone(CSSTokenStream& input)
+{
+    if(auto value = consumeNone(input))
+        return value;
+    return consumePositiveInteger(input);
+}
+
 RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool negative)
 {
     if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !negative))
@@ -2537,6 +2544,51 @@ RefPtr<CSSValue> CSSParser::consumeSize(CSSTokenStream& input)
     return CSSPairValue::create(m_heap, std::move(size), std::move(orientation));
 }
 
+RefPtr<CSSValue> CSSParser::consumeContentText(CSSTokenStream& input)
+{
+    consumeIdentIncludingWhitespace(input, "text");
+    if(!input.empty())
+        return nullptr;
+    return CSSIdentValue::create(CSSValueID::Text);
+}
+
+RefPtr<CSSValue> CSSParser::consumeBookmarkLabel(CSSTokenStream& input)
+{
+    CSSValueList values(m_heap);
+    do {
+        auto value = consumeString(input);
+        if(value == nullptr)
+            value = consumeAttr(input);
+        if(value == nullptr && input->type() == CSSToken::Type::Function) {
+            auto name = input->data();
+            auto block = input.consumeBlock();
+            block.consumeWhitespace();
+            if(identMatches("content", name))
+                value = consumeContentText(block);
+            else if(identMatches("counter", name))
+                value = consumeContentCounter(block, false);
+            else if(identMatches("counters", name))
+                value = consumeContentCounter(block, true);
+            input.consumeWhitespace();
+        }
+
+        if(value == nullptr)
+            return nullptr;
+        values.push_back(std::move(value));
+    } while(!input.empty());
+    return CSSListValue::create(m_heap, std::move(values));
+}
+
+RefPtr<CSSValue> CSSParser::consumeBookmarkState(CSSTokenStream& input)
+{
+    static constexpr CSSIdentValueEntry table[] = {
+        {"open", CSSValueID::Open},
+        {"closed", CSSValueID::Closed}
+    };
+
+    return consumeIdent(input, table);
+}
+
 RefPtr<CSSValue> CSSParser::consumeOrientation(CSSTokenStream& input)
 {
     static constexpr CSSIdentValueEntry table[] = {
@@ -3319,6 +3371,12 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
         return consumePositiveInteger(input);
     case CSSPropertyID::ColumnCount:
         return consumePositiveIntegerOrAuto(input);
+    case CSSPropertyID::BookmarkLevel:
+        return consumePositiveIntegerOrNone(input);
+    case CSSPropertyID::BookmarkLabel:
+        return consumeBookmarkLabel(input);
+    case CSSPropertyID::BookmarkState:
+        return consumeBookmarkState(input);
     case CSSPropertyID::ZIndex:
         return consumeIntegerOrAuto(input, true);
     case CSSPropertyID::X:

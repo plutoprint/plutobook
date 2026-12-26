@@ -410,12 +410,12 @@ article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section {
     display: block;
 }
 
-h1 { margin-block: 0.67em; font-size: 2.00em; font-weight: bold; }
-h2 { margin-block: 0.83em; font-size: 1.50em; font-weight: bold; }
-h3 { margin-block: 1.00em; font-size: 1.17em; font-weight: bold; }
-h4 { margin-block: 1.33em; font-size: 1.00em; font-weight: bold; }
-h5 { margin-block: 1.67em; font-size: 0.83em; font-weight: bold; }
-h6 { margin-block: 2.33em; font-size: 0.67em; font-weight: bold; }
+h1 { margin-block: 0.67em; font-size: 2.00em; font-weight: bold; bookmark-level: 1; }
+h2 { margin-block: 0.83em; font-size: 1.50em; font-weight: bold; bookmark-level: 2; }
+h3 { margin-block: 1.00em; font-size: 1.17em; font-weight: bold; bookmark-level: 3; }
+h4 { margin-block: 1.33em; font-size: 1.00em; font-weight: bold; bookmark-level: 4; }
+h5 { margin-block: 1.67em; font-size: 0.83em; font-weight: bold; bookmark-level: 5; }
+h6 { margin-block: 2.33em; font-size: 0.67em; font-weight: bold; bookmark-level: 6; }
 
 dir, dd, dl, dt, menu, ol, ul { display: block; }
 li { display: list-item; }

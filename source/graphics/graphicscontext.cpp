@@ -282,10 +282,10 @@ void GraphicsContext::addDest(std::string_view name, const Point& location)
     }
 }
 
-void GraphicsContext::addBookmark(std::string_view title, int level, int order, const Point& location)
+void GraphicsContext::addBookmark(std::string_view title, int level, bool open, int order, const Point& location)
 {
     if(!title.empty() && plutogfx_canvas_get_type(m_canvas) == PLUTOGFX_CANVAS_TYPE_PDF) {
-        plutogfx_canvas_add_bookmark(m_canvas, std::string(title).data(), level, order, &location);
+        plutogfx_canvas_add_bookmark(m_canvas, std::string(title).data(), level, open, order, &location);
     }
 }
 

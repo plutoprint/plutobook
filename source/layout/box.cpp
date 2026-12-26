@@ -15,7 +15,7 @@
 #include "borderpainter.h"
 #include "graphicscontext.h"
 #include "imageresource.h"
-#include "htmldocument.h"
+#include "document.h"
 
 #include <cmath>
 
@@ -314,12 +314,15 @@ static bool isRepeatedOnPages(const Box* box)
 
 void Box::paintBookmark(const PaintInfo& info, const Rect& rect) const
 {
-    const auto* heading = to<HTMLHeadingElement>(m_node);
-    if(heading == nullptr || style()->isVisibilityHidden())
+    if(style()->isVisibilityHidden())
         return;
-    if(startsOnPage(info, rect) && !isRepeatedOnPages(this)) {
-        info->addBookmark(heading->title(), heading->level(), heading->index(), rect.origin());
-    }
+    const auto* element = to<Element>(m_node);
+    if(element == nullptr || !startsOnPage(info, rect))
+        return;
+    const auto* bookmark = document()->getBookmark(element);
+    if(bookmark == nullptr || isRepeatedOnPages(this))
+        return;
+    info->addBookmark(bookmark->title, bookmark->level, bookmark->open, bookmark->order, rect.origin());
 }
 
 void Box::build()

@@ -87,6 +87,7 @@ private:
     RefPtr<CSSValue> consumeIntegerOrAuto(CSSTokenStream& input, bool negative);
     RefPtr<CSSValue> consumePositiveInteger(CSSTokenStream& input);
     RefPtr<CSSValue> consumePositiveIntegerOrAuto(CSSTokenStream& input);
+    RefPtr<CSSValue> consumePositiveIntegerOrNone(CSSTokenStream& input);
     RefPtr<CSSValue> consumePercent(CSSTokenStream& input, bool negative);
     RefPtr<CSSValue> consumeNumber(CSSTokenStream& input, bool negative);
     RefPtr<CSSValue> consumeNumberOrPercent(CSSTokenStream& input, bool negative);
@@ -126,6 +127,9 @@ private:
     RefPtr<CSSValue> consumeContentElement(CSSTokenStream& input);
     RefPtr<CSSValue> consumeContentCounter(CSSTokenStream& input, bool counters);
     RefPtr<CSSValue> consumeContentQrCode(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeContentText(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeBookmarkLabel(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeBookmarkState(CSSTokenStream& input);
     RefPtr<CSSValue> consumeCounter(CSSTokenStream& input, bool increment);
     RefPtr<CSSValue> consumeOrientation(CSSTokenStream& input);
     RefPtr<CSSValue> consumeSize(CSSTokenStream& input);

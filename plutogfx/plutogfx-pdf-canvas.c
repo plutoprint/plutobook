@@ -22,6 +22,7 @@ PLUTOGFX_ARRAY_TYPEDEF(pdf_named_dest_t, pdf_named_dest_array_t);
 typedef struct {
     char* title;
     int level;
+    bool open;
     int order;
     int page_object;
     plutogfx_point_t location;
@@ -1922,7 +1923,7 @@ static void pdf_canvas_add_dest(void* closure, const plutogfx_canvas_state_t* st
 }
 
 static void pdf_canvas_add_bookmark(void* closure, const plutogfx_canvas_state_t* state,
-    const char* title, int level, int order, const plutogfx_point_t* location)
+    const char* title, int level, bool open, int order, const plutogfx_point_t* location)
 {
     plutogfx_pdf_canvas_t* canvas = closure;
     if(canvas->target == NULL)
@@ -1930,6 +1931,7 @@ static void pdf_canvas_add_bookmark(void* closure, const plutogfx_canvas_state_t
     pdf_bookmark_t bookmark;
     bookmark.title = strdup(title);
     bookmark.level = PLUTOGFX_MAX(level, 1);
+    bookmark.open = open;
     bookmark.order = order;
     bookmark.page_object = plutogfx_array_back(&canvas->page_objects);
 
@@ -2030,6 +2032,7 @@ static int pdf_bookmark_compare(const void* a, const void* b)
 typedef struct {
     int object;
     int level;
+    bool open;
     int parent;
     int prev;
     int next;
@@ -2056,7 +2059,11 @@ static void link_pdf_outline_items(pdf_outline_item_t* items, int num_items)
     }
 
     for(int i = num_items - 1; i > 0; i--) {
-        items[items[i].parent].count += items[i].count + 1;
+        pdf_outline_item_t* parent = &items[items[i].parent];
+        parent->count += 1;
+        if(items[i].open) {
+            parent->count += items[i].count;
+        }
     }
 }
 
@@ -2101,7 +2108,7 @@ static void pdf_canvas_write_outline_item(plutogfx_pdf_canvas_t* canvas,
     write_pdf_outline_link(canvas->output, "First", items, item->first);
     write_pdf_outline_link(canvas->output, "Last", items, item->last);
     if(item->count)
-        plutogfx_output_stream_printf(canvas->output, "/Count %d\n", item->count);
+        plutogfx_output_stream_printf(canvas->output, "/Count %d\n", item->open ? item->count : -item->count);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
     pdf_canvas_end_object(canvas);
 }
@@ -2119,6 +2126,7 @@ static int pdf_canvas_write_outlines(plutogfx_pdf_canvas_t* canvas)
     for(int i = 1; i < num_items; i++) {
         items[i].object = pdf_canvas_request_object(canvas);
         items[i].level = bookmarks->data[i - 1].level;
+        items[i].open = bookmarks->data[i - 1].open;
     }
 
     link_pdf_outline_items(items, num_items);
