@@ -583,6 +583,28 @@ private:
     Length m_length;
 };
 
+class LineHeight {
+public:
+    enum class Type : uint8_t {
+        Normal,
+        Percent,
+        Length
+    };
+
+    LineHeight() = default;
+    LineHeight(Type type, float value) : m_type(type), m_value(value) {}
+
+    Type type() const { return m_type; }
+    float value() const { return m_value; }
+
+    bool isNormal() const { return m_type == Type::Normal; }
+    bool isPercent() const { return m_type == Type::Percent; }
+
+private:
+    Type m_type{Type::Normal};
+    float m_value{0.f};
+};
+
 enum class VerticalAlignType : uint8_t {
     Baseline,
     Sub,
@@ -710,7 +732,7 @@ public:
     UnicodeBidi unicodeBidi() const { return m_unicodeBidi; }
     Visibility visibility() const { return m_visibility; }
     const Color& color() const { return m_color; }
-    const Length& lineHeight() const { return m_lineHeight; }
+    const LineHeight& lineHeight() const { return m_lineHeight; }
 
     float lineHeightValue() const;
 
@@ -947,7 +969,7 @@ public:
 
     bool hasOpacity() const { return opacity() < 1.0f; }
     bool hasBlendMode() const { return m_blendMode > BlendMode::Normal; }
-    bool hasLineHeight() const { return !m_lineHeight.isAuto(); }
+    bool hasLineHeight() const { return !m_lineHeight.isNormal(); }
 
     const HeapString& getQuote(bool open, size_t depth) const;
 
@@ -977,7 +999,7 @@ public:
     Length convertLengthOrPercent(const CSSValue& value) const;
     Length convertLengthOrPercentOrAuto(const CSSValue& value) const;
     Length convertWidthOrHeightLength(const CSSValue& value) const;
-    Length convertLineHeight(const CSSValue& value) const;
+    LineHeight convertLineHeight(const CSSValue& value) const;
     Length convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const;
     LengthPoint convertPositionCoordinate(const CSSValue& value) const;
     LengthSize convertBorderRadius(const CSSValue& value) const;
@@ -1119,7 +1141,7 @@ private:
     bool m_isStackingContext : 1 {false};
 
     Color m_color{Color::Black};
-    Length m_lineHeight{Length::Auto};
+    LineHeight m_lineHeight;
 };
 
 inline bool BoxStyle::isRowFlexDirection() const

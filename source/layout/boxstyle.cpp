@@ -182,10 +182,10 @@ const LocaleData* BoxStyle::locale() const
 
 float BoxStyle::lineHeightValue() const
 {
-    if(m_lineHeight.isAuto())
+    if(m_lineHeight.isNormal())
         return fontLineHeight();
     if(m_lineHeight.isPercent())
-        return m_lineHeight.calcMin(fontSize());
+        return m_lineHeight.value() * fontSize() / 100.f;
     return m_lineHeight.value();
 }
 
@@ -1450,7 +1450,7 @@ void BoxStyle::reset(CSSPropertyID id)
         m_color = Color::Black;
         break;
     case CSSPropertyID::LineHeight:
-        m_lineHeight = Length::Auto;
+        m_lineHeight = LineHeight();
         break;
     case CSSPropertyID::BorderLeftStyle:
         m_borderLeftStyle = LineStyle::None;
@@ -2238,19 +2238,19 @@ Length BoxStyle::convertWidthOrHeightLength(const CSSValue& value) const
     return convertLengthOrPercent(value);
 }
 
-Length BoxStyle::convertLineHeight(const CSSValue& value) const
+LineHeight BoxStyle::convertLineHeight(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::Normal)
-        return Length::Auto;
+        return LineHeight();
     if(is<CSSPercentValue>(value)) {
         const auto& percent = to<CSSPercentValue>(value);
-        return Length(Length::Type::Fixed, convertLengthOrPercent(percent, fontSize()));
+        return LineHeight(LineHeight::Type::Length, convertLengthOrPercent(percent, fontSize()));
     }
 
     const auto& length = to<CSSLengthValue>(value);
     if(length.units() == CSSLengthUnits::None)
-        return Length(Length::Type::Percent, length.value() * 100.f);
-    return Length(Length::Type::Fixed, convertLengthValue(length));
+        return LineHeight(LineHeight::Type::Percent, length.value() * 100.f);
+    return LineHeight(LineHeight::Type::Length, convertLengthValue(length));
 }
 
 Length BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const

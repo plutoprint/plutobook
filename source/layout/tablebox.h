@@ -119,6 +119,17 @@ protected:
     TableBox* m_table;
 };
 
+struct FixedTableColumnWidth {
+    float fixedWidth = -1.f;
+    float percentWidth = -1.f;
+
+    bool isPercent() const { return percentWidth >= 0.f; }
+    bool isFixed() const { return fixedWidth >= 0.f; }
+    bool isAuto() const { return !isPercent() && !isFixed(); }
+};
+
+using FixedTableColumnWidthList = std::pmr::vector<FixedTableColumnWidth>;
+
 class FixedTableLayoutAlgorithm final : public TableLayoutAlgorithm {
 public:
     static std::unique_ptr<FixedTableLayoutAlgorithm> create(TableBox* table);
@@ -129,20 +140,23 @@ public:
 
 private:
     FixedTableLayoutAlgorithm(TableBox* table);
-    using LengthList = std::pmr::vector<Length>;
-    LengthList m_widths;
+    FixedTableColumnWidthList m_columnWidths;
 };
 
-struct TableColumnWidth {
+struct AutoTableColumnWidth {
+    float percentWidth = -1.f;
     float maxFixedWidth = -1.f;
     float maxPercentWidth = -1.f;
     float minWidth = 0.f;
     float maxWidth = 0.f;
-    Length width = Length::Auto;
+
+    bool isPercent() const { return percentWidth >= 0.f; }
+    bool isFixed() const { return !isPercent() && maxFixedWidth >= 0.f; }
 };
 
+using AutoTableColumnWidthList = std::pmr::vector<AutoTableColumnWidth>;
+
 using TableCellBoxList = std::pmr::vector<TableCellBox*>;
-using TableColumnWidthList = std::pmr::vector<TableColumnWidth>;
 
 class AutoTableLayoutAlgorithm final : public TableLayoutAlgorithm {
 public:
@@ -154,7 +168,7 @@ public:
 
 private:
     AutoTableLayoutAlgorithm(TableBox* table);
-    TableColumnWidthList m_columnWidths;
+    AutoTableColumnWidthList m_columnWidths;
     TableCellBoxList m_spanningCells;
 };
 

@@ -633,10 +633,10 @@ constexpr auto kMaxTableWidth = 1000000.f;
 
 void FixedTableLayoutAlgorithm::computeIntrinsicWidths(float& minWidth, float& maxWidth)
 {
-    for(const auto& width : m_widths) {
-        if(width.isFixed()) {
-            minWidth += width.value();
-            maxWidth += width.value();
+    for(const auto& columnWidth : m_columnWidths) {
+        if(columnWidth.isFixed()) {
+            minWidth += columnWidth.fixedWidth;
+            maxWidth += columnWidth.fixedWidth;
         }
     }
 
@@ -648,33 +648,37 @@ void FixedTableLayoutAlgorithm::computeIntrinsicWidths(float& minWidth, float& m
 void FixedTableLayoutAlgorithm::build()
 {
     const auto& columns = m_table->columns();
-    m_widths.reserve(columns.size());
+    m_columnWidths.resize(columns.size());
     for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
         if(auto columnBox = columns[columnIndex].box()) {
-            m_widths.push_back(columnBox->columnStyleWidth());
-        } else {
-            m_widths.push_back(Length::Auto);
+            auto columnStyleWidth = columnBox->columnStyleWidth();
+            if(columnStyleWidth.isFixed()) {
+                m_columnWidths[columnIndex].fixedWidth = columnStyleWidth.value();
+            } else if(columnStyleWidth.isPercent()) {
+                m_columnWidths[columnIndex].percentWidth = columnStyleWidth.value();
+            }
         }
     }
 
     if(auto section = m_table->topSection()) {
         for(const auto& cell : section->firstRow()->cells()) {
             if(cell.isPrimary()) {
+                FixedTableColumnWidth columnWidth;
                 auto cellStyleWidth = cell->cellStyleWidth();
                 if(cellStyleWidth.isFixed()) {
                     cell->updatePaddingWidths(0.f);
                     auto innerBorderSpacing = m_table->borderHorizontalSpacing() * (cell->colSpan() - 1);
                     auto cellWidth = std::max(0.f, cell->adjustBorderBoxWidth(cellStyleWidth.value()) - innerBorderSpacing);
-                    cellStyleWidth = Length(Length::Type::Fixed, cellWidth / cell->colSpan());
+                    columnWidth.fixedWidth = cellWidth / cell->colSpan();
                 } else if(cellStyleWidth.isPercent()) {
-                    cellStyleWidth = Length(Length::Type::Percent, cellStyleWidth.value() / cell->colSpan());
+                    columnWidth.percentWidth = cellStyleWidth.value() / cell->colSpan();
                 }
 
-                if(!cellStyleWidth.isAuto()) {
+                if(!columnWidth.isAuto()) {
                     const auto col = cell->columnIndex();
                     for(size_t index = 0; index < cell->colSpan(); ++index) {
-                        if(m_widths[col + index].isAuto()) {
-                            m_widths[col + index] = cellStyleWidth;
+                        if(m_columnWidths[col + index].isAuto()) {
+                            m_columnWidths[col + index] = columnWidth;
                         }
                     }
                 }
@@ -694,16 +698,16 @@ void FixedTableLayoutAlgorithm::layout()
     auto& columns = m_table->columns();
     for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
         auto& column = columns[columnIndex];
-        const auto& width = m_widths[columnIndex];
-        if(width.isFixed()) {
-            column.setWidth(width.value());
+        const auto& columnWidth = m_columnWidths[columnIndex];
+        if(columnWidth.isFixed()) {
+            column.setWidth(columnWidth.fixedWidth);
             totalFixedWidth += column.width();
-        } else if(width.isPercent()) {
-            column.setWidth(width.calc(availableWidth));
+        } else if(columnWidth.isPercent()) {
+            column.setWidth(columnWidth.percentWidth * availableWidth / 100.f);
             totalPercentWidth += column.width();
-            totalPercent += width.value();
+            totalPercent += columnWidth.percentWidth;
             percentColumnCount++;
-        } else if(width.isAuto()) {
+        } else {
             column.setWidth(0);
             autoColumnCount++;
         }
@@ -714,7 +718,7 @@ void FixedTableLayoutAlgorithm::layout()
         for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
             if(percentColumnCount == 0) {
                 columns[columnIndex].setWidth(availableWidth / columns.size());
-            } else if(m_widths[columnIndex].isPercent()) {
+            } else if(m_columnWidths[columnIndex].isPercent()) {
                 columns[columnIndex].setWidth(availableWidth / percentColumnCount);
             }
         }
@@ -724,9 +728,9 @@ void FixedTableLayoutAlgorithm::layout()
             auto totalFixed = totalFixedWidth;
             totalFixedWidth = 0;
             for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
-                const auto& width = m_widths[columnIndex];
-                if(width.isFixed()) {
-                    columns[columnIndex].setWidth(width.value() * availableFixedWidth / totalFixed);
+                const auto& columnWidth = m_columnWidths[columnIndex];
+                if(columnWidth.isFixed()) {
+                    columns[columnIndex].setWidth(columnWidth.fixedWidth * availableFixedWidth / totalFixed);
                     totalFixedWidth += columns[columnIndex].width();
                 }
             }
@@ -735,16 +739,16 @@ void FixedTableLayoutAlgorithm::layout()
         if(totalPercent > 0) {
             auto availablePercentWidth = std::max(0.f, availableWidth - totalFixedWidth);
             for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
-                const auto& width = m_widths[columnIndex];
-                if(width.isPercent()) {
-                    columns[columnIndex].setWidth(width.value() * availablePercentWidth / totalPercent);
+                const auto& columnWidth = m_columnWidths[columnIndex];
+                if(columnWidth.isPercent()) {
+                    columns[columnIndex].setWidth(columnWidth.percentWidth * availablePercentWidth / totalPercent);
                 }
             }
         }
     } else {
         auto autoWidth = (availableWidth - totalWidth) / autoColumnCount;
         for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
-            if(m_widths[columnIndex].isAuto()) {
+            if(m_columnWidths[columnIndex].isAuto()) {
                 columns[columnIndex].setWidth(autoWidth);
             }
         }
@@ -753,7 +757,7 @@ void FixedTableLayoutAlgorithm::layout()
 
 FixedTableLayoutAlgorithm::FixedTableLayoutAlgorithm(TableBox* table)
     : TableLayoutAlgorithm(table)
-    , m_widths(table->heap())
+    , m_columnWidths(table->heap())
 {
 }
 
@@ -762,7 +766,7 @@ std::unique_ptr<AutoTableLayoutAlgorithm> AutoTableLayoutAlgorithm::create(Table
     return std::unique_ptr<AutoTableLayoutAlgorithm>(new (table->heap()) AutoTableLayoutAlgorithm(table));
 }
 
-static std::vector<float> distributeWidthToColumns(float availableWidth, std::span<TableColumnWidth> columns, bool constrained)
+static std::vector<float> distributeWidthToColumns(float availableWidth, std::span<AutoTableColumnWidth> columns, bool constrained)
 {
     size_t percentColumnCount = 0;
     size_t fixedColumnCount = 0;
@@ -776,16 +780,16 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
     float guessWidths[kGuessCount] = {0.f, 0.f, 0.f, 0.f};
     float guessWidthIncreases[kGuessCount] = {0.f, 0.f, 0.f, 0.f};
     for(const auto& column : columns) {
-        if(column.width.isPercent()) {
-            auto percentWidth = std::max(column.minWidth, column.width.calc(availableWidth));
+        if(column.isPercent()) {
+            auto percentWidth = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
             guessWidths[kMinGuess] += column.minWidth;
             guessWidths[kPercentageGuess] += percentWidth;
             guessWidths[kSpecifiedGuess] += percentWidth;
             guessWidths[kMaxGuess] += percentWidth;
             guessWidthIncreases[kPercentageGuess] += percentWidth - column.minWidth;
-            totalPercent += column.width.value();
+            totalPercent += column.percentWidth;
             percentColumnCount++;
-        } else if(column.width.isFixed()) {
+        } else if(column.isFixed()) {
             guessWidths[kMinGuess] += column.minWidth;
             guessWidths[kPercentageGuess] += column.minWidth;
             guessWidths[kSpecifiedGuess] += column.maxWidth;
@@ -822,8 +826,8 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         auto distributableWidth = availableWidth - guessWidths[kMinGuess];
         for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
             const auto& column = columns[columnIndex];
-            if(column.width.isPercent()) {
-                auto percentWidth = std::max(column.minWidth, column.width.calc(availableWidth));
+            if(column.isPercent()) {
+                auto percentWidth = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
                 auto columnWidthIncrease = percentWidth - column.minWidth;
                 float delta = 0.f;
                 if(percentWidthIncrease > 0.f) {
@@ -842,9 +846,9 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         auto distributableWidth = availableWidth - guessWidths[kPercentageGuess];
         for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
             const auto& column = columns[columnIndex];
-            if(column.width.isPercent()) {
-                widths[columnIndex] = std::max(column.minWidth, column.width.calc(availableWidth));
-            } else if(column.width.isFixed()) {
+            if(column.isPercent()) {
+                widths[columnIndex] = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
+            } else if(column.isFixed()) {
                 auto columnWidthIncrease = column.maxWidth - column.minWidth;
                 float delta = 0.f;
                 if(fixedWidthIncrease > 0.f) {
@@ -863,9 +867,9 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         auto distributableWidth = availableWidth - guessWidths[kSpecifiedGuess];
         for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
             const auto& column = columns[columnIndex];
-            if(column.width.isPercent()) {
-                widths[columnIndex] = std::max(column.minWidth, column.width.calc(availableWidth));
-            } else if(column.width.isFixed()) {
+            if(column.isPercent()) {
+                widths[columnIndex] = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
+            } else if(column.isFixed()) {
                 widths[columnIndex] = column.maxWidth;
             } else {
                 auto columnWidthIncrease = column.maxWidth - column.minWidth;
@@ -884,9 +888,9 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         if(autoColumnCount > 0) {
             for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
                 const auto& column = columns[columnIndex];
-                if(column.width.isPercent()) {
-                    widths[columnIndex] = std::max(column.minWidth, column.width.calc(availableWidth));
-                } else if(column.width.isFixed()) {
+                if(column.isPercent()) {
+                    widths[columnIndex] = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
+                } else if(column.isFixed()) {
                     widths[columnIndex] = column.maxWidth;
                 } else {
                     float delta = 0.f;
@@ -902,9 +906,9 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         } else if(fixedColumnCount > 0 && constrained) {
             for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
                 const auto& column = columns[columnIndex];
-                if(column.width.isPercent()) {
-                    widths[columnIndex] = std::max(column.minWidth, column.width.calc(availableWidth));
-                } else if(column.width.isFixed()) {
+                if(column.isPercent()) {
+                    widths[columnIndex] = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
+                } else if(column.isFixed()) {
                     float delta = 0.f;
                     if(totalFixedMaxWidth > 0.f) {
                         delta = distributableWidth * column.maxWidth / totalFixedMaxWidth;
@@ -918,11 +922,11 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
         } else if(percentColumnCount > 0) {
             for(size_t columnIndex = 0; columnIndex < columns.size(); ++columnIndex) {
                 const auto& column = columns[columnIndex];
-                if(column.width.isPercent()) {
-                    auto percentWidth = std::max(column.minWidth, column.width.calc(availableWidth));
+                if(column.isPercent()) {
+                    auto percentWidth = std::max(column.minWidth, column.percentWidth * availableWidth / 100.f);
                     float delta = 0.f;
                     if(totalPercent > 0.f) {
-                        delta = distributableWidth * column.width.value() / totalPercent;
+                        delta = distributableWidth * column.percentWidth / totalPercent;
                     } else {
                         delta = distributableWidth / percentColumnCount;
                     }
@@ -936,7 +940,7 @@ static std::vector<float> distributeWidthToColumns(float availableWidth, std::sp
     return widths;
 }
 
-static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<TableColumnWidth> allColumns, float borderSpacing)
+static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<AutoTableColumnWidth> allColumns, float borderSpacing)
 {
     auto columns = allColumns.subspan(cellBox->columnIndex(), cellBox->colSpan());
     auto cellStyleWidth = cellBox->cellStyleWidth();
@@ -945,8 +949,8 @@ static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<T
         float totalNonPercentMaxWidth = 0.f;
         size_t nonPercentColumnCount = 0;
         for(const auto& column : columns) {
-            if(column.width.isPercent()) {
-                totalPercent += column.width.value();
+            if(column.isPercent()) {
+                totalPercent += column.percentWidth;
             } else {
                 totalNonPercentMaxWidth += column.maxWidth;
                 nonPercentColumnCount++;
@@ -956,7 +960,7 @@ static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<T
         auto surplusPercent = cellStyleWidth.value() - totalPercent;
         if(surplusPercent > 0.f && nonPercentColumnCount > 0) {
             for(auto& column : columns) {
-                if(column.width.isPercent())
+                if(column.isPercent())
                     continue;
                 float delta = 0.f;
                 if(totalNonPercentMaxWidth > 0.f) {
@@ -965,7 +969,7 @@ static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<T
                     delta = surplusPercent / nonPercentColumnCount;
                 }
 
-                column.width = Length(Length::Type::Percent, delta);
+                column.percentWidth = delta;
             }
         }
     }
@@ -993,11 +997,7 @@ static void distributeSpanCellToColumns(const TableCellBox* cellBox, std::span<T
 void AutoTableLayoutAlgorithm::computeIntrinsicWidths(float& minWidth, float& maxWidth)
 {
     for(auto& columnWidth : m_columnWidths) {
-        columnWidth.width = Length::Auto;
-        if(columnWidth.maxFixedWidth >= 0.f)
-            columnWidth.width = Length(Length::Type::Fixed, columnWidth.maxFixedWidth);
-        if(columnWidth.maxPercentWidth >= 0.f)
-            columnWidth.width = Length(Length::Type::Percent, columnWidth.maxPercentWidth);
+        columnWidth.percentWidth = columnWidth.maxPercentWidth;
         columnWidth.maxWidth = std::max(0.f, columnWidth.maxFixedWidth);
         columnWidth.minWidth = 0.f;
     }
@@ -1034,18 +1034,18 @@ void AutoTableLayoutAlgorithm::computeIntrinsicWidths(float& minWidth, float& ma
     for(auto& columnWidth : m_columnWidths) {
         totalMinWidth += columnWidth.minWidth;
         totalMaxWidth += columnWidth.maxWidth;
-        if(!columnWidth.width.isPercent()) {
+        if(!columnWidth.isPercent()) {
             totalNonPercentMaxWidth += columnWidth.maxWidth;
         } else {
-            if(totalPercent + columnWidth.width.value() > 100.f)
-                columnWidth.width = Length(Length::Type::Percent, 100.f - totalPercent);
-            if(columnWidth.width.value() > 0.f) {
-                maxPercentWidth = std::max(maxPercentWidth, columnWidth.maxWidth * 100.f / columnWidth.width.value());
+            if(totalPercent + columnWidth.percentWidth > 100.f)
+                columnWidth.percentWidth = std::max(0.f, 100.f - totalPercent);
+            if(columnWidth.percentWidth > 0.f) {
+                maxPercentWidth = std::max(maxPercentWidth, columnWidth.maxWidth * 100.f / columnWidth.percentWidth);
             } else if(totalPercent >= 100.f && columnWidth.maxWidth > 0.f) {
                 maxPercentWidth = kMaxTableWidth;
             }
 
-            totalPercent += columnWidth.width.value();
+            totalPercent += columnWidth.percentWidth;
         }
     }
 
