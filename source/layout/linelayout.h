@@ -372,6 +372,7 @@ public:
     void updateWidth();
     void updateOverflowRect();
     void computeIntrinsicWidths(float& minWidth, float& maxWidth) const;
+    float unbreakableHeight() const;
     void layout(FragmentBuilder* fragmentainer);
     void build();
 
@@ -382,9 +383,16 @@ public:
 
 private:
     LineLayout(BlockFlowBox* block);
+    float linesHeight(size_t startIndex, size_t endIndex) const;
+    void buildLines(FragmentBuilder* fragmentainer);
+    void alignLines(FragmentBuilder* fragmentainer);
+    void applyWidows(FragmentBuilder* fragmentainer);
+
     BlockFlowBox* m_block;
     RootLineBoxList m_lines;
     LineItemsData m_data;
+    uint32_t m_orphans;
+    uint32_t m_widows;
 };
 
 } // namespace plutobook

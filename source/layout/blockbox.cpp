@@ -656,11 +656,9 @@ float BlockFlowBox::unbreakableHeight(const FragmentBuilder* fragmentainer) cons
         return height();
     auto leadingHeight = borderAndPaddingTop();
     if(isChildrenInline()) {
-        const auto& lines = m_lineLayout->lines();
-        if(lines.empty())
+        if(m_lineLayout->lines().empty())
             return leadingHeight + borderAndPaddingBottom();
-        const auto& firstLine = lines.front();
-        return leadingHeight + (firstLine->lineBoxBottom() - firstLine->lineBoxTop());
+        return leadingHeight + m_lineLayout->unbreakableHeight();
     }
 
     for(auto child = firstBoxFrame(); child; child = child->nextBoxFrame()) {

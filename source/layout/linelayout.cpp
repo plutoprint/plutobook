@@ -1790,20 +1790,69 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
     maxWidth = std::max(maxWidth, inlineMaxWidth);
 }
 
+float LineLayout::linesHeight(size_t startIndex, size_t endIndex) const
+{
+    float height = 0.f;
+    for(auto index = startIndex; index < endIndex; ++index)
+        height += m_lines[index]->lineBoxBottom() - m_lines[index]->lineBoxTop();
+    return height;
+}
+
+float LineLayout::unbreakableHeight() const
+{
+    if(m_lines.size() < m_orphans + m_widows)
+        return linesHeight(0, m_lines.size());
+    return linesHeight(0, m_orphans);
+}
+
 void LineLayout::layout(FragmentBuilder* fragmentainer)
 {
-    if(!m_lines.empty()) {
-        for(const auto& line : m_lines) {
-            auto blockHeight = line->alignInVerticalDirection(fragmentainer, m_block->height());
-            if(!line->isEmptyLine()) {
-                m_block->setHeight(blockHeight);
-            }
-        }
+    if(m_lines.empty()) {
+        buildLines(fragmentainer);
+    } else {
+        alignLines(fragmentainer);
+    }
 
-        m_block->setHeight(m_block->height() + m_block->borderAndPaddingBottom());
+    if(fragmentainer) {
+        applyWidows(fragmentainer);
+    }
+}
+
+void LineLayout::alignLines(FragmentBuilder* fragmentainer)
+{
+    for(const auto& line : m_lines) {
+        auto blockHeight = line->alignInVerticalDirection(fragmentainer, m_block->height());
+        if(!line->isEmptyLine()) {
+            m_block->setHeight(blockHeight);
+        }
+    }
+
+    m_block->setHeight(m_block->height() + m_block->borderAndPaddingBottom());
+}
+
+void LineLayout::applyWidows(FragmentBuilder* fragmentainer)
+{
+    if(m_lines.size() <= m_widows) {
         return;
     }
 
+    auto startIndex = m_lines.size() - m_widows;
+    auto height = linesHeight(startIndex, m_lines.size());
+    auto top = m_lines[startIndex]->lineBoxTop();
+    auto newTop = fragmentainer->adjustOffsetInFragmentFlow(top, height, height);
+    if(newTop == top) {
+        return;
+    }
+
+    auto bottom = m_lines.back()->lineBoxBottom();
+    auto newBottom = newTop;
+    for(auto index = startIndex; index < m_lines.size(); ++index)
+        newBottom = m_lines[index]->alignInVerticalDirection(fragmentainer, newBottom);
+    m_block->setHeight(m_block->height() + newBottom - bottom);
+}
+
+void LineLayout::buildLines(FragmentBuilder* fragmentainer)
+{
     auto child = m_block->firstChild();
     while(child) {
         if(auto box = to<TextBox>(child)) {
@@ -1912,6 +1961,8 @@ LineLayout::LineLayout(BlockFlowBox* block)
     : m_block(block)
     , m_lines(block->heap())
     , m_data(block->heap())
+    , m_orphans(block->style()->orphans())
+    , m_widows(block->style()->widows())
 {
 }
 

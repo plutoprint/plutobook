@@ -176,6 +176,8 @@ PlutoBook provides support for paged media as defined in the [CSS Paged Media Mo
 
 PlutoBook also supports page counters, which let authors output the current page number using the `counter(page)` function. These counters work within the page context and update automatically as pages progress. General-purpose counters are available too through the `counter()` and `counters()` functions, so you can generate dynamic numbering in both content and page areas.
 
+The `orphans` and `widows` properties set the minimum number of lines kept together before and after a break, both across pages and across columns. Both default to `2`.
+
 Leaders, such as repeating dots or lines often used in tables of contents, are supported through the `leader()` function in generated content. This provides an easy way to fill space between elements with consistent patterns.
 
 PlutoBook also supports running elements, which make it possible to reuse document content inside headers or footers. Running headers and footers can be created using CSS `position: running(NAME)` on the source element and `content: element(NAME)` inside margin boxes.
