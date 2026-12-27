@@ -661,7 +661,7 @@ float BoxStyle::tabWidth(float spaceWidth) const
     if(value == nullptr)
         return 8 * spaceWidth;
     const auto& length = to<CSSLengthValue>(*value);
-    if(length.units() == CSSLengthUnits::None)
+    if(length.unit() == CSSLengthUnit::None)
         return spaceWidth * length.value();
     return convertLengthValue(length);
 }
@@ -2120,15 +2120,15 @@ FontFeatureList BoxStyle::fontFeatures() const
 RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
 {
     const auto& length = to<CSSLengthValue>(*value);
-    switch(length.units()) {
-    case CSSLengthUnits::None:
-    case CSSLengthUnits::Pixels:
-    case CSSLengthUnits::Points:
-    case CSSLengthUnits::Picas:
-    case CSSLengthUnits::Inches:
-    case CSSLengthUnits::Centimeters:
-    case CSSLengthUnits::Millimeters:
-    case CSSLengthUnits::QuarterMillimeters:
+    switch(length.unit()) {
+    case CSSLengthUnit::None:
+    case CSSLengthUnit::Pixels:
+    case CSSLengthUnit::Points:
+    case CSSLengthUnit::Picas:
+    case CSSLengthUnit::Inches:
+    case CSSLengthUnit::Centimeters:
+    case CSSLengthUnit::Millimeters:
+    case CSSLengthUnit::QuarterMillimeters:
         return value;
     default:
         return CSSLengthValue::create(heap(), convertLengthValue(length));
@@ -2144,7 +2144,7 @@ RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
         return nullptr;
     switch(calc.resultType()) {
     case CSSCalcType::Number:
-        return CSSLengthValue::create(heap(), result.value(), CSSLengthUnits::None);
+        return CSSLengthValue::create(heap(), result.value(), CSSLengthUnit::None);
     case CSSCalcType::Length:
         return CSSLengthValue::create(heap(), result.value());
     case CSSCalcType::Percent:
@@ -2156,8 +2156,8 @@ RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
     CSSCalcList values(calc.values(), heap());
     for(auto& item : values) {
         if(item.type == CSSCalcType::Length) {
-            item.value = resolver.resolveLength(item.value, item.units);
-            item.units = CSSLengthUnits::Pixels;
+            item.value = resolver.resolveLength(item.value, item.unit);
+            item.unit = CSSLengthUnit::Pixels;
         }
     }
 
@@ -2329,7 +2329,7 @@ LineHeight BoxStyle::convertLineHeight(const CSSValue& value) const
         return LineHeight(LineHeight::Type::Length, convertLengthOrPercent(value, fontSize()));
 
     const auto& length = to<CSSLengthValue>(value);
-    if(length.units() == CSSLengthUnits::None)
+    if(length.unit() == CSSLengthUnit::None)
         return LineHeight(LineHeight::Type::Percent, length.value() * 100.f);
     return LineHeight(LineHeight::Type::Length, convertLengthValue(length));
 }

@@ -1665,32 +1665,32 @@ RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
     return nullptr;
 }
 
-static std::optional<CSSLengthUnits> matchUnitType(std::string_view name)
+static std::optional<CSSLengthUnit> matchLengthUnit(std::string_view name)
 {
-    static constexpr CSSIdentEntry<CSSLengthUnits> table[] = {
-        {"px", CSSLengthUnits::Pixels},
-        {"pt", CSSLengthUnits::Points},
-        {"pc", CSSLengthUnits::Picas},
-        {"in", CSSLengthUnits::Inches},
-        {"cm", CSSLengthUnits::Centimeters},
-        {"mm", CSSLengthUnits::Millimeters},
-        {"q", CSSLengthUnits::QuarterMillimeters},
-        {"vw", CSSLengthUnits::ViewportWidth},
-        {"vh", CSSLengthUnits::ViewportHeight},
-        {"vmin", CSSLengthUnits::ViewportMin},
-        {"vmax", CSSLengthUnits::ViewportMax},
-        {"em", CSSLengthUnits::Ems},
-        {"rem", CSSLengthUnits::Rems},
-        {"ex", CSSLengthUnits::Exs},
-        {"rex", CSSLengthUnits::Rexs},
-        {"ch", CSSLengthUnits::Chs},
-        {"rch", CSSLengthUnits::Rchs},
-        {"ic", CSSLengthUnits::Ics},
-        {"ric", CSSLengthUnits::Rics},
-        {"cap", CSSLengthUnits::Caps},
-        {"rcap", CSSLengthUnits::Rcaps},
-        {"lh", CSSLengthUnits::Lhs},
-        {"rlh", CSSLengthUnits::Rlhs}
+    static constexpr CSSIdentEntry<CSSLengthUnit> table[] = {
+        {"px", CSSLengthUnit::Pixels},
+        {"pt", CSSLengthUnit::Points},
+        {"pc", CSSLengthUnit::Picas},
+        {"in", CSSLengthUnit::Inches},
+        {"cm", CSSLengthUnit::Centimeters},
+        {"mm", CSSLengthUnit::Millimeters},
+        {"q", CSSLengthUnit::QuarterMillimeters},
+        {"vw", CSSLengthUnit::ViewportWidth},
+        {"vh", CSSLengthUnit::ViewportHeight},
+        {"vmin", CSSLengthUnit::ViewportMin},
+        {"vmax", CSSLengthUnit::ViewportMax},
+        {"em", CSSLengthUnit::Ems},
+        {"rem", CSSLengthUnit::Rems},
+        {"ex", CSSLengthUnit::Exs},
+        {"rex", CSSLengthUnit::Rexs},
+        {"ch", CSSLengthUnit::Chs},
+        {"rch", CSSLengthUnit::Rchs},
+        {"ic", CSSLengthUnit::Ics},
+        {"ric", CSSLengthUnit::Rics},
+        {"cap", CSSLengthUnit::Caps},
+        {"rcap", CSSLengthUnit::Rcaps},
+        {"lh", CSSLengthUnit::Lhs},
+        {"rlh", CSSLengthUnit::Rlhs}
     };
 
     return matchIdent(table, name);
@@ -1838,8 +1838,8 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
             values.emplace_back(CSSCalcType::Percent, token.number());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Dimension) {
-            if(auto unitType = matchUnitType(token.data())) {
-                values.emplace_back(CSSCalcType::Length, token.number(), unitType.value());
+            if(auto unit = matchLengthUnit(token.data())) {
+                values.emplace_back(CSSCalcType::Length, token.number(), unit.value());
             } else if(auto factor = matchAngleFactor(token.data())) {
                 values.emplace_back(CSSCalcType::Angle, degreesToRadians(token.number() * factor.value()));
             } else {
@@ -2073,14 +2073,14 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegat
         if(value && !allowUnitlessLengths && !m_context.allowUnitlessLengths())
             return nullptr;
         input.consumeIncludingWhitespace();
-        return CSSLengthValue::create(m_heap, value, CSSLengthUnits::None);
+        return CSSLengthValue::create(m_heap, value, CSSLengthUnit::None);
     }
 
-    auto unitType = matchUnitType(input->data());
-    if(unitType == std::nullopt)
+    auto unit = matchLengthUnit(input->data());
+    if(unit == std::nullopt)
         return nullptr;
     input.consumeIncludingWhitespace();
-    return CSSLengthValue::create(m_heap, value, unitType.value());
+    return CSSLengthValue::create(m_heap, value, unit.value());
 }
 
 RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
@@ -4329,7 +4329,7 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
             else if(shrink == nullptr)
                 shrink = CSSNumberValue::create(m_heap, number.value());
             else if(number.value() == 0.f)
-                basis = CSSLengthValue::create(m_heap, 0.0, CSSLengthUnits::None);
+                basis = CSSLengthValue::create(m_heap, 0.0, CSSLengthUnit::None);
             else
                 return false;
             continue;

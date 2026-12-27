@@ -918,7 +918,7 @@ struct is_a<CSSAngleValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Angle; }
 };
 
-enum class CSSLengthUnits : uint8_t {
+enum class CSSLengthUnit : uint8_t {
     None,
     Pixels,
     Points,
@@ -947,24 +947,24 @@ enum class CSSLengthUnits : uint8_t {
 
 class CSSLengthValue final : public CSSValue {
 public:
-    static RefPtr<CSSLengthValue> create(Heap* heap, float value, CSSLengthUnits units = CSSLengthUnits::Pixels);
+    static RefPtr<CSSLengthValue> create(Heap* heap, float value, CSSLengthUnit unit = CSSLengthUnit::Pixels);
 
     float value() const { return m_value; }
-    CSSLengthUnits units() const { return m_units; }
+    CSSLengthUnit unit() const { return m_unit; }
     CSSValueType type() const final { return CSSValueType::Length; }
 
 private:
-    CSSLengthValue(float value, CSSLengthUnits units)
-        : m_value(value), m_units(units)
+    CSSLengthValue(float value, CSSLengthUnit unit)
+        : m_value(value), m_unit(unit)
     {}
 
     float m_value;
-    CSSLengthUnits m_units;
+    CSSLengthUnit m_unit;
 };
 
-inline RefPtr<CSSLengthValue> CSSLengthValue::create(Heap* heap, float value, CSSLengthUnits units)
+inline RefPtr<CSSLengthValue> CSSLengthValue::create(Heap* heap, float value, CSSLengthUnit unit)
 {
-    return adoptPtr(new (heap) CSSLengthValue(value, units));
+    return adoptPtr(new (heap) CSSLengthValue(value, unit));
 }
 
 template<>
@@ -981,7 +981,7 @@ public:
 
     float resolveLength(const CSSValue& value) const;
     float resolveLength(const CSSLengthValue& length) const;
-    float resolveLength(float value, CSSLengthUnits units) const;
+    float resolveLength(float value, CSSLengthUnit unit) const;
 
 private:
     float emFontSize() const;
@@ -1053,13 +1053,13 @@ enum class CSSCalcType : uint8_t {
 
 struct CSSCalc {
     explicit CSSCalc(CSSCalcOperator op) : op(op) {}
-    CSSCalc(CSSCalcType type, float value, CSSLengthUnits units = CSSLengthUnits::None)
-        : type(type), units(units), value(value)
+    CSSCalc(CSSCalcType type, float value, CSSLengthUnit unit = CSSLengthUnit::None)
+        : type(type), unit(unit), value(value)
     {}
 
     CSSCalcOperator op = CSSCalcOperator::None;
     CSSCalcType type = CSSCalcType::Number;
-    CSSLengthUnits units = CSSLengthUnits::None;
+    CSSLengthUnit unit = CSSLengthUnit::None;
     float value = 0;
 };
 

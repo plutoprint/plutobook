@@ -794,59 +794,59 @@ float CSSLengthResolver::resolveLength(const CSSValue& value) const
 
 float CSSLengthResolver::resolveLength(const CSSLengthValue& length) const
 {
-    return resolveLength(length.value(), length.units());
+    return resolveLength(length.value(), length.unit());
 }
 
-float CSSLengthResolver::resolveLength(float value, CSSLengthUnits units) const
+float CSSLengthResolver::resolveLength(float value, CSSLengthUnit unit) const
 {
     constexpr auto dpi = 96.f;
-    switch(units) {
-    case CSSLengthUnits::None:
-    case CSSLengthUnits::Pixels:
+    switch(unit) {
+    case CSSLengthUnit::None:
+    case CSSLengthUnit::Pixels:
         return value;
-    case CSSLengthUnits::Points:
+    case CSSLengthUnit::Points:
         return value * dpi / 72.f;
-    case CSSLengthUnits::Picas:
+    case CSSLengthUnit::Picas:
         return value * dpi / 6.f;
-    case CSSLengthUnits::Inches:
+    case CSSLengthUnit::Inches:
         return value * dpi;
-    case CSSLengthUnits::Centimeters:
+    case CSSLengthUnit::Centimeters:
         return value * dpi / 2.54f;
-    case CSSLengthUnits::Millimeters:
+    case CSSLengthUnit::Millimeters:
         return value * dpi / 25.4f;
-    case CSSLengthUnits::QuarterMillimeters:
+    case CSSLengthUnit::QuarterMillimeters:
         return value * dpi / 101.6f;
-    case CSSLengthUnits::ViewportWidth:
+    case CSSLengthUnit::ViewportWidth:
         return value * viewportWidth() / 100.f;
-    case CSSLengthUnits::ViewportHeight:
+    case CSSLengthUnit::ViewportHeight:
         return value * viewportHeight() / 100.f;
-    case CSSLengthUnits::ViewportMin:
+    case CSSLengthUnit::ViewportMin:
         return value * viewportMin() / 100.f;
-    case CSSLengthUnits::ViewportMax:
+    case CSSLengthUnit::ViewportMax:
         return value * viewportMax() / 100.f;
-    case CSSLengthUnits::Ems:
+    case CSSLengthUnit::Ems:
         return value * emFontSize();
-    case CSSLengthUnits::Rems:
+    case CSSLengthUnit::Rems:
         return value * remFontSize();
-    case CSSLengthUnits::Exs:
+    case CSSLengthUnit::Exs:
         return value * exFontSize();
-    case CSSLengthUnits::Rexs:
+    case CSSLengthUnit::Rexs:
         return value * rexFontSize();
-    case CSSLengthUnits::Chs:
+    case CSSLengthUnit::Chs:
         return value * chFontSize();
-    case CSSLengthUnits::Rchs:
+    case CSSLengthUnit::Rchs:
         return value * rchFontSize();
-    case CSSLengthUnits::Ics:
+    case CSSLengthUnit::Ics:
         return value * icFontSize();
-    case CSSLengthUnits::Rics:
+    case CSSLengthUnit::Rics:
         return value * ricFontSize();
-    case CSSLengthUnits::Caps:
+    case CSSLengthUnit::Caps:
         return value * capFontSize();
-    case CSSLengthUnits::Rcaps:
+    case CSSLengthUnit::Rcaps:
         return value * rcapFontSize();
-    case CSSLengthUnits::Lhs:
+    case CSSLengthUnit::Lhs:
         return value * lineHeight();
-    case CSSLengthUnits::Rlhs:
+    case CSSLengthUnit::Rlhs:
         return value * rootLineHeight();
     default:
         assert(false);
@@ -967,8 +967,8 @@ static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengt
         return item.value;
     case CSSCalcType::Length:
         if(resolver)
-            return resolver->resolveLength(item.value, item.units);
-        assert(item.units == CSSLengthUnits::Pixels);
+            return resolver->resolveLength(item.value, item.unit);
+        assert(item.unit == CSSLengthUnit::Pixels);
         return item.value;
     case CSSCalcType::Percent:
         return item.value * maximum / 100.f;
