@@ -2310,6 +2310,8 @@ static std::optional<Color> parseHexColor(std::string_view data)
 
 static std::optional<float> consumeColorComponent(CSSTokenStream& input, float maximum)
 {
+    if(consumeIdentIncludingWhitespace(input, "none"))
+        return 0.f;
     if(auto number = consumeRawNumber(input, true))
         return std::clamp(number.value() / maximum, 0.f, 1.f);
     if(auto percent = consumeRawPercent(input, true))
@@ -2349,6 +2351,8 @@ static std::optional<Color> consumeRgb(CSSTokenStream& input)
 
 static std::optional<float> consumeHue(CSSTokenStream& input)
 {
+    if(consumeIdentIncludingWhitespace(input, "none"))
+        return 0.f;
     auto hue = consumeRawNumber(input, true);
     if(hue == std::nullopt)
         hue = consumeRawAngle(input);
