@@ -1663,6 +1663,7 @@ static std::optional<CSSLengthUnits> matchUnitType(std::string_view name)
         {"in", CSSLengthUnits::Inches},
         {"cm", CSSLengthUnits::Centimeters},
         {"mm", CSSLengthUnits::Millimeters},
+        {"q", CSSLengthUnits::QuarterMillimeters},
         {"vw", CSSLengthUnits::ViewportWidth},
         {"vh", CSSLengthUnits::ViewportHeight},
         {"vmin", CSSLengthUnits::ViewportMin},

@@ -148,7 +148,7 @@ Note that `writing-mode` is only partially supported: it is recognized and used 
 
 PlutoBook supports CSS values and units as described in the [CSS Values and Units Module Level 3](https://www.w3.org/TR/css-values-3/), which define the data types and measurement systems used throughout CSS. Values and units form the foundation of style rules, allowing authors to express sizes, positions, colors, and other aspects of presentation with precision.
 
-PlutoBook currently supports the most common absolute and relative length units, including `px`, `pt`, `cm`, `mm`, `in`, `pc`, `em`, `rem`, `%`, and viewport-based units like `vw`, `vh`, `vmin`, and `vmax`. Color values are supported through keywords (such as `red`), hexadecimal notation, and functional syntaxes like `rgb()` and `hsl()`. Angles (`deg`, `rad`, `grad`, `turn`) are also supported wherever relevant.
+PlutoBook currently supports the most common absolute and relative length units, including `px`, `pt`, `cm`, `mm`, `q`, `in`, `pc`, `em`, `rem`, `%`, and viewport-based units like `vw`, `vh`, `vmin`, and `vmax`. Color values are supported through keywords (such as `red`), hexadecimal notation, and functional syntaxes like `rgb()` and `hsl()`. Angles (`deg`, `rad`, `grad`, `turn`) are also supported wherever relevant.
 
 PlutoBook also supports CSS wide keywords (`initial`, `inherit`, and `unset`), which provide standardized mechanisms for resetting or inheriting property values. These keywords work consistently across all supported properties, following the behavior defined in the specification.
 

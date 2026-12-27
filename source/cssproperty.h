@@ -927,6 +927,7 @@ enum class CSSLengthUnits : uint8_t {
     Inches,
     Centimeters,
     Millimeters,
+    QuarterMillimeters,
     ViewportWidth,
     ViewportHeight,
     ViewportMin,

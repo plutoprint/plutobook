@@ -2128,6 +2128,7 @@ RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
     case CSSLengthUnits::Inches:
     case CSSLengthUnits::Centimeters:
     case CSSLengthUnits::Millimeters:
+    case CSSLengthUnits::QuarterMillimeters:
         return value;
     default:
         return CSSLengthValue::create(heap(), convertLengthValue(length));

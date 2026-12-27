@@ -814,6 +814,8 @@ float CSSLengthResolver::resolveLength(float value, CSSLengthUnits units) const
         return value * dpi / 2.54f;
     case CSSLengthUnits::Millimeters:
         return value * dpi / 25.4f;
+    case CSSLengthUnits::QuarterMillimeters:
+        return value * dpi / 101.6f;
     case CSSLengthUnits::ViewportWidth:
         return value * viewportWidth() / 100.f;
     case CSSLengthUnits::ViewportHeight:
