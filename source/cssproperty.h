@@ -1273,7 +1273,7 @@ struct is_a<CSSCounterValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Counter; }
 };
 
-class CSSFontFeatureValue : public CSSValue {
+class CSSFontFeatureValue final : public CSSValue {
 public:
     static RefPtr<CSSFontFeatureValue> create(Heap* heap, const GlobalString& tag, int value);
 
@@ -1300,7 +1300,7 @@ struct is_a<CSSFontFeatureValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::FontFeature; }
 };
 
-class CSSFontVariationValue : public CSSValue {
+class CSSFontVariationValue final : public CSSValue {
 public:
     static RefPtr<CSSFontVariationValue> create(Heap* heap, const GlobalString& tag, float value);
 
@@ -1327,7 +1327,7 @@ struct is_a<CSSFontVariationValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::FontVariation; }
 };
 
-class CSSUnicodeRangeValue : public CSSValue {
+class CSSUnicodeRangeValue final : public CSSValue {
 public:
     static RefPtr<CSSUnicodeRangeValue> create(Heap* heap, uint32_t from, uint32_t to);
 

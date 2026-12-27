@@ -440,7 +440,7 @@ struct is_a<CSSPageMarginRule> {
 
 using CSSPageMarginRuleList = std::pmr::vector<RefPtr<CSSPageMarginRule>>;
 
-class CSSPageRule : public CSSRule {
+class CSSPageRule final : public CSSRule {
 public:
     static RefPtr<CSSPageRule> create(Heap* heap, CSSPageSelectorList selectors, CSSPageMarginRuleList margins, CSSPropertyList properties);
 
