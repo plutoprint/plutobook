@@ -88,12 +88,12 @@ BackgroundBox BackgroundPainter::backgroundClipAt(size_t index) const
     return BoxStyle::convertBackgroundBox(*value);
 }
 
-LengthPoint BackgroundPainter::backgroundPositionAt(size_t index) const
+Point BackgroundPainter::backgroundPositionAt(size_t index, float width, float height) const
 {
     auto value = getLayerValue(m_positions, index);
     if(value == nullptr)
-        return LengthPoint(Length::ZeroFixed);
-    return m_style->convertPositionCoordinate(*value);
+        return Point();
+    return m_style->convertPositionCoordinate(*value, width, height);
 }
 
 BackgroundSize BackgroundPainter::backgroundSizeAt(size_t index) const
@@ -164,9 +164,11 @@ static Size computeBackgroundImageTileSize(const RefPtr<Image>& backgroundImage,
 
 void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect, const BoxModel* box, const RefPtr<Image>& backgroundImage, size_t index) const
 {
+    const auto backgroundAttachment = backgroundAttachmentAt(index);
+    const auto backgroundOrigin = backgroundOriginAt(index);
+    const auto backgroundSize = backgroundSizeAt(index);
+
     Rect positioningArea(0, 0, borderRect.w, borderRect.h);
-    auto backgroundOrigin = backgroundOriginAt(index);
-    auto backgroundAttachment = backgroundAttachmentAt(index);
     if(backgroundAttachment == BackgroundAttachment::Fixed) {
         positioningArea = box->view()->backgroundRect();
         positioningArea.translate(-borderRect.x, -borderRect.y);
@@ -185,7 +187,6 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
         positioningArea.shrink(topWidth, rightWidth, bottomWidth, leftWidth);
     }
 
-    auto backgroundSize = backgroundSizeAt(index);
     auto tileSize = computeBackgroundImageTileSize(backgroundImage, backgroundSize, positioningArea.size());
     if(tileSize.isEmpty())
         return;
@@ -206,14 +207,10 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
 
     if(tileSize.isEmpty())
         return;
-    auto backgroundPosition = backgroundPositionAt(index);
-    const Point positionOffset = {
-        backgroundPosition.x().calcMin(positioningArea.w - tileSize.w),
-        backgroundPosition.y().calcMin(positioningArea.h - tileSize.h)
-    };
-
     Rect tileRect(tileSize);
     Rect destRect(borderRect);
+
+    const auto positionOffset = backgroundPositionAt(index, positioningArea.w - tileSize.w, positioningArea.h - tileSize.h);
     if(repeatX != BackgroundRepeat::NoRepeat) {
         tileRect.x = tileRect.w - std::fmod(positionOffset.x + positioningArea.x, tileRect.w);
     } else {

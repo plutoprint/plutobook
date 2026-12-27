@@ -3275,7 +3275,7 @@ RefPtr<CSSValue> CSSParser::consumeTextDecorationLine(CSSTokenStream& input)
     return CSSListValue::create(m_heap, std::move(values));
 }
 
-RefPtr<CSSValue> CSSParser::consumePositionComponent(CSSTokenStream& input)
+static RefPtr<CSSIdentValue> consumePositionKeyword(CSSTokenStream& input)
 {
     static constexpr CSSIdentValueEntry table[] = {
         {"left", CSSValueID::Left},
@@ -3285,7 +3285,12 @@ RefPtr<CSSValue> CSSParser::consumePositionComponent(CSSTokenStream& input)
         {"center", CSSValueID::Center}
     };
 
-    if(auto value = consumeIdent(input, table))
+    return consumeIdent(input, table);
+}
+
+RefPtr<CSSValue> CSSParser::consumePositionComponent(CSSTokenStream& input)
+{
+    if(auto value = consumePositionKeyword(input))
         return value;
     return consumeLengthOrPercent(input, true, false);
 }
@@ -3345,6 +3350,68 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
     return CSSPairValue::create(m_heap, std::move(first), std::move(second));
 }
 
+static bool isHorizontalEdge(const CSSValue& value)
+{
+    return value.id() == CSSValueID::Left || value.id() == CSSValueID::Right;
+}
+
+static bool isVerticalEdge(const CSSValue& value)
+{
+    return value.id() == CSSValueID::Top || value.id() == CSSValueID::Bottom;
+}
+
+RefPtr<CSSValue> CSSParser::consumePositionWithOffsets(CSSTokenStream& input, bool allowThreeValues)
+{
+    CSSTokenStreamGuard guard(input);
+    RefPtr<CSSValue> first = consumePositionKeyword(input);
+    if(first == nullptr)
+        return nullptr;
+    auto firstOffset = consumeLengthOrPercent(input, true, false);
+    RefPtr<CSSValue> second = consumePositionKeyword(input);
+    if(second == nullptr)
+        return nullptr;
+    auto secondOffset = consumeLengthOrPercent(input, true, false);
+    if(firstOffset == nullptr && secondOffset == nullptr)
+        return nullptr;
+    if(!allowThreeValues && (firstOffset == nullptr || secondOffset == nullptr))
+        return nullptr;
+    if(isVerticalEdge(*first) || isHorizontalEdge(*second)) {
+        std::swap(first, second);
+        std::swap(firstOffset, secondOffset);
+    }
+
+    if(isVerticalEdge(*first) || isHorizontalEdge(*second))
+        return nullptr;
+    if(firstOffset) {
+        if(first->id() == CSSValueID::Center)
+            return nullptr;
+        first = CSSPairValue::create(m_heap, std::move(first), std::move(firstOffset));
+    }
+
+    if(secondOffset) {
+        if(second->id() == CSSValueID::Center)
+            return nullptr;
+        second = CSSPairValue::create(m_heap, std::move(second), std::move(secondOffset));
+    }
+
+    guard.release();
+    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+}
+
+RefPtr<CSSValue> CSSParser::consumeBackgroundPosition(CSSTokenStream& input)
+{
+    if(auto value = consumePositionWithOffsets(input, true))
+        return value;
+    return consumePositionCoordinate(input);
+}
+
+RefPtr<CSSValue> CSSParser::consumeObjectPosition(CSSTokenStream& input)
+{
+    if(auto value = consumePositionWithOffsets(input, false))
+        return value;
+    return consumePositionCoordinate(input);
+}
+
 RefPtr<CSSValue> CSSParser::consumeBackgroundRepeat(CSSTokenStream& input)
 {
     static constexpr CSSIdentValueEntry axisTable[] = {
@@ -3381,7 +3448,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPro
     case CSSPropertyID::BackgroundImage:
         return consumeImageOrNone(input);
     case CSSPropertyID::BackgroundPosition:
-        return consumePositionCoordinate(input);
+        return consumeBackgroundPosition(input);
     case CSSPropertyID::BackgroundSize:
         return consumeBackgroundSize(input);
     case CSSPropertyID::BackgroundRepeat:
@@ -3770,6 +3837,7 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
     case CSSPropertyID::BackgroundSize:
         return consumeBackgroundLayers(input, id);
     case CSSPropertyID::ObjectPosition:
+        return consumeObjectPosition(input);
     case CSSPropertyID::TransformOrigin:
         return consumePositionCoordinate(input);
     case CSSPropertyID::Transform:
@@ -4452,7 +4520,7 @@ bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& proper
         RefPtr<CSSValue> position;
         RefPtr<CSSValue> size;
         do {
-            if(position == nullptr && (position = consumePositionCoordinate(input))) {
+            if(position == nullptr && (position = consumeBackgroundPosition(input))) {
                 if(input.consumeSlashIncludingWhitespace()) {
                     if(size == nullptr && (size = consumeBackgroundSize(input)))
                         continue;

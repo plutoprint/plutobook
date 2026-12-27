@@ -157,6 +157,9 @@ private:
     RefPtr<CSSValue> consumePositionComponent(CSSTokenStream& input);
     RefPtr<CSSValue> consumePositionCoordinate(CSSTokenStream& input);
     RefPtr<CSSValue> consumeBackgroundSize(CSSTokenStream& input);
+    RefPtr<CSSValue> consumePositionWithOffsets(CSSTokenStream& input, bool allowThreeValues);
+    RefPtr<CSSValue> consumeBackgroundPosition(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeObjectPosition(CSSTokenStream& input);
     RefPtr<CSSValue> consumeBackgroundRepeat(CSSTokenStream& input);
     RefPtr<CSSValue> consumeBackgroundLayer(CSSTokenStream& input, CSSPropertyID id);
     RefPtr<CSSValue> consumeBackgroundLayers(CSSTokenStream& input, CSSPropertyID id);

@@ -29,7 +29,7 @@ private:
     BackgroundAttachment backgroundAttachmentAt(size_t index) const;
     BackgroundBox backgroundOriginAt(size_t index) const;
     BackgroundBox backgroundClipAt(size_t index) const;
-    LengthPoint backgroundPositionAt(size_t index) const;
+    Point backgroundPositionAt(size_t index, float width, float height) const;
     BackgroundSize backgroundSizeAt(size_t index) const;
 
     void paintLayer(const PaintInfo& info, const Rect& borderRect, const BoxModel* box, const Color& backgroundColor, size_t index, bool includeLeftEdge, bool includeRightEdge) const;

@@ -305,15 +305,9 @@ Size ReplacedBox::computeObjectFitSize(ObjectFit objectFit, const Size& contentS
 Rect ReplacedBox::computeObjectFitRect(const Rect& contentRect) const
 {
     auto objectFit = style()->objectFit();
-    auto objectPosition = style()->objectPosition();
 
     Rect objectRect(contentRect.origin(), computeObjectFitSize(objectFit, contentRect.size()));
-    const Point positionOffset = {
-        objectPosition.x().calcMin(contentRect.w - objectRect.w),
-        objectPosition.y().calcMin(contentRect.h - objectRect.h)
-    };
-
-    return objectRect.translated(positionOffset);
+    return objectRect.translated(style()->getObjectPosition(contentRect.w - objectRect.w, contentRect.h - objectRect.h));
 }
 
 void ReplacedBox::computeWidth(float& x, float& width, float& marginLeft, float& marginRight) const

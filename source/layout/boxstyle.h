@@ -429,21 +429,6 @@ inline float Length::calcMin(float maximum) const
 
 using LengthList = std::vector<Length>;
 
-class LengthPoint {
-public:
-    explicit LengthPoint(const Length& value) : LengthPoint(value, value) {}
-    LengthPoint(const Length& x, const Length& y)
-        : m_x(x), m_y(y)
-    {}
-
-    const Length& x() const { return m_x; }
-    const Length& y() const { return m_y; }
-
-private:
-    Length m_x;
-    Length m_y;
-};
-
 class LengthSize {
 public:
     explicit LengthSize(const Length& value) : LengthSize(value, value) {}
@@ -778,7 +763,6 @@ public:
     Color backgroundColor() const;
 
     ObjectFit objectFit() const { return m_objectFit; }
-    LengthPoint objectPosition() const;
 
     TableLayout tableLayout() const { return m_tableLayout; }
     CaptionSide captionSide() const { return m_captionSide; }
@@ -940,6 +924,7 @@ public:
     bool breakAll() const { return m_wordBreak == WordBreak::BreakAll; }
     bool breakAnywhere(bool inMinContent = false) const;
 
+    Point getObjectPosition(float width, float height) const;
     Point getTransformOrigin(float width, float height) const;
     Transform getTransform(float width, float height) const;
 
@@ -984,8 +969,8 @@ public:
     Length convertLengthOrPercentOrAuto(const CSSValue& value) const;
     Length convertWidthOrHeightLength(const CSSValue& value) const;
     LineHeight convertLineHeight(const CSSValue& value) const;
-    Length convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const;
-    LengthPoint convertPositionCoordinate(const CSSValue& value) const;
+    float convertPositionComponent(const CSSValue& value, CSSValueID farEdge, float available) const;
+    Point convertPositionCoordinate(const CSSValue& value, float width, float height) const;
     BackgroundSize convertBackgroundSize(const CSSValue& value) const;
     LengthSize convertBorderRadius(const CSSValue& value) const;
     Color convertColor(const CSSValue& value) const;

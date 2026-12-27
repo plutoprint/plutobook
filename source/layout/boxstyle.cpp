@@ -511,12 +511,12 @@ Color BoxStyle::backgroundColor() const
     return convertColor(*value);
 }
 
-LengthPoint BoxStyle::objectPosition() const
+Point BoxStyle::getObjectPosition(float width, float height) const
 {
     auto value = get(CSSPropertyID::ObjectPosition);
     if(value == nullptr)
-        return LengthPoint(Length(Length::Type::Percent, 50.f));
-    return convertPositionCoordinate(*value);
+        return Point(width * 50.f / 100.f, height * 50.f / 100.f);
+    return convertPositionCoordinate(*value, width, height);
 }
 
 float BoxStyle::borderHorizontalSpacing() const
@@ -1028,8 +1028,7 @@ Point BoxStyle::getTransformOrigin(float width, float height) const
     auto value = get(CSSPropertyID::TransformOrigin);
     if(value == nullptr)
         return Point(width * 50.f / 100.f, height * 50.f / 100.f);
-    const auto& coordinate = convertPositionCoordinate(*value);
-    return Point(coordinate.x().calc(width), coordinate.y().calc(height));
+    return convertPositionCoordinate(*value, width, height);
 }
 
 Transform BoxStyle::getTransform(float width, float height) const
@@ -2264,29 +2263,33 @@ LineHeight BoxStyle::convertLineHeight(const CSSValue& value) const
     return LineHeight(LineHeight::Type::Length, convertLengthValue(length));
 }
 
-Length BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const
+float BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID farEdge, float available) const
 {
-    if(is<CSSIdentValue>(value)) {
-        const auto& ident = to<CSSIdentValue>(value);
-        constexpr auto mid = CSSValueID::Center;
-        if(min == ident.value())
-            return Length(Length::Type::Percent, 0);
-        if(mid == ident.value())
-            return Length(Length::Type::Percent, 50);
-        if(max == ident.value())
-            return Length(Length::Type::Percent, 100);
-        assert(false);
+    if(is<CSSPairValue>(value)) {
+        const auto& pair = to<CSSPairValue>(value);
+        auto offset = convertLengthOrPercent(*pair.second(), available);
+        if(pair.first()->id() == farEdge)
+            return available - offset;
+        return offset;
     }
 
-    return convertLengthOrPercent(value);
+    if(is<CSSIdentValue>(value)) {
+        if(value.id() == farEdge)
+            return available;
+        if(value.id() == CSSValueID::Center)
+            return available * 50.f / 100.f;
+        return 0.f;
+    }
+
+    return convertLengthOrPercent(value, available);
 }
 
-LengthPoint BoxStyle::convertPositionCoordinate(const CSSValue& value) const
+Point BoxStyle::convertPositionCoordinate(const CSSValue& value, float width, float height) const
 {
     const auto& pair = to<CSSPairValue>(value);
-    auto horizontal = convertPositionComponent(*pair.first(), CSSValueID::Left, CSSValueID::Right);
-    auto vertical = convertPositionComponent(*pair.second(), CSSValueID::Top, CSSValueID::Bottom);
-    return LengthPoint(horizontal, vertical);
+    auto horizontal = convertPositionComponent(*pair.first(), CSSValueID::Right, width);
+    auto vertical = convertPositionComponent(*pair.second(), CSSValueID::Bottom, height);
+    return Point(horizontal, vertical);
 }
 
 LengthSize BoxStyle::convertBorderRadius(const CSSValue& value) const
