@@ -979,8 +979,53 @@ static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengt
     return 0.f;
 }
 
-static float evaluateCalcOperator(CSSCalcOperator op, float left, float right)
+static float countSteps(float value, float step)
 {
+    constexpr auto tolerance = 1e-6f;
+    auto count = value / step;
+    auto nearest = std::round(count);
+    if(std::abs(count - nearest) < std::abs(count) * tolerance)
+        return nearest;
+    return count;
+}
+
+static float popCalcValue(std::vector<float>& stack)
+{
+    assert(!stack.empty());
+    auto value = stack.back();
+    stack.pop_back();
+    return value;
+}
+
+static float evaluateCalcOperator(CSSCalcOperator op, std::vector<float>& stack)
+{
+    auto right = popCalcValue(stack);
+    switch(op) {
+    case CSSCalcOperator::Abs:
+        return std::abs(right);
+    case CSSCalcOperator::Sign:
+        return (right > 0.f) - (right < 0.f);
+    case CSSCalcOperator::Sqrt:
+        return std::sqrt(right);
+    case CSSCalcOperator::Exp:
+        return std::exp(right);
+    case CSSCalcOperator::Sin:
+        return std::sin(right);
+    case CSSCalcOperator::Cos:
+        return std::cos(right);
+    case CSSCalcOperator::Tan:
+        return std::tan(right);
+    case CSSCalcOperator::Asin:
+        return std::asin(right);
+    case CSSCalcOperator::Acos:
+        return std::acos(right);
+    case CSSCalcOperator::Atan:
+        return std::atan(right);
+    default:
+        break;
+    }
+
+    auto left = popCalcValue(stack);
     switch(op) {
     case CSSCalcOperator::Add:
         return left + right;
@@ -994,7 +1039,27 @@ static float evaluateCalcOperator(CSSCalcOperator op, float left, float right)
         return std::min(left, right);
     case CSSCalcOperator::Max:
         return std::max(left, right);
-    case CSSCalcOperator::None:
+    case CSSCalcOperator::Mod:
+        return left - right * std::floor(countSteps(left, right));
+    case CSSCalcOperator::Rem:
+        return left - right * std::trunc(countSteps(left, right));
+    case CSSCalcOperator::RoundNearest:
+        return std::abs(right) * std::floor(countSteps(left, std::abs(right)) + 0.5f);
+    case CSSCalcOperator::RoundUp:
+        return std::abs(right) * std::ceil(countSteps(left, std::abs(right)));
+    case CSSCalcOperator::RoundDown:
+        return std::abs(right) * std::floor(countSteps(left, std::abs(right)));
+    case CSSCalcOperator::RoundToZero:
+        return right * std::trunc(countSteps(left, right));
+    case CSSCalcOperator::Pow:
+        return std::pow(left, right);
+    case CSSCalcOperator::Log:
+        return std::log(left) / std::log(right);
+    case CSSCalcOperator::Hypot:
+        return std::hypot(left, right);
+    case CSSCalcOperator::Atan2:
+        return std::atan2(left, right);
+    default:
         assert(false);
     }
 
@@ -1009,10 +1074,7 @@ std::optional<float> evaluateCalcValues(const CSSCalcList& values, float maximum
         if(item.op == CSSCalcOperator::None) {
             stack.push_back(evaluateCalcItem(item, maximum, resolver));
         } else {
-            assert(stack.size() >= 2);
-            auto right = stack.back();
-            stack.pop_back();
-            stack.back() = evaluateCalcOperator(item.op, stack.back(), right);
+            stack.push_back(evaluateCalcOperator(item.op, stack));
         }
     }
 

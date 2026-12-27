@@ -16,7 +16,6 @@
 #include "url.h"
 
 #include <algorithm>
-#include <numbers>
 #include <span>
 #include <vector>
 
@@ -1020,7 +1019,28 @@ enum class CSSCalcOperator : uint8_t {
     Mul,
     Div,
     Min,
-    Max
+    Max,
+    Clamp,
+    Mod,
+    Rem,
+    RoundNearest,
+    RoundUp,
+    RoundDown,
+    RoundToZero,
+    Pow,
+    Log,
+    Hypot,
+    Atan2,
+    Abs,
+    Sign,
+    Sqrt,
+    Exp,
+    Sin,
+    Cos,
+    Tan,
+    Asin,
+    Acos,
+    Atan
 };
 
 enum class CSSCalcType : uint8_t {

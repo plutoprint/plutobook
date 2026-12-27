@@ -11,6 +11,7 @@
 #include "stringutils.h"
 #include "document.h"
 
+#include <numbers>
 #include <algorithm>
 #include <cmath>
 
@@ -1521,7 +1522,7 @@ RefPtr<CSSValue> CSSParser::consumeNoneOrNormal(CSSTokenStream& input)
     return consumeNormal(input);
 }
 
-static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType type, bool allowNegativeValues);
+static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType expectedType, bool allowNegativeValues);
 
 static int roundCalcToInteger(float value)
 {
@@ -1621,7 +1622,17 @@ RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool a
     return consumePercent(input, allowNegativeValues);
 }
 
-static std::optional<double> matchAngleUnit(std::string_view name)
+static constexpr float degreesToRadians(float degrees)
+{
+    return degrees * std::numbers::pi_v<float> / 180.f;
+}
+
+static constexpr float radiansToDegrees(float radians)
+{
+    return radians * 180.f / std::numbers::pi_v<float>;
+}
+
+static std::optional<double> matchAngleFactor(std::string_view name)
 {
     static constexpr CSSIdentEntry<double> table[] = {
         {"deg", 1.0},
@@ -1635,11 +1646,11 @@ static std::optional<double> matchAngleUnit(std::string_view name)
 
 static std::optional<float> consumeRawAngle(CSSTokenStream& input)
 {
-    if(auto value = consumeConstantCalc(input, CSSCalcType::Angle, true))
-        return value;
+    if(auto radians = consumeConstantCalc(input, CSSCalcType::Angle, true))
+        return radiansToDegrees(radians.value());
     if(input->type() != CSSToken::Type::Dimension)
         return std::nullopt;
-    auto factor = matchAngleUnit(input->data());
+    auto factor = matchAngleFactor(input->data());
     if(factor == std::nullopt)
         return std::nullopt;
     auto value = input->number() * factor.value();
@@ -1685,10 +1696,69 @@ static std::optional<CSSLengthUnits> matchUnitType(std::string_view name)
     return matchIdent(table, name);
 }
 
-static bool isValidCalcFunction(std::string_view name)
+static std::optional<CSSCalcOperator> matchCalcFunction(std::string_view name)
 {
-    return identMatches("calc", name) || identMatches("clamp", name)
-        || identMatches("min", name) || identMatches("max", name);
+    static constexpr CSSIdentEntry<CSSCalcOperator> table[] = {
+        {"calc", CSSCalcOperator::None},
+        {"clamp", CSSCalcOperator::Clamp},
+        {"min", CSSCalcOperator::Min},
+        {"max", CSSCalcOperator::Max},
+        {"mod", CSSCalcOperator::Mod},
+        {"rem", CSSCalcOperator::Rem},
+        {"pow", CSSCalcOperator::Pow},
+        {"log", CSSCalcOperator::Log},
+        {"hypot", CSSCalcOperator::Hypot},
+        {"atan2", CSSCalcOperator::Atan2},
+        {"abs", CSSCalcOperator::Abs},
+        {"sign", CSSCalcOperator::Sign},
+        {"sqrt", CSSCalcOperator::Sqrt},
+        {"exp", CSSCalcOperator::Exp},
+        {"sin", CSSCalcOperator::Sin},
+        {"cos", CSSCalcOperator::Cos},
+        {"tan", CSSCalcOperator::Tan},
+        {"asin", CSSCalcOperator::Asin},
+        {"acos", CSSCalcOperator::Acos},
+        {"atan", CSSCalcOperator::Atan}
+    };
+
+    return matchIdent(table, name);
+}
+
+static std::optional<CSSCalcOperator> consumeRoundingStrategy(CSSTokenStream& input)
+{
+    if(input->type() != CSSToken::Type::Ident)
+        return CSSCalcOperator::RoundNearest;
+    static constexpr CSSIdentEntry<CSSCalcOperator> table[] = {
+        {"nearest", CSSCalcOperator::RoundNearest},
+        {"up", CSSCalcOperator::RoundUp},
+        {"down", CSSCalcOperator::RoundDown},
+        {"to-zero", CSSCalcOperator::RoundToZero}
+    };
+
+    auto op = matchIdent(table, input->data());
+    input.consumeIncludingWhitespace();
+    if(input.consumeCommaIncludingWhitespace())
+        return op;
+    return std::nullopt;
+}
+
+static std::optional<CSSCalcOperator> consumeCalcFunction(CSSTokenStream& input, std::string_view name)
+{
+    if(name.empty())
+        return CSSCalcOperator::None;
+    if(identMatches("round", name))
+        return consumeRoundingStrategy(input);
+    return matchCalcFunction(name);
+}
+
+static std::optional<float> matchCalcConstant(std::string_view name)
+{
+    static constexpr CSSIdentEntry<float> table[] = {
+        {"pi", std::numbers::pi_v<float>},
+        {"e", std::numbers::e_v<float>}
+    };
+
+    return matchIdent(table, name);
 }
 
 static CSSCalcOperator convertCalcDelim(const CSSToken& token)
@@ -1707,12 +1777,58 @@ static CSSCalcOperator convertCalcDelim(const CSSToken& token)
     }
 }
 
+static bool appendCalcFunction(CSSCalcOperator op, size_t argumentCount, CSSCalcList& values)
+{
+    switch(op) {
+    case CSSCalcOperator::None:
+        return argumentCount == 1;
+    case CSSCalcOperator::Clamp:
+        values.emplace_back(CSSCalcOperator::Min);
+        values.emplace_back(CSSCalcOperator::Max);
+        return argumentCount == 3;
+    case CSSCalcOperator::Min:
+    case CSSCalcOperator::Max:
+        values.insert(values.end(), argumentCount - 1, CSSCalc(op));
+        return true;
+    case CSSCalcOperator::Hypot:
+        values.insert(values.end(), argumentCount - 1, CSSCalc(op));
+        values.emplace_back(CSSCalcOperator::Abs);
+        return true;
+    case CSSCalcOperator::RoundNearest:
+    case CSSCalcOperator::RoundUp:
+    case CSSCalcOperator::RoundDown:
+    case CSSCalcOperator::RoundToZero:
+        if(argumentCount == 1)
+            values.emplace_back(CSSCalcType::Number, 1.f);
+        values.emplace_back(op);
+        return argumentCount <= 2;
+    case CSSCalcOperator::Log:
+        if(argumentCount == 1)
+            values.emplace_back(CSSCalcType::Number, std::numbers::e_v<float>);
+        values.emplace_back(op);
+        return argumentCount <= 2;
+    case CSSCalcOperator::Mod:
+    case CSSCalcOperator::Rem:
+    case CSSCalcOperator::Pow:
+    case CSSCalcOperator::Atan2:
+        values.emplace_back(op);
+        return argumentCount == 2;
+    default:
+        values.emplace_back(op);
+        return argumentCount == 1;
+    }
+}
+
 static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalcList& values)
 {
     assert(input->type() == CSSToken::Type::Function || input->type() == CSSToken::Type::LeftParenthesis);
     stack.push_back(*input);
+    auto name = input->data();
     auto block = input.consumeBlock();
     block.consumeWhitespace();
+    auto op = consumeCalcFunction(block, name);
+    if(op == std::nullopt || block.empty())
+        return false;
     while(!block.empty()) {
         const auto& token = *block;
         if(token.type() == CSSToken::Type::Number) {
@@ -1724,12 +1840,18 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
         } else if(token.type() == CSSToken::Type::Dimension) {
             if(auto unitType = matchUnitType(token.data())) {
                 values.emplace_back(CSSCalcType::Length, token.number(), unitType.value());
-            } else if(auto factor = matchAngleUnit(token.data())) {
-                values.emplace_back(CSSCalcType::Angle, token.number() * factor.value());
+            } else if(auto factor = matchAngleFactor(token.data())) {
+                values.emplace_back(CSSCalcType::Angle, degreesToRadians(token.number() * factor.value()));
             } else {
                 return false;
             }
 
+            block.consumeIncludingWhitespace();
+        } else if(token.type() == CSSToken::Type::Ident) {
+            auto constant = matchCalcConstant(token.data());
+            if(constant == std::nullopt)
+                return false;
+            values.emplace_back(CSSCalcType::Number, constant.value());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Delim) {
             auto token_op = convertCalcDelim(token);
@@ -1750,13 +1872,7 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
 
             stack.push_back(token);
             block.consumeIncludingWhitespace();
-        } else if(token.type() == CSSToken::Type::Function) {
-            if(!isValidCalcFunction(token.data()))
-                return false;
-            if(!consumeCalcBlock(block, stack, values))
-                return false;
-            block.consumeWhitespace();
-        } else if(token.type() == CSSToken::Type::LeftParenthesis) {
+        } else if(token.type() == CSSToken::Type::Function || token.type() == CSSToken::Type::LeftParenthesis) {
             if(!consumeCalcBlock(block, stack, values))
                 return false;
             block.consumeWhitespace();
@@ -1792,27 +1908,8 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
 
     if(stack.empty())
         return false;
-    auto left = stack.back();
     stack.pop_back();
-    if(left.type() == CSSToken::Type::LeftParenthesis)
-        return commaCount == 0;
-    assert(left.type() == CSSToken::Type::Function);
-    if(identMatches("calc", left.data())) {
-        return commaCount == 0;
-    }
-
-    if(identMatches("clamp", left.data())) {
-        if(commaCount != 2)
-            return false;
-        values.emplace_back(CSSCalcOperator::Min);
-        values.emplace_back(CSSCalcOperator::Max);
-        return true;
-    }
-
-    auto op = identMatches("min", left.data()) ? CSSCalcOperator::Min : CSSCalcOperator::Max;
-    for(size_t i = 0; i < commaCount; ++i)
-        values.emplace_back(op);
-    return true;
+    return appendCalcFunction(op.value(), commaCount + 1, values);
 }
 
 static std::optional<CSSCalcType> combineCalcTypes(CSSCalcType left, CSSCalcType right)
@@ -1824,8 +1921,44 @@ static std::optional<CSSCalcType> combineCalcTypes(CSSCalcType left, CSSCalcType
     return CSSCalcType::LengthPercent;
 }
 
-static std::optional<CSSCalcType> computeCalcResultType(CSSCalcOperator op, CSSCalcType left, CSSCalcType right)
+static std::optional<CSSCalcType> computeCalcResultType(CSSCalcOperator op, std::vector<CSSCalcType>& stack)
 {
+    if(stack.empty())
+        return std::nullopt;
+    auto right = stack.back();
+    stack.pop_back();
+    switch(op) {
+    case CSSCalcOperator::Abs:
+        return right;
+    case CSSCalcOperator::Sign:
+        if(right == CSSCalcType::LengthPercent)
+            return std::nullopt;
+        return CSSCalcType::Number;
+    case CSSCalcOperator::Sin:
+    case CSSCalcOperator::Cos:
+    case CSSCalcOperator::Tan:
+        if(right == CSSCalcType::Number || right == CSSCalcType::Angle)
+            return CSSCalcType::Number;
+        return std::nullopt;
+    case CSSCalcOperator::Asin:
+    case CSSCalcOperator::Acos:
+    case CSSCalcOperator::Atan:
+        if(right == CSSCalcType::Number)
+            return CSSCalcType::Angle;
+        return std::nullopt;
+    case CSSCalcOperator::Sqrt:
+    case CSSCalcOperator::Exp:
+        if(right == CSSCalcType::Number)
+            return CSSCalcType::Number;
+        return std::nullopt;
+    default:
+        break;
+    }
+
+    if(stack.empty())
+        return std::nullopt;
+    auto left = stack.back();
+    stack.pop_back();
     switch(op) {
     case CSSCalcOperator::Mul:
         if(left == CSSCalcType::Number)
@@ -1836,6 +1969,17 @@ static std::optional<CSSCalcType> computeCalcResultType(CSSCalcOperator op, CSSC
     case CSSCalcOperator::Div:
         if(right == CSSCalcType::Number)
             return left;
+        if(left == right && left != CSSCalcType::LengthPercent)
+            return CSSCalcType::Number;
+        return std::nullopt;
+    case CSSCalcOperator::Pow:
+    case CSSCalcOperator::Log:
+        if(left == CSSCalcType::Number && right == CSSCalcType::Number)
+            return CSSCalcType::Number;
+        return std::nullopt;
+    case CSSCalcOperator::Atan2:
+        if(left == right && left != CSSCalcType::LengthPercent)
+            return CSSCalcType::Angle;
         return std::nullopt;
     default:
         return combineCalcTypes(left, right);
@@ -1848,17 +1992,11 @@ static std::optional<CSSCalcType> computeCalcResultType(const CSSCalcList& value
     for(const auto& item : values) {
         if(item.op == CSSCalcOperator::None) {
             stack.push_back(item.type);
-            continue;
+        } else if(auto type = computeCalcResultType(item.op, stack)) {
+            stack.push_back(type.value());
+        } else {
+            return std::nullopt;
         }
-
-        if(stack.size() < 2)
-            return std::nullopt;
-        auto right = stack.back();
-        stack.pop_back();
-        auto type = computeCalcResultType(item.op, stack.back(), right);
-        if(type == std::nullopt)
-            return std::nullopt;
-        stack.back() = type.value();
     }
 
     if(stack.size() != 1)
@@ -1868,7 +2006,7 @@ static std::optional<CSSCalcType> computeCalcResultType(const CSSCalcList& value
 
 static std::optional<CSSCalcType> consumeCalcValues(CSSTokenStream& input, CSSCalcList& values)
 {
-    if(input->type() != CSSToken::Type::Function || !isValidCalcFunction(input->data()))
+    if(input->type() != CSSToken::Type::Function)
         return std::nullopt;
     CSSTokenList stack;
     if(!consumeCalcBlock(input, stack, values)) {
@@ -1885,11 +2023,17 @@ static std::optional<CSSCalcType> consumeCalcValues(CSSTokenStream& input, CSSCa
     return computeCalcResultType(values);
 }
 
-static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType type, bool allowNegativeValues)
+static bool containsLength(const CSSCalcList& values)
+{
+    return std::ranges::any_of(values, [](const auto& item) { return item.type == CSSCalcType::Length; });
+}
+
+static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType expectedType, bool allowNegativeValues)
 {
     CSSCalcList values;
     CSSTokenStreamGuard guard(input);
-    if(consumeCalcValues(input, values) != type)
+    auto resultType = consumeCalcValues(input, values);
+    if(resultType != expectedType || containsLength(values))
         return std::nullopt;
     auto result = evaluateCalcValues(values, 100.f);
     if(result == std::nullopt)
