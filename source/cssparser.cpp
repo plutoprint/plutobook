@@ -1665,32 +1665,38 @@ RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
     return nullptr;
 }
 
-static std::optional<CSSLengthUnit> matchLengthUnit(std::string_view name)
+struct LengthConversion {
+    CSSLengthUnit unit;
+    double factor = 1.0;
+};
+
+static std::optional<LengthConversion> matchLengthConversion(std::string_view name)
 {
-    static constexpr CSSIdentEntry<CSSLengthUnit> table[] = {
-        {"px", CSSLengthUnit::Pixels},
-        {"pt", CSSLengthUnit::Points},
-        {"pc", CSSLengthUnit::Picas},
-        {"in", CSSLengthUnit::Inches},
-        {"cm", CSSLengthUnit::Centimeters},
-        {"mm", CSSLengthUnit::Millimeters},
-        {"q", CSSLengthUnit::QuarterMillimeters},
-        {"vw", CSSLengthUnit::ViewportWidth},
-        {"vh", CSSLengthUnit::ViewportHeight},
-        {"vmin", CSSLengthUnit::ViewportMin},
-        {"vmax", CSSLengthUnit::ViewportMax},
-        {"em", CSSLengthUnit::Ems},
-        {"rem", CSSLengthUnit::Rems},
-        {"ex", CSSLengthUnit::Exs},
-        {"rex", CSSLengthUnit::Rexs},
-        {"ch", CSSLengthUnit::Chs},
-        {"rch", CSSLengthUnit::Rchs},
-        {"ic", CSSLengthUnit::Ics},
-        {"ric", CSSLengthUnit::Rics},
-        {"cap", CSSLengthUnit::Caps},
-        {"rcap", CSSLengthUnit::Rcaps},
-        {"lh", CSSLengthUnit::Lhs},
-        {"rlh", CSSLengthUnit::Rlhs}
+    constexpr auto pixelsPerInch = 96.0;
+    static constexpr CSSIdentEntry<LengthConversion> table[] = {
+        {"px", {CSSLengthUnit::Pixels}},
+        {"pt", {CSSLengthUnit::Pixels, pixelsPerInch / 72.0}},
+        {"pc", {CSSLengthUnit::Pixels, pixelsPerInch / 6.0}},
+        {"in", {CSSLengthUnit::Pixels, pixelsPerInch}},
+        {"cm", {CSSLengthUnit::Pixels, pixelsPerInch / 2.54}},
+        {"mm", {CSSLengthUnit::Pixels, pixelsPerInch / 25.4}},
+        {"q", {CSSLengthUnit::Pixels, pixelsPerInch / 101.6}},
+        {"vw", {CSSLengthUnit::ViewportWidth}},
+        {"vh", {CSSLengthUnit::ViewportHeight}},
+        {"vmin", {CSSLengthUnit::ViewportMin}},
+        {"vmax", {CSSLengthUnit::ViewportMax}},
+        {"em", {CSSLengthUnit::Ems}},
+        {"rem", {CSSLengthUnit::Rems}},
+        {"ex", {CSSLengthUnit::Exs}},
+        {"rex", {CSSLengthUnit::Rexs}},
+        {"ch", {CSSLengthUnit::Chs}},
+        {"rch", {CSSLengthUnit::Rchs}},
+        {"ic", {CSSLengthUnit::Ics}},
+        {"ric", {CSSLengthUnit::Rics}},
+        {"cap", {CSSLengthUnit::Caps}},
+        {"rcap", {CSSLengthUnit::Rcaps}},
+        {"lh", {CSSLengthUnit::Lhs}},
+        {"rlh", {CSSLengthUnit::Rlhs}}
     };
 
     return matchIdent(table, name);
@@ -1838,8 +1844,8 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
             values.emplace_back(CSSCalcType::Percent, token.number());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Dimension) {
-            if(auto unit = matchLengthUnit(token.data())) {
-                values.emplace_back(CSSCalcType::Length, token.number(), unit.value());
+            if(auto conversion = matchLengthConversion(token.data())) {
+                values.emplace_back(CSSCalcType::Length, token.number() * conversion->factor, conversion->unit);
             } else if(auto factor = matchAngleFactor(token.data())) {
                 values.emplace_back(CSSCalcType::Angle, degreesToRadians(token.number() * factor.value()));
             } else {
@@ -2023,9 +2029,11 @@ static std::optional<CSSCalcType> consumeCalcValues(CSSTokenStream& input, CSSCa
     return computeCalcResultType(values);
 }
 
-static bool containsLength(const CSSCalcList& values)
+static bool containsRelativeLength(const CSSCalcList& values)
 {
-    return std::ranges::any_of(values, [](const auto& item) { return item.type == CSSCalcType::Length; });
+    return std::ranges::any_of(values, [](const auto& item) {
+        return item.type == CSSCalcType::Length && item.unit != CSSLengthUnit::Pixels;
+    });
 }
 
 static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType expectedType, bool allowNegativeValues)
@@ -2033,7 +2041,7 @@ static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcTy
     CSSCalcList values;
     CSSTokenStreamGuard guard(input);
     auto resultType = consumeCalcValues(input, values);
-    if(resultType != expectedType || containsLength(values))
+    if(resultType != expectedType || containsRelativeLength(values))
         return std::nullopt;
     auto result = evaluateCalcValues(values, 100.f);
     if(result == std::nullopt)
@@ -2076,11 +2084,11 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegat
         return CSSLengthValue::create(m_heap, value, CSSLengthUnit::None);
     }
 
-    auto unit = matchLengthUnit(input->data());
-    if(unit == std::nullopt)
+    auto conversion = matchLengthConversion(input->data());
+    if(conversion == std::nullopt)
         return nullptr;
     input.consumeIncludingWhitespace();
-    return CSSLengthValue::create(m_heap, value, unit.value());
+    return CSSLengthValue::create(m_heap, value * conversion->factor, conversion->unit);
 }
 
 RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)

@@ -799,23 +799,10 @@ float CSSLengthResolver::resolveLength(const CSSLengthValue& length) const
 
 float CSSLengthResolver::resolveLength(float value, CSSLengthUnit unit) const
 {
-    constexpr auto dpi = 96.f;
     switch(unit) {
     case CSSLengthUnit::None:
     case CSSLengthUnit::Pixels:
         return value;
-    case CSSLengthUnit::Points:
-        return value * dpi / 72.f;
-    case CSSLengthUnit::Picas:
-        return value * dpi / 6.f;
-    case CSSLengthUnit::Inches:
-        return value * dpi;
-    case CSSLengthUnit::Centimeters:
-        return value * dpi / 2.54f;
-    case CSSLengthUnit::Millimeters:
-        return value * dpi / 25.4f;
-    case CSSLengthUnit::QuarterMillimeters:
-        return value * dpi / 101.6f;
     case CSSLengthUnit::ViewportWidth:
         return value * viewportWidth() / 100.f;
     case CSSLengthUnit::ViewportHeight:

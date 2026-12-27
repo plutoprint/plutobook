@@ -921,12 +921,6 @@ struct is_a<CSSAngleValue> {
 enum class CSSLengthUnit : uint8_t {
     None,
     Pixels,
-    Points,
-    Picas,
-    Inches,
-    Centimeters,
-    Millimeters,
-    QuarterMillimeters,
     ViewportWidth,
     ViewportHeight,
     ViewportMin,

@@ -2120,19 +2120,9 @@ FontFeatureList BoxStyle::fontFeatures() const
 RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
 {
     const auto& length = to<CSSLengthValue>(*value);
-    switch(length.unit()) {
-    case CSSLengthUnit::None:
-    case CSSLengthUnit::Pixels:
-    case CSSLengthUnit::Points:
-    case CSSLengthUnit::Picas:
-    case CSSLengthUnit::Inches:
-    case CSSLengthUnit::Centimeters:
-    case CSSLengthUnit::Millimeters:
-    case CSSLengthUnit::QuarterMillimeters:
+    if(length.unit() == CSSLengthUnit::None || length.unit() == CSSLengthUnit::Pixels)
         return value;
-    default:
-        return CSSLengthValue::create(heap(), convertLengthValue(length));
-    }
+    return CSSLengthValue::create(heap(), convertLengthValue(length));
 }
 
 RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
