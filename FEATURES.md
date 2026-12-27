@@ -32,7 +32,7 @@ PlutoBook also supports the `@font-face` rule for loading fonts, with both local
 
 PlutoBook fully supports standard CSS color formats as defined in the [CSS Color Module Level 3](https://www.w3.org/TR/css-color-3), including hexadecimal (`#rgb` and `#rrggbb`), functional notations like `rgb()`, `rgba()`, `hsl()`, and `hsla()`, as well as both basic and extended keyword colors. It also recognizes the special keywords `transparent` and `currentColor`, but does not support deprecated system color keywords such as `ButtonFace` and `WindowText`, which have been removed from modern CSS. In addition, PlutoBook honors the `opacity` property, which applies a uniform alpha transparency to an element and all its descendants, so the entire subtree appears with the same level of transparency.
 
-PlutoBook also provides partial support for [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4). This includes modern hexadecimal forms with alpha (`#rgba`, `#rrggbbaa`), the `hwb()` function, and the updated space-separated syntax with an optional `/` for alpha (e.g. `rgb(255 0 0 / 0.5)`) and `none` for a missing component. More advanced Level 4 features such as `lab()`, `lch()`, and `color()` are not yet supported.
+PlutoBook also provides partial support for [CSS Color Module Level 4](https://www.w3.org/TR/css-color-4). This includes modern hexadecimal forms with alpha (`#rgba`, `#rrggbbaa`), the `hwb()`, `oklab()` and `oklch()` functions, and the updated space-separated syntax with an optional `/` for alpha (e.g. `rgb(255 0 0 / 0.5)`) and `none` for a missing component. More advanced Level 4 features such as `lab()`, `lch()`, and `color()` are not yet supported.
 
 ## Backgrounds and Borders
 

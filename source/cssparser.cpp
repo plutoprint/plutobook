@@ -2416,6 +2416,64 @@ static std::optional<Color> consumeHwb(CSSTokenStream& input)
     return Color(red, green, blue, *alpha);
 }
 
+static float linearToSrgb(float value)
+{
+    if(value <= 0.0031308f)
+        return value * 12.92f;
+    return 1.055f * std::pow(value, 1.f / 2.4f) - 0.055f;
+}
+
+static Color oklabToColor(float lightness, float a, float b, float alpha)
+{
+    lightness = std::clamp(lightness, 0.f, 1.f);
+    auto l = lightness + 0.3963377774f * a + 0.2158037573f * b;
+    auto m = lightness - 0.1055613458f * a - 0.0638541728f * b;
+    auto s = lightness - 0.0894841775f * a - 1.2914855480f * b;
+
+    l = l * l * l;
+    m = m * m * m;
+    s = s * s * s;
+
+    auto red = 4.0767416621f * l - 3.3077115913f * m + 0.2309699292f * s;
+    auto green = -1.2684380046f * l + 2.6097574011f * m - 0.3413193965f * s;
+    auto blue = -0.0041960863f * l - 0.7034186147f * m + 1.7076147010f * s;
+    return Color(linearToSrgb(red), linearToSrgb(green), linearToSrgb(blue), alpha);
+}
+
+static std::optional<float> consumeOklabComponent(CSSTokenStream& input, float maximum)
+{
+    if(consumeIdentIncludingWhitespace(input, "none"))
+        return 0.f;
+    if(auto percent = consumeRawPercent(input, true))
+        return percent.value() * maximum / 100.f;
+    return consumeRawNumber(input, true);
+}
+
+static std::optional<Color> consumeOklab(CSSTokenStream& input)
+{
+    auto lightness = consumeOklabComponent(input, 1.f);
+    auto a = consumeOklabComponent(input, 0.4f);
+    auto b = consumeOklabComponent(input, 0.4f);
+    auto alpha = consumeAlpha(input, false);
+    if(!lightness || !a || !b || !alpha)
+        return std::nullopt;
+    return oklabToColor(*lightness, *a, *b, *alpha);
+}
+
+static std::optional<Color> consumeOklch(CSSTokenStream& input)
+{
+    auto lightness = consumeOklabComponent(input, 1.f);
+    auto chroma = consumeOklabComponent(input, 0.4f);
+    auto hue = consumeHue(input);
+    auto alpha = consumeAlpha(input, false);
+    if(!lightness || !chroma || !hue || !alpha)
+        return std::nullopt;
+    auto radians = degreesToRadians(*hue);
+    auto a = std::max(0.f, *chroma) * std::cos(radians);
+    auto b = std::max(0.f, *chroma) * std::sin(radians);
+    return oklabToColor(*lightness, a, b, *alpha);
+}
+
 static std::optional<Color> consumeColorFunction(CSSTokenStream& input)
 {
     auto name = input->data();
@@ -2429,6 +2487,10 @@ static std::optional<Color> consumeColorFunction(CSSTokenStream& input)
             return consumeHsl(block);
         if(identMatches("hwb", name))
             return consumeHwb(block);
+        if(identMatches("oklab", name))
+            return consumeOklab(block);
+        if(identMatches("oklch", name))
+            return consumeOklch(block);
         return std::nullopt;
     }();
 
