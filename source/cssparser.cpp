@@ -1521,8 +1521,17 @@ RefPtr<CSSValue> CSSParser::consumeNoneOrNormal(CSSTokenStream& input)
     return consumeNormal(input);
 }
 
+static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType type, bool allowNegativeValues);
+
+static int roundCalcToInteger(float value)
+{
+    return clampTo<int>(std::floor(value + 0.5));
+}
+
 static std::optional<int> consumeRawInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
+    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
+        return roundCalcToInteger(value.value());
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || (input->integer() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->integer();
@@ -1546,6 +1555,8 @@ RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool all
 
 RefPtr<CSSValue> CSSParser::consumePositiveInteger(CSSTokenStream& input)
 {
+    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, false))
+        return CSSIntegerValue::create(m_heap, std::max(1, roundCalcToInteger(value.value())));
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || input->integer() < 1)
         return nullptr;
     auto value = input->integer();
@@ -1569,6 +1580,8 @@ RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrNone(CSSTokenStream& input)
 
 static std::optional<float> consumeRawNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
+    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
+        return value;
     if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->number();
@@ -1585,6 +1598,8 @@ RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegat
 
 static std::optional<float> consumeRawPercent(CSSTokenStream& input, bool allowNegativeValues)
 {
+    if(auto value = consumeConstantCalc(input, CSSCalcType::Percent, allowNegativeValues))
+        return value;
     if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->number();
@@ -1797,7 +1812,7 @@ static std::optional<CSSCalcType> combineCalcTypes(CSSCalcType left, CSSCalcType
     return CSSCalcType::LengthPercent;
 }
 
-static std::optional<CSSCalcType> computeCalcType(CSSCalcOperator op, CSSCalcType left, CSSCalcType right)
+static std::optional<CSSCalcType> computeCalcResultType(CSSCalcOperator op, CSSCalcType left, CSSCalcType right)
 {
     switch(op) {
     case CSSCalcOperator::Mul:
@@ -1815,7 +1830,7 @@ static std::optional<CSSCalcType> computeCalcType(CSSCalcOperator op, CSSCalcTyp
     }
 }
 
-static std::optional<CSSCalcType> computeCalcType(const CSSCalcList& values)
+static std::optional<CSSCalcType> computeCalcResultType(const CSSCalcList& values)
 {
     std::vector<CSSCalcType> stack;
     for(const auto& item : values) {
@@ -1828,7 +1843,7 @@ static std::optional<CSSCalcType> computeCalcType(const CSSCalcList& values)
             return std::nullopt;
         auto right = stack.back();
         stack.pop_back();
-        auto type = computeCalcType(item.op, stack.back(), right);
+        auto type = computeCalcResultType(item.op, stack.back(), right);
         if(type == std::nullopt)
             return std::nullopt;
         stack.back() = type.value();
@@ -1839,32 +1854,52 @@ static std::optional<CSSCalcType> computeCalcType(const CSSCalcList& values)
     return stack.back();
 }
 
-RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages)
+static std::optional<CSSCalcType> consumeCalcValues(CSSTokenStream& input, CSSCalcList& values)
 {
     if(input->type() != CSSToken::Type::Function || !isValidCalcFunction(input->data()))
-        return nullptr;
+        return std::nullopt;
     CSSTokenList stack;
-    CSSCalcList values(m_heap);
-    CSSTokenStreamGuard guard(input);
     if(!consumeCalcBlock(input, stack, values)) {
-        return nullptr;
+        return std::nullopt;
     }
 
-    allowUnitlessLengths |= m_context.allowUnitlessLengths();
     while(!stack.empty()) {
         if(stack.back().type() == CSSToken::Type::Delim)
             values.emplace_back(convertCalcDelim(stack.back()));
         stack.pop_back();
     }
 
-    auto resultType = computeCalcType(values);
+    input.consumeWhitespace();
+    return computeCalcResultType(values);
+}
+
+static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType type, bool allowNegativeValues)
+{
+    CSSCalcList values;
+    CSSTokenStreamGuard guard(input);
+    if(consumeCalcValues(input, values) != type)
+        return std::nullopt;
+    auto result = evaluateCalcValues(values, 100.f);
+    if(result == std::nullopt)
+        return std::nullopt;
+    guard.release();
+    if(result.value() < 0.f && !allowNegativeValues)
+        return 0.f;
+    return result;
+}
+
+RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages)
+{
+    CSSCalcList values(m_heap);
+    CSSTokenStreamGuard guard(input);
+    auto resultType = consumeCalcValues(input, values);
     if(resultType == std::nullopt)
         return nullptr;
+    allowUnitlessLengths |= m_context.allowUnitlessLengths();
     if(resultType == CSSCalcType::Number && !allowUnitlessLengths)
         return nullptr;
     if(resultType >= CSSCalcType::Percent && !allowPercentages)
         return nullptr;
-    input.consumeWhitespace();
     guard.release();
     return CSSCalcValue::create(m_heap, resultType.value(), allowNegativeValues, std::move(values));
 }

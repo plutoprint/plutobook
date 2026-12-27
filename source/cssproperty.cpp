@@ -998,11 +998,11 @@ static float evaluateCalcOperator(CSSCalcOperator op, float left, float right)
     return 0.f;
 }
 
-std::optional<float> CSSCalcValue::evaluate(float maximum, const CSSLengthResolver* resolver) const
+std::optional<float> evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver)
 {
     std::vector<float> stack;
-    stack.reserve(m_values.size());
-    for(const auto& item : m_values) {
+    stack.reserve(values.size());
+    for(const auto& item : values) {
         if(item.op == CSSCalcOperator::None) {
             stack.push_back(evaluateCalcItem(item, maximum, resolver));
         } else {
@@ -1015,10 +1015,16 @@ std::optional<float> CSSCalcValue::evaluate(float maximum, const CSSLengthResolv
 
     assert(stack.size() == 1);
     auto result = stack.back();
-    if(!std::isfinite(result))
-        return std::nullopt;
-    if(!m_allowNegativeValues)
-        return std::max(0.f, result);
+    if(std::isfinite(result))
+        return result;
+    return std::nullopt;
+}
+
+std::optional<float> CSSCalcValue::evaluate(float maximum, const CSSLengthResolver* resolver) const
+{
+    auto result = evaluateCalcValues(m_values, maximum, resolver);
+    if(result && !m_allowNegativeValues)
+        return std::max(0.f, result.value());
     return result;
 }
 

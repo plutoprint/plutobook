@@ -1043,6 +1043,8 @@ struct CSSCalc {
 
 using CSSCalcList = std::pmr::vector<CSSCalc>;
 
+std::optional<float> evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver = nullptr);
+
 class CSSCalcValue final : public CSSValue {
 public:
     static RefPtr<CSSCalcValue> create(Heap* heap, CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values);
