@@ -1646,16 +1646,16 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
     while(!block.empty()) {
         const auto& token = *block;
         if(token.type() == CSSToken::Type::Number) {
-            values.emplace_back(token.number());
+            values.emplace_back(CSSCalcType::Number, token.number());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Percentage) {
-            values.emplace_back(0.f, CSSLengthUnits::Pixels, token.number());
+            values.emplace_back(CSSCalcType::Percent, token.number());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Dimension) {
             auto unitType = matchUnitType(token.data());
             if(unitType == std::nullopt)
                 return false;
-            values.emplace_back(token.number(), unitType.value());
+            values.emplace_back(CSSCalcType::Length, token.number(), unitType.value());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Delim) {
             auto token_op = convertCalcDelim(token);
@@ -1741,53 +1741,55 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
     return true;
 }
 
-static bool isValidCalcExpression(const CSSCalcList& values, bool allowUnitlessLengths, bool allowPercentages)
+static std::optional<CSSCalcType> combineCalcTypes(CSSCalcType left, CSSCalcType right)
 {
-    std::vector<CalcType> stack;
+    if(left == right)
+        return left;
+    if(left == CSSCalcType::Number || right == CSSCalcType::Number)
+        return std::nullopt;
+    return CSSCalcType::LengthPercent;
+}
+
+static std::optional<CSSCalcType> computeCalcType(CSSCalcOperator op, CSSCalcType left, CSSCalcType right)
+{
+    switch(op) {
+    case CSSCalcOperator::Mul:
+        if(left == CSSCalcType::Number)
+            return right;
+        if(right == CSSCalcType::Number)
+            return left;
+        return std::nullopt;
+    case CSSCalcOperator::Div:
+        if(right == CSSCalcType::Number)
+            return left;
+        return std::nullopt;
+    default:
+        return combineCalcTypes(left, right);
+    }
+}
+
+static std::optional<CSSCalcType> computeCalcType(const CSSCalcList& values)
+{
+    std::vector<CSSCalcType> stack;
     for(const auto& item : values) {
         if(item.op == CSSCalcOperator::None) {
-            stack.push_back(item.type());
-        } else {
-            if(stack.size() < 2)
-                return false;
-            auto right = stack.back();
-            stack.pop_back();
-            auto left = stack.back();
-            stack.pop_back();
-            switch(item.op) {
-            case CSSCalcOperator::Add:
-            case CSSCalcOperator::Sub:
-                if((left == CalcType::Number) != (right == CalcType::Number))
-                    return false;
-                stack.push_back(std::max(left, right));
-                break;
-            case CSSCalcOperator::Min:
-            case CSSCalcOperator::Max:
-                if(left != right || left == CalcType::Percent)
-                    return false;
-                stack.push_back(left);
-                break;
-            case CSSCalcOperator::Mul:
-                if(left != CalcType::Number && right != CalcType::Number)
-                    return false;
-                stack.push_back(std::max(left, right));
-                break;
-            case CSSCalcOperator::Div:
-                if(right != CalcType::Number)
-                    return false;
-                stack.push_back(left);
-                break;
-            default:
-                assert(false);
-            }
+            stack.push_back(item.type);
+            continue;
         }
+
+        if(stack.size() < 2)
+            return std::nullopt;
+        auto right = stack.back();
+        stack.pop_back();
+        auto type = computeCalcType(item.op, stack.back(), right);
+        if(type == std::nullopt)
+            return std::nullopt;
+        stack.back() = type.value();
     }
 
     if(stack.size() != 1)
-        return false;
-    if(stack.back() == CalcType::Number)
-        return allowUnitlessLengths;
-    return allowPercentages || stack.back() == CalcType::Length;
+        return std::nullopt;
+    return stack.back();
 }
 
 RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages)
@@ -1808,11 +1810,16 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativ
         stack.pop_back();
     }
 
-    if(!isValidCalcExpression(values, allowUnitlessLengths, allowPercentages))
+    auto resultType = computeCalcType(values);
+    if(resultType == std::nullopt)
+        return nullptr;
+    if(resultType == CSSCalcType::Number && !allowUnitlessLengths)
+        return nullptr;
+    if(resultType >= CSSCalcType::Percent && !allowPercentages)
         return nullptr;
     input.consumeWhitespace();
     guard.release();
-    return CSSCalcValue::create(m_heap, allowNegativeValues, allowUnitlessLengths, std::move(values));
+    return CSSCalcValue::create(m_heap, resultType.value(), allowNegativeValues, std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)

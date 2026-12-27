@@ -13,6 +13,8 @@
 #include "imageresource.h"
 #include "stringutils.h"
 
+#include <cmath>
+
 namespace plutobook {
 
 constexpr bool isCustomPropertyName(std::string_view name)
@@ -787,9 +789,7 @@ float CSSLengthResolver::resolveLength(const CSSValue& value) const
 {
     if(is<CSSLengthValue>(value))
         return resolveLength(to<CSSLengthValue>(value));
-    if(auto result = to<CSSCalcValue>(value).resolve(*this))
-        return result->value;
-    return 0.f;
+    return to<CSSCalcValue>(value).evaluate(0.f, this).value_or(0.f);
 }
 
 float CSSLengthResolver::resolveLength(const CSSLengthValue& length) const
@@ -957,62 +957,68 @@ float CSSLengthResolver::viewportMax() const
     return std::max(m_document->viewportWidth(), m_document->viewportHeight());
 }
 
-std::optional<CSSCalc> CSSCalcValue::resolve(const CSSLengthResolver& resolver) const
+static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengthResolver* resolver)
 {
-    std::vector<CSSCalc> stack;
+    switch(item.type) {
+    case CSSCalcType::Number:
+        return item.value;
+    case CSSCalcType::Length:
+        if(resolver)
+            return resolver->resolveLength(item.value, item.units);
+        assert(item.units == CSSLengthUnits::Pixels);
+        return item.value;
+    case CSSCalcType::Percent:
+        return item.value * maximum / 100.f;
+    case CSSCalcType::LengthPercent:
+        assert(false);
+    }
+
+    return 0.f;
+}
+
+static float evaluateCalcOperator(CSSCalcOperator op, float left, float right)
+{
+    switch(op) {
+    case CSSCalcOperator::Add:
+        return left + right;
+    case CSSCalcOperator::Sub:
+        return left - right;
+    case CSSCalcOperator::Mul:
+        return left * right;
+    case CSSCalcOperator::Div:
+        return left / right;
+    case CSSCalcOperator::Min:
+        return std::min(left, right);
+    case CSSCalcOperator::Max:
+        return std::max(left, right);
+    case CSSCalcOperator::None:
+        assert(false);
+    }
+
+    return 0.f;
+}
+
+std::optional<float> CSSCalcValue::evaluate(float maximum, const CSSLengthResolver* resolver) const
+{
+    std::vector<float> stack;
+    stack.reserve(m_values.size());
     for(const auto& item : m_values) {
         if(item.op == CSSCalcOperator::None) {
-            if(item.units == CSSLengthUnits::None) {
-                stack.push_back(item);
-            } else {
-                auto value = resolver.resolveLength(item.value, item.units);
-                stack.emplace_back(value, CSSLengthUnits::Pixels, item.percent);
-            }
+            stack.push_back(evaluateCalcItem(item, maximum, resolver));
         } else {
             assert(stack.size() >= 2);
             auto right = stack.back();
             stack.pop_back();
-            auto left = stack.back();
-            stack.pop_back();
-
-            switch(item.op) {
-            case CSSCalcOperator::Add:
-                assert(right.units == left.units);
-                stack.emplace_back(left.value + right.value, right.units, left.percent + right.percent);
-                break;
-            case CSSCalcOperator::Sub:
-                assert(right.units == left.units);
-                stack.emplace_back(left.value - right.value, right.units, left.percent - right.percent);
-                break;
-            case CSSCalcOperator::Mul:
-                assert(right.units == CSSLengthUnits::None || left.units == CSSLengthUnits::None);
-                stack.emplace_back(left.value * right.value, std::max(left.units, right.units), left.percent * right.value + left.value * right.percent);
-                break;
-            case CSSCalcOperator::Div:
-                assert(right.units == CSSLengthUnits::None);
-                if(right.value == 0)
-                    return std::nullopt;
-                stack.emplace_back(left.value / right.value, left.units, left.percent / right.value);
-                break;
-            case CSSCalcOperator::Min:
-                assert(right.units == left.units);
-                stack.emplace_back(std::min(left.value, right.value), right.units);
-                break;
-            case CSSCalcOperator::Max:
-                assert(right.units == left.units);
-                stack.emplace_back(std::max(left.value, right.value), right.units);
-                break;
-            default:
-                assert(false);
-            }
+            stack.back() = evaluateCalcOperator(item.op, stack.back(), right);
         }
     }
 
     assert(stack.size() == 1);
     auto result = stack.back();
-    if(result.percent == 0 && !m_allowNegativeValues)
-        result.value = std::max(0.f, result.value);
-    assert(m_allowUnitlessLengths || result.units != CSSLengthUnits::None);
+    if(!std::isfinite(result))
+        return std::nullopt;
+    if(!m_allowNegativeValues)
+        return std::max(0.f, result);
     return result;
 }
 

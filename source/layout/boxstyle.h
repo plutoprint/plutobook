@@ -353,6 +353,8 @@ private:
     HeapString m_uri;
 };
 
+class CSSCalcValue;
+
 class Length {
 public:
     enum class Type : uint8_t {
@@ -362,15 +364,14 @@ public:
         MaxContent,
         FitContent,
         Percent,
+        Calc,
         Fixed
     };
 
     Length() = default;
     explicit Length(float value) : Length(Type::Fixed, value) {}
     Length(Type type, float value = 0.f) : m_type(type), m_value(value) {}
-    Length(float percent, float addend, bool allowNegativeValues)
-        : m_type(Type::Percent), m_allowNegativeValues(allowNegativeValues), m_value(percent), m_addend(addend)
-    {}
+    explicit Length(const CSSCalcValue& calc) : m_type(Type::Calc), m_calc(&calc) {}
 
     bool isNone() const { return m_type == Type::None; }
     bool isAuto() const { return m_type == Type::Auto; }
@@ -379,15 +380,13 @@ public:
     bool isFitContent() const { return m_type == Type::FitContent; }
     bool isIntrinsic() const { return isMinContent() || isMaxContent() || isFitContent(); }
     bool isFixed() const { return m_type == Type::Fixed; }
-    bool isPercent() const { return m_type == Type::Percent; }
+    bool isCalc() const { return m_type == Type::Calc; }
+    bool isPercent() const { return m_type == Type::Percent || isCalc(); }
     bool isSpecified() const { return isFixed() || isPercent(); }
-    bool isZero() const { return m_value == 0; }
+    bool isZero() const { return m_value == 0 && !isCalc(); }
 
     Type type() const { return m_type; }
     float value() const { return m_value; }
-    float addend() const { return m_addend; }
-
-    bool hasAddend() const { return m_addend != 0; }
 
     static const Length None;
     static const Length Auto;
@@ -401,18 +400,12 @@ public:
     float calcMin(float maximum) const;
 
 private:
-    float calcPercent(float maximum) const;
-    Type m_type{Type::Auto};
-    bool m_allowNegativeValues{true};
-    float m_value{0.f};
-    float m_addend{0.f};
-};
+    float evaluateCalc(float maximum) const;
 
-inline float Length::calcPercent(float maximum) const
-{
-    auto result = m_value * maximum / 100.f + m_addend;
-    return m_allowNegativeValues ? result : std::max(0.f, result);
-}
+    Type m_type{Type::Auto};
+    float m_value{0.f};
+    const CSSCalcValue* m_calc{nullptr};
+};
 
 inline float Length::calc(float maximum) const
 {
@@ -420,7 +413,9 @@ inline float Length::calc(float maximum) const
     case Type::Fixed:
         return m_value;
     case Type::Percent:
-        return calcPercent(maximum);
+        return m_value * maximum / 100.f;
+    case Type::Calc:
+        return evaluateCalc(maximum);
     default:
         return maximum;
     }
@@ -428,14 +423,9 @@ inline float Length::calc(float maximum) const
 
 inline float Length::calcMin(float maximum) const
 {
-    switch(m_type) {
-    case Type::Fixed:
-        return m_value;
-    case Type::Percent:
-        return calcPercent(maximum);
-    default:
-        return 0;
-    }
+    if(isSpecified())
+        return calc(maximum);
+    return 0.f;
 }
 
 using LengthList = std::vector<Length>;
@@ -988,6 +978,7 @@ public:
 
     RefPtr<CSSValue> resolveLength(const RefPtr<CSSValue>& value) const;
     RefPtr<CSSValue> resolveCalc(const RefPtr<CSSValue>& value) const;
+    RefPtr<CSSValue> resolveCalcs(const RefPtr<CSSValue>& value) const;
 
     float convertLengthValue(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;

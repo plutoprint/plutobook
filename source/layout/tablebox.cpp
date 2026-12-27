@@ -1558,7 +1558,7 @@ void TableSectionBox::build()
         auto rowStyleHeight = rowBox->style()->height();
         if(rowStyleHeight.isFixed()) {
             rowBox->setMaxFixedHeight(rowStyleHeight.value());
-        } else if(rowStyleHeight.isPercent() && !rowStyleHeight.hasAddend()) {
+        } else if(rowStyleHeight.isPercent() && !rowStyleHeight.isCalc()) {
             rowBox->setMaxPercentHeight(rowStyleHeight.value());
         } else {
             rowBox->setMaxFixedHeight(0.f);
@@ -1599,7 +1599,7 @@ void TableSectionBox::build()
                 auto cellStyleHeight = cellBox->style()->height();
                 if(cellStyleHeight.isFixed()) {
                     rowBox->setMaxFixedHeight(std::max(rowBox->maxFixedHeight(), cellStyleHeight.value()));
-                } else if(cellStyleHeight.isPercent() && !cellStyleHeight.hasAddend()) {
+                } else if(cellStyleHeight.isPercent() && !cellStyleHeight.isCalc()) {
                     rowBox->setMaxPercentHeight(std::max(rowBox->maxPercentHeight(), cellStyleHeight.value()));
                 }
             }
@@ -1867,7 +1867,7 @@ TableColumnBox::TableColumnBox(Node* node, const RefPtr<BoxStyle>& style)
 Length TableColumnBox::columnStyleWidth() const
 {
     auto widthLength = style()->width();
-    if(!widthLength.isSpecified() || widthLength.hasAddend() || (widthLength.isPercent() && widthLength.isZero()))
+    if(!widthLength.isSpecified() || widthLength.isCalc() || (widthLength.isPercent() && widthLength.isZero()))
         return Length::Auto;
     auto minWidthLength = style()->minWidth();
     if(widthLength.isFixed() && minWidthLength.isFixed())
@@ -2278,7 +2278,7 @@ float TableCellBox::heightForRowSizing() const
 Length TableCellBox::cellStyleWidth() const
 {
     auto widthLength = style()->width();
-    if(!widthLength.isSpecified() || widthLength.hasAddend())
+    if(!widthLength.isSpecified() || widthLength.isCalc())
         return Length::Auto;
     auto maxWidthLength = style()->maxWidth();
     if(widthLength.isFixed() && maxWidthLength.isFixed())
