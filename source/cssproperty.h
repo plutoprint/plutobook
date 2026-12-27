@@ -1454,7 +1454,10 @@ inline RefPtr<CSSListValue> CSSListValue::create(Heap* heap, CSSValueList values
 
 template<>
 struct is_a<CSSListValue> {
-    static bool check(const CSSValue& value) { return value.type() == CSSValueType::List; }
+    static bool check(const CSSValue& value) {
+        return value.type() == CSSValueType::List
+            || value.type() == CSSValueType::Function;
+    }
 };
 
 enum class CSSFunctionID {
