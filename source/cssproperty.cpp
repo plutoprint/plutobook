@@ -961,6 +961,7 @@ static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengt
 {
     switch(item.type) {
     case CSSCalcType::Number:
+    case CSSCalcType::Angle:
         return item.value;
     case CSSCalcType::Length:
         if(resolver)

@@ -1621,10 +1621,8 @@ RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool a
     return consumePercent(input, allowNegativeValues);
 }
 
-static std::optional<float> consumeRawAngle(CSSTokenStream& input)
+static std::optional<double> matchAngleUnit(std::string_view name)
 {
-    if(input->type() != CSSToken::Type::Dimension)
-        return std::nullopt;
     static constexpr CSSIdentEntry<double> table[] = {
         {"deg", 1.0},
         {"rad", 180.0 / std::numbers::pi},
@@ -1632,7 +1630,16 @@ static std::optional<float> consumeRawAngle(CSSTokenStream& input)
         {"turn", 360.0}
     };
 
-    auto factor = matchIdent(table, input->data());
+    return matchIdent(table, name);
+}
+
+static std::optional<float> consumeRawAngle(CSSTokenStream& input)
+{
+    if(auto value = consumeConstantCalc(input, CSSCalcType::Angle, true))
+        return value;
+    if(input->type() != CSSToken::Type::Dimension)
+        return std::nullopt;
+    auto factor = matchAngleUnit(input->data());
     if(factor == std::nullopt)
         return std::nullopt;
     auto value = input->number() * factor.value();
@@ -1714,10 +1721,14 @@ static bool consumeCalcBlock(CSSTokenStream& input, CSSTokenList& stack, CSSCalc
             values.emplace_back(CSSCalcType::Percent, token.number());
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Dimension) {
-            auto unitType = matchUnitType(token.data());
-            if(unitType == std::nullopt)
+            if(auto unitType = matchUnitType(token.data())) {
+                values.emplace_back(CSSCalcType::Length, token.number(), unitType.value());
+            } else if(auto factor = matchAngleUnit(token.data())) {
+                values.emplace_back(CSSCalcType::Angle, token.number() * factor.value());
+            } else {
                 return false;
-            values.emplace_back(CSSCalcType::Length, token.number(), unitType.value());
+            }
+
             block.consumeIncludingWhitespace();
         } else if(token.type() == CSSToken::Type::Delim) {
             auto token_op = convertCalcDelim(token);
@@ -1807,7 +1818,7 @@ static std::optional<CSSCalcType> combineCalcTypes(CSSCalcType left, CSSCalcType
 {
     if(left == right)
         return left;
-    if(left == CSSCalcType::Number || right == CSSCalcType::Number)
+    if(left <= CSSCalcType::Angle || right <= CSSCalcType::Angle)
         return std::nullopt;
     return CSSCalcType::LengthPercent;
 }
@@ -1893,7 +1904,7 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativ
     CSSCalcList values(m_heap);
     CSSTokenStreamGuard guard(input);
     auto resultType = consumeCalcValues(input, values);
-    if(resultType == std::nullopt)
+    if(resultType == std::nullopt || resultType == CSSCalcType::Angle)
         return nullptr;
     allowUnitlessLengths |= m_context.allowUnitlessLengths();
     if(resultType == CSSCalcType::Number && !allowUnitlessLengths)

@@ -1024,6 +1024,7 @@ enum class CSSCalcOperator : uint8_t {
 
 enum class CSSCalcType : uint8_t {
     Number,
+    Angle,
     Length,
     Percent,
     LengthPercent
