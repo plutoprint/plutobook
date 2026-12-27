@@ -503,50 +503,12 @@ RefPtr<Image> BoxStyle::listStyleImage() const
     return convertImageOrNone(*value);
 }
 
-RefPtr<Image> BoxStyle::backgroundImage() const
-{
-    auto value = get(CSSPropertyID::BackgroundImage);
-    if(value == nullptr)
-        return nullptr;
-    return convertImageOrNone(*value);
-}
-
 Color BoxStyle::backgroundColor() const
 {
     auto value = get(CSSPropertyID::BackgroundColor);
     if(value == nullptr)
         return Color::Transparent;
     return convertColor(*value);
-}
-
-BackgroundSize BoxStyle::backgroundSize() const
-{
-    auto value = get(CSSPropertyID::BackgroundSize);
-    if(value == nullptr)
-        return BackgroundSize(Length::Auto, Length::Auto);
-    if(auto ident = to<CSSIdentValue>(value)) {
-        switch(ident->value()) {
-        case CSSValueID::Contain:
-            return BackgroundSize::Type::Contain;
-        case CSSValueID::Cover:
-            return BackgroundSize::Type::Cover;
-        default:
-            assert(false);
-        }
-    }
-
-    const auto& pair = to<CSSPairValue>(*value);
-    auto width = convertLengthOrPercentOrAuto(*pair.first());
-    auto height = convertLengthOrPercentOrAuto(*pair.second());
-    return BackgroundSize(width, height);
-}
-
-LengthPoint BoxStyle::backgroundPosition() const
-{
-    auto value = get(CSSPropertyID::BackgroundPosition);
-    if(value == nullptr)
-        return LengthPoint(Length::ZeroFixed);
-    return convertPositionCoordinate(*value);
 }
 
 LengthPoint BoxStyle::objectPosition() const
@@ -1165,7 +1127,21 @@ bool BoxStyle::hasStroke() const
 
 bool BoxStyle::hasBackground() const
 {
-    return backgroundColor().isVisible() || backgroundImage();
+    return backgroundColor().isVisible() || hasBackgroundImage();
+}
+
+bool BoxStyle::hasBackgroundImage() const
+{
+    auto images = to<CSSListValue>(get(CSSPropertyID::BackgroundImage));
+    if(images == nullptr)
+        return false;
+    for(const auto& image : *images) {
+        if(!is<CSSInitialValue>(*image) && convertImageOrNone(*image)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 bool BoxStyle::hasColumns() const
@@ -1293,18 +1269,6 @@ bool BoxStyle::apply(CSSPropertyID id, const CSSValue& value)
         break;
     case CSSPropertyID::ListStylePosition:
         m_listStylePosition = convertListStylePosition(value);
-        break;
-    case CSSPropertyID::BackgroundRepeat:
-        m_backgroundRepeat = convertBackgroundRepeat(value);
-        break;
-    case CSSPropertyID::BackgroundOrigin:
-        m_backgroundOrigin = convertBackgroundBox(value);
-        break;
-    case CSSPropertyID::BackgroundClip:
-        m_backgroundClip = convertBackgroundBox(value);
-        break;
-    case CSSPropertyID::BackgroundAttachment:
-        m_backgroundAttachment = convertBackgroundAttachment(value);
         break;
     case CSSPropertyID::ObjectFit:
         m_objectFit = convertObjectFit(value);
@@ -1477,18 +1441,6 @@ void BoxStyle::reset(CSSPropertyID id)
         break;
     case CSSPropertyID::ListStylePosition:
         m_listStylePosition = ListStylePosition::Outside;
-        break;
-    case CSSPropertyID::BackgroundRepeat:
-        m_backgroundRepeat = BackgroundRepeat::Repeat;
-        break;
-    case CSSPropertyID::BackgroundOrigin:
-        m_backgroundOrigin = BackgroundBox::PaddingBox;
-        break;
-    case CSSPropertyID::BackgroundClip:
-        m_backgroundClip = BackgroundBox::BorderBox;
-        break;
-    case CSSPropertyID::BackgroundAttachment:
-        m_backgroundAttachment = BackgroundAttachment::Scroll;
         break;
     case CSSPropertyID::ObjectFit:
         m_objectFit = ObjectFit::Fill;
@@ -1663,18 +1615,6 @@ void BoxStyle::inherit(CSSPropertyID id)
         break;
     case CSSPropertyID::ListStylePosition:
         m_listStylePosition = m_parentStyle->listStylePosition();
-        break;
-    case CSSPropertyID::BackgroundRepeat:
-        m_backgroundRepeat = m_parentStyle->backgroundRepeat();
-        break;
-    case CSSPropertyID::BackgroundOrigin:
-        m_backgroundOrigin = m_parentStyle->backgroundOrigin();
-        break;
-    case CSSPropertyID::BackgroundClip:
-        m_backgroundClip = m_parentStyle->backgroundClip();
-        break;
-    case CSSPropertyID::BackgroundAttachment:
-        m_backgroundAttachment = m_parentStyle->backgroundAttachment();
         break;
     case CSSPropertyID::ObjectFit:
         m_objectFit = m_parentStyle->objectFit();
@@ -2357,6 +2297,18 @@ LengthSize BoxStyle::convertBorderRadius(const CSSValue& value) const
     return LengthSize(horizontal, vertical);
 }
 
+BackgroundSize BoxStyle::convertBackgroundSize(const CSSValue& value) const
+{
+    if(value.id() == CSSValueID::Contain)
+        return BackgroundSize::Type::Contain;
+    if(value.id() == CSSValueID::Cover)
+        return BackgroundSize::Type::Cover;
+    const auto& pair = to<CSSPairValue>(value);
+    auto width = convertLengthOrPercentOrAuto(*pair.first());
+    auto height = convertLengthOrPercentOrAuto(*pair.second());
+    return BackgroundSize(width, height);
+}
+
 Color BoxStyle::convertColor(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::CurrentColor)
@@ -2679,23 +2631,6 @@ BackgroundBox BoxStyle::convertBackgroundBox(const CSSValue& value)
     }
 
     return BackgroundBox::BorderBox;
-}
-
-BackgroundAttachment BoxStyle::convertBackgroundAttachment(const CSSValue& value)
-{
-    const auto& ident = to<CSSIdentValue>(value);
-    switch(ident.value()) {
-    case CSSValueID::Scroll:
-        return BackgroundAttachment::Scroll;
-    case CSSValueID::Fixed:
-        return BackgroundAttachment::Fixed;
-    case CSSValueID::Local:
-        return BackgroundAttachment::Local;
-    default:
-        assert(false);
-    }
-
-    return BackgroundAttachment::Scroll;
 }
 
 ObjectFit BoxStyle::convertObjectFit(const CSSValue& value)

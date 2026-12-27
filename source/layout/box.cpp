@@ -13,8 +13,8 @@
 #include "tablebox.h"
 #include "linebox.h"
 #include "borderpainter.h"
+#include "backgroundpainter.h"
 #include "graphicscontext.h"
-#include "imageresource.h"
 #include "document.h"
 
 #include <cmath>
@@ -464,164 +464,9 @@ void BoxModel::addChild(Box* newChild)
     newTable->addChild(newChild);
 }
 
-static Size computeBackgroundImageTileSize(const RefPtr<Image>& backgroundImage, const BackgroundSize& backgroundSize, const Size& positioningAreaSize)
-{
-    float intrinsicWidth = 0;
-    float intrinsicHeight = 0;
-    float intrinsicRatio = 0;
-    backgroundImage->computeIntrinsicDimensions(intrinsicWidth, intrinsicHeight, intrinsicRatio);
-
-    auto concreteSize = computeConcreteObjectSize(intrinsicWidth, intrinsicHeight, intrinsicRatio, positioningAreaSize);
-    if(backgroundSize.type() == BackgroundSize::Type::Contain || backgroundSize.type() == BackgroundSize::Type::Cover) {
-        if(intrinsicRatio <= 0)
-            return positioningAreaSize;
-        if(concreteSize.isEmpty())
-            return Size(0, 0);
-        auto xScale = positioningAreaSize.w / concreteSize.w;
-        auto yScale = positioningAreaSize.h / concreteSize.h;
-        auto scale = backgroundSize.type() == BackgroundSize::Type::Contain ? std::min(xScale, yScale) : std::max(xScale, yScale);
-        return Size(concreteSize.w * scale, concreteSize.h * scale);
-    }
-
-    assert(backgroundSize.type() == BackgroundSize::Type::Length);
-    const auto& widthLength = backgroundSize.width();
-    const auto& heightLength = backgroundSize.height();
-
-    auto tileWidth = positioningAreaSize.w;
-    auto tileHeight = positioningAreaSize.h;
-    if(widthLength.isFixed()) {
-        tileWidth = widthLength.value();
-    } else if(widthLength.isPercent()) {
-        tileWidth = widthLength.calc(positioningAreaSize.w);
-    }
-
-    if(heightLength.isFixed()) {
-        tileHeight = heightLength.value();
-    } else if(heightLength.isPercent()) {
-        tileHeight = heightLength.calc(positioningAreaSize.h);
-    }
-
-    if(widthLength.isAuto() && !heightLength.isAuto()) {
-        if(intrinsicRatio > 0)
-            return Size(tileHeight * intrinsicRatio, tileHeight);
-        if(intrinsicWidth > 0)
-            return Size(intrinsicWidth, tileHeight);
-        return Size(tileWidth, tileHeight);
-    }
-
-    if(!widthLength.isAuto() && heightLength.isAuto()) {
-        if(intrinsicRatio > 0)
-            return Size(tileWidth, tileWidth / intrinsicRatio);
-        if(intrinsicHeight > 0)
-            return Size(tileWidth, intrinsicHeight);
-        return Size(tileWidth, tileHeight);
-    }
-
-    if(widthLength.isAuto() && heightLength.isAuto())
-        return concreteSize;
-    return Size(tileWidth, tileHeight);
-}
-
-void BoxModel::paintBackgroundImage(const PaintInfo& info, const Rect& borderRect, const BoxStyle* backgroundStyle, const RefPtr<Image>& backgroundImage) const
-{
-    Rect positioningArea(0, 0, borderRect.w, borderRect.h);
-    auto backgroundOrigin = backgroundStyle->backgroundOrigin();
-    if(backgroundOrigin == BackgroundBox::PaddingBox || backgroundOrigin == BackgroundBox::ContentBox) {
-        auto topWidth = borderTop();
-        auto rightWidth = borderRight();
-        auto bottomWidth = borderBottom();
-        auto leftWidth = borderLeft();
-        if(backgroundOrigin == BackgroundBox::ContentBox) {
-            topWidth += paddingTop();
-            rightWidth += paddingRight();
-            bottomWidth += paddingBottom();
-            leftWidth += paddingLeft();
-        }
-
-        positioningArea.shrink(topWidth, rightWidth, bottomWidth, leftWidth);
-    }
-
-    auto tileSize = computeBackgroundImageTileSize(backgroundImage, backgroundStyle->backgroundSize(), positioningArea.size());
-    if(tileSize.isEmpty())
-        return;
-    auto backgroundPosition = backgroundStyle->backgroundPosition();
-    const Point positionOffset = {
-        backgroundPosition.x().calcMin(positioningArea.w - tileSize.w),
-        backgroundPosition.y().calcMin(positioningArea.h - tileSize.h)
-    };
-
-    Rect tileRect(tileSize);
-    Rect destRect(borderRect);
-
-    auto backgroundRepeat = backgroundStyle->backgroundRepeat();
-    if(backgroundRepeat == BackgroundRepeat::Repeat || backgroundRepeat == BackgroundRepeat::RepeatX) {
-        tileRect.x = tileRect.w - std::fmod(positionOffset.x + positioningArea.x, tileRect.w);
-    } else {
-        destRect.x += std::max(0.f, positionOffset.x + positioningArea.x);
-        tileRect.x = -std::min(0.f, positionOffset.x + positioningArea.x);
-        destRect.w = tileRect.w - tileRect.x;
-    }
-
-    if(backgroundRepeat == BackgroundRepeat::Repeat || backgroundRepeat == BackgroundRepeat::RepeatY) {
-        tileRect.y = tileRect.h - std::fmod(positionOffset.y + positioningArea.y, tileRect.h);
-    } else {
-        destRect.y += std::max(0.f, positionOffset.y + positioningArea.y);
-        tileRect.y = -std::min(0.f, positionOffset.y + positioningArea.y);
-        destRect.h = tileRect.h - tileRect.y;
-    }
-
-    if(destRect.isEmpty())
-        return;
-    destRect.intersect(borderRect);
-    if(info.shouldPaintRect(destRect)) {
-        backgroundImage->setContainerSize(tileRect.size());
-        backgroundImage->drawTiled(*info, destRect, tileRect);
-    }
-}
-
 void BoxModel::paintBackgroundStyle(const PaintInfo& info, const Rect& borderRect, const BoxStyle* backgroundStyle, bool includeLeftEdge, bool includeRightEdge) const
 {
-    auto backgroundColor = backgroundStyle->backgroundColor();
-    auto backgroundImage = backgroundStyle->backgroundImage();
-    if(backgroundImage == nullptr && !backgroundColor.alpha())
-        return;
-    auto clipRect = style()->getBorderRoundedRect(borderRect, includeLeftEdge, includeRightEdge);
-    auto backgroundClip = backgroundStyle->backgroundClip();
-    if(backgroundClip == BackgroundBox::PaddingBox || backgroundClip == BackgroundBox::ContentBox) {
-        auto topWidth = borderTop();
-        auto rightWidth = borderRight();
-        auto bottomWidth = borderBottom();
-        auto leftWidth = borderLeft();
-        if(backgroundClip == BackgroundBox::ContentBox) {
-            topWidth += paddingTop();
-            rightWidth += paddingRight();
-            bottomWidth += paddingBottom();
-            leftWidth += paddingLeft();
-        }
-
-        if(!includeLeftEdge)
-            leftWidth = 0.f;
-        if(!includeRightEdge)
-            rightWidth = 0.f;
-        clipRect.shrink(topWidth, rightWidth, bottomWidth, leftWidth);
-    }
-
-    if(!info.shouldPaintRect(clipRect.rect()))
-        return;
-    auto clipping = backgroundClip == BackgroundBox::PaddingBox || backgroundClip == BackgroundBox::ContentBox || clipRect.isRounded();
-    if(clipping) {
-        info->save();
-        info->clipRoundedRect(clipRect);
-    }
-
-    info->fillRect(borderRect, backgroundColor);
-    if(backgroundImage) {
-        paintBackgroundImage(info, borderRect, backgroundStyle, backgroundImage);
-    }
-
-    if(clipping) {
-        info->restore();
-    }
+    BackgroundPainter(backgroundStyle).paint(info, borderRect, this, includeLeftEdge, includeRightEdge);
 }
 
 void BoxModel::paintBackground(const PaintInfo& info, const Rect& borderRect, bool includeLeftEdge, bool includeRightEdge) const

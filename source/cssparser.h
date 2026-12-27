@@ -157,6 +157,8 @@ private:
     RefPtr<CSSValue> consumePositionComponent(CSSTokenStream& input);
     RefPtr<CSSValue> consumePositionCoordinate(CSSTokenStream& input);
     RefPtr<CSSValue> consumeBackgroundSize(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeBackgroundLayer(CSSTokenStream& input, CSSPropertyID id);
+    RefPtr<CSSValue> consumeBackgroundLayers(CSSTokenStream& input, CSSPropertyID id);
     RefPtr<CSSValue> consumeAngle(CSSTokenStream& input);
     RefPtr<CSSValue> consumeTransformValue(CSSTokenStream& input);
     RefPtr<CSSValue> consumeTransform(CSSTokenStream& input);

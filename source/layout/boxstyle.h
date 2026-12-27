@@ -126,12 +126,6 @@ enum class BackgroundBox : uint8_t {
     ContentBox
 };
 
-enum class BackgroundAttachment : uint8_t {
-    Scroll,
-    Fixed,
-    Local
-};
-
 enum class TextOrientation : uint8_t {
     Mixed,
     Upright
@@ -776,14 +770,7 @@ public:
     ListStylePosition listStylePosition() const { return m_listStylePosition; }
     RefPtr<Image> listStyleImage() const;
 
-    RefPtr<Image> backgroundImage() const;
     Color backgroundColor() const;
-    BackgroundRepeat backgroundRepeat() const { return m_backgroundRepeat; }
-    BackgroundBox backgroundOrigin() const { return m_backgroundOrigin; }
-    BackgroundBox backgroundClip() const { return m_backgroundClip; }
-    BackgroundAttachment backgroundAttachment() const { return m_backgroundAttachment; }
-    BackgroundSize backgroundSize() const;
-    LengthPoint backgroundPosition() const;
 
     ObjectFit objectFit() const { return m_objectFit; }
     LengthPoint objectPosition() const;
@@ -955,6 +942,7 @@ public:
     bool hasContent() const;
     bool hasStroke() const;
     bool hasBackground() const;
+    bool hasBackgroundImage() const;
     bool hasColumns() const;
 
     bool hasOpacity() const { return opacity() < 1.0f; }
@@ -993,6 +981,7 @@ public:
     LineHeight convertLineHeight(const CSSValue& value) const;
     Length convertPositionComponent(const CSSValue& value, CSSValueID min, CSSValueID max) const;
     LengthPoint convertPositionCoordinate(const CSSValue& value) const;
+    BackgroundSize convertBackgroundSize(const CSSValue& value) const;
     LengthSize convertBorderRadius(const CSSValue& value) const;
     Color convertColor(const CSSValue& value) const;
     SVGPaint convertPaint(const CSSValue& value) const;
@@ -1011,7 +1000,6 @@ public:
     static ListStylePosition convertListStylePosition(const CSSValue& value);
     static BackgroundRepeat convertBackgroundRepeat(const CSSValue& value);
     static BackgroundBox convertBackgroundBox(const CSSValue& value);
-    static BackgroundAttachment convertBackgroundAttachment(const CSSValue& value);
     static ObjectFit convertObjectFit(const CSSValue& value);
     static TableLayout convertTableLayout(const CSSValue& value);
     static CaptionSide convertCaptionSide(const CSSValue& value);
@@ -1108,10 +1096,6 @@ private:
     FlexWrap m_flexWrap : 2 {FlexWrap::Nowrap};
     LineCap m_strokeLinecap : 2 {LineCap::Butt};
     LineJoin m_strokeLinejoin : 2 {LineJoin::Miter};
-    BackgroundRepeat m_backgroundRepeat : 2 {BackgroundRepeat::Repeat};
-    BackgroundBox m_backgroundOrigin : 2 {BackgroundBox::PaddingBox};
-    BackgroundBox m_backgroundClip : 2 {BackgroundBox::BorderBox};
-    BackgroundAttachment m_backgroundAttachment : 2 {BackgroundAttachment::Scroll};
 
     Direction m_direction : 1 {Direction::Ltr};
     BoxSizing m_boxSizing : 1 {BoxSizing::ContentBox};

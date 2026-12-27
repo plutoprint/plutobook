@@ -3345,6 +3345,66 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
     return CSSPairValue::create(m_heap, std::move(first), std::move(second));
 }
 
+RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPropertyID id)
+{
+    switch(id) {
+    case CSSPropertyID::BackgroundImage:
+        return consumeImageOrNone(input);
+    case CSSPropertyID::BackgroundPosition:
+        return consumePositionCoordinate(input);
+    case CSSPropertyID::BackgroundSize:
+        return consumeBackgroundSize(input);
+    case CSSPropertyID::BackgroundAttachment: {
+        static constexpr CSSIdentValueEntry table[] = {
+            {"scroll", CSSValueID::Scroll},
+            {"fixed", CSSValueID::Fixed},
+            {"local", CSSValueID::Local}
+        };
+
+        return consumeIdent(input, table);
+    }
+
+    case CSSPropertyID::BackgroundClip:
+    case CSSPropertyID::BackgroundOrigin: {
+        static constexpr CSSIdentValueEntry table[] = {
+            {"border-box", CSSValueID::BorderBox},
+            {"padding-box", CSSValueID::PaddingBox},
+            {"content-box", CSSValueID::ContentBox}
+        };
+
+        return consumeIdent(input, table);
+    }
+
+    case CSSPropertyID::BackgroundRepeat: {
+        static constexpr CSSIdentValueEntry table[] = {
+            {"repeat", CSSValueID::Repeat},
+            {"repeat-x", CSSValueID::RepeatX},
+            {"repeat-y", CSSValueID::RepeatY},
+            {"no-repeat", CSSValueID::NoRepeat}
+        };
+
+        return consumeIdent(input, table);
+    }
+
+    default:
+        assert(false);
+    }
+
+    return nullptr;
+}
+
+RefPtr<CSSValue> CSSParser::consumeBackgroundLayers(CSSTokenStream& input, CSSPropertyID id)
+{
+    CSSValueList values(m_heap);
+    do {
+        auto value = consumeBackgroundLayer(input, id);
+        if(value == nullptr)
+            return nullptr;
+        values.push_back(std::move(value));
+    } while(input.consumeCommaIncludingWhitespace());
+    return CSSListValue::create(m_heap, std::move(values));
+}
+
 RefPtr<CSSValue> CSSParser::consumeTransformValue(CSSTokenStream& input)
 {
     if(input->type() != CSSToken::Type::Function)
@@ -3660,7 +3720,6 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
     case CSSPropertyID::Mask:
         return consumeLocalUrlOrNone(input);
     case CSSPropertyID::ListStyleImage:
-    case CSSPropertyID::BackgroundImage:
         return consumeImageOrNone(input);
     case CSSPropertyID::Content:
         return consumeContent(input);
@@ -3681,9 +3740,14 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
         return consumeVerticalAlign(input);
     case CSSPropertyID::TextDecorationLine:
         return consumeTextDecorationLine(input);
-    case CSSPropertyID::BackgroundSize:
-        return consumeBackgroundSize(input);
+    case CSSPropertyID::BackgroundAttachment:
+    case CSSPropertyID::BackgroundClip:
+    case CSSPropertyID::BackgroundImage:
+    case CSSPropertyID::BackgroundOrigin:
     case CSSPropertyID::BackgroundPosition:
+    case CSSPropertyID::BackgroundRepeat:
+    case CSSPropertyID::BackgroundSize:
+        return consumeBackgroundLayers(input, id);
     case CSSPropertyID::ObjectPosition:
     case CSSPropertyID::TransformOrigin:
         return consumePositionCoordinate(input);
@@ -3696,38 +3760,6 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
             {"auto", CSSValueID::Auto},
             {"normal", CSSValueID::Normal},
             {"none", CSSValueID::None}
-        };
-
-        return consumeIdent(input, table);
-    }
-
-    case CSSPropertyID::BackgroundAttachment: {
-        static constexpr CSSIdentValueEntry table[] = {
-            {"scroll", CSSValueID::Scroll},
-            {"fixed", CSSValueID::Fixed},
-            {"local", CSSValueID::Local}
-        };
-
-        return consumeIdent(input, table);
-    }
-
-    case CSSPropertyID::BackgroundClip:
-    case CSSPropertyID::BackgroundOrigin: {
-        static constexpr CSSIdentValueEntry table[] = {
-            {"border-box", CSSValueID::BorderBox},
-            {"padding-box", CSSValueID::PaddingBox},
-            {"content-box", CSSValueID::ContentBox}
-        };
-
-        return consumeIdent(input, table);
-    }
-
-    case CSSPropertyID::BackgroundRepeat: {
-        static constexpr CSSIdentValueEntry table[] = {
-            {"repeat", CSSValueID::Repeat},
-            {"repeat-x", CSSValueID::RepeatX},
-            {"repeat-y", CSSValueID::RepeatY},
-            {"no-repeat", CSSValueID::NoRepeat}
         };
 
         return consumeIdent(input, table);
@@ -4370,52 +4402,79 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     return true;
 }
 
+static void addBackgroundLayerValue(CSSValueList& values, RefPtr<CSSValue> value)
+{
+    if(value == nullptr)
+        value = CSSInitialValue::create();
+    values.push_back(std::move(value));
+}
+
 bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& properties, bool important)
 {
+    CSSValueList images(m_heap);
+    CSSValueList repeats(m_heap);
+    CSSValueList attachments(m_heap);
+    CSSValueList origins(m_heap);
+    CSSValueList clips(m_heap);
+    CSSValueList positions(m_heap);
+    CSSValueList sizes(m_heap);
+
     RefPtr<CSSValue> color;
-    RefPtr<CSSValue> image;
-    RefPtr<CSSValue> repeat;
-    RefPtr<CSSValue> attachment;
-    RefPtr<CSSValue> origin;
-    RefPtr<CSSValue> clip;
-    RefPtr<CSSValue> position;
-    RefPtr<CSSValue> size;
-    while(!input.empty()) {
-        if(position == nullptr && (position = consumePositionCoordinate(input))) {
-            if(input.consumeSlashIncludingWhitespace()) {
-                if(size == nullptr && (size = consumeBackgroundSize(input)))
-                    continue;
-                return false;
+    do {
+        if(color != nullptr)
+            return false;
+        RefPtr<CSSValue> image;
+        RefPtr<CSSValue> repeat;
+        RefPtr<CSSValue> attachment;
+        RefPtr<CSSValue> origin;
+        RefPtr<CSSValue> clip;
+        RefPtr<CSSValue> position;
+        RefPtr<CSSValue> size;
+        do {
+            if(position == nullptr && (position = consumePositionCoordinate(input))) {
+                if(input.consumeSlashIncludingWhitespace()) {
+                    if(size == nullptr && (size = consumeBackgroundSize(input)))
+                        continue;
+                    return false;
+                }
+
+                continue;
             }
 
-            continue;
-        }
+            if(image == nullptr && (image = consumeImageOrNone(input)))
+                continue;
+            if(repeat == nullptr && (repeat = consumeBackgroundLayer(input, CSSPropertyID::BackgroundRepeat)))
+                continue;
+            if(attachment == nullptr && (attachment = consumeBackgroundLayer(input, CSSPropertyID::BackgroundAttachment)))
+                continue;
+            if(origin == nullptr && (origin = consumeBackgroundLayer(input, CSSPropertyID::BackgroundOrigin)))
+                continue;
+            if(clip == nullptr && (clip = consumeBackgroundLayer(input, CSSPropertyID::BackgroundClip)))
+                continue;
+            if(color == nullptr && (color = consumeColor(input)))
+                continue;
+            return false;
+        } while(!input.empty() && input->type() != CSSToken::Type::Comma);
 
-        if(image == nullptr && (image = consumeImageOrNone(input)))
-            continue;
-        if(repeat == nullptr && (repeat = consumeLonghand(input, CSSPropertyID::BackgroundRepeat)))
-            continue;
-        if(attachment == nullptr && (attachment = consumeLonghand(input, CSSPropertyID::BackgroundAttachment)))
-            continue;
-        if(origin == nullptr && (origin = consumeLonghand(input, CSSPropertyID::BackgroundOrigin)))
-            continue;
-        if(clip == nullptr && (clip = consumeLonghand(input, CSSPropertyID::BackgroundClip)))
-            continue;
-        if(color == nullptr && (color = consumeColor(input)))
-            continue;
-        return false;
-    }
+        if(clip == nullptr)
+            clip = origin;
+        addBackgroundLayerValue(images, std::move(image));
+        addBackgroundLayerValue(repeats, std::move(repeat));
+        addBackgroundLayerValue(attachments, std::move(attachment));
+        addBackgroundLayerValue(origins, std::move(origin));
+        addBackgroundLayerValue(clips, std::move(clip));
+        addBackgroundLayerValue(positions, std::move(position));
+        addBackgroundLayerValue(sizes, std::move(size));
+    } while(input.consumeCommaIncludingWhitespace());
 
-    if(clip == nullptr)
-        clip = origin;
     addProperty(properties, CSSPropertyID::BackgroundColor, important, std::move(color));
-    addProperty(properties, CSSPropertyID::BackgroundImage, important, std::move(image));
-    addProperty(properties, CSSPropertyID::BackgroundRepeat, important, std::move(repeat));
-    addProperty(properties, CSSPropertyID::BackgroundAttachment, important, std::move(attachment));
-    addProperty(properties, CSSPropertyID::BackgroundOrigin, important, std::move(origin));
-    addProperty(properties, CSSPropertyID::BackgroundClip, important, std::move(clip));
-    addProperty(properties, CSSPropertyID::BackgroundPosition, important, std::move(position));
-    addProperty(properties, CSSPropertyID::BackgroundSize, important, std::move(size));
+    addProperty(properties, CSSPropertyID::BackgroundImage, important, CSSListValue::create(m_heap, std::move(images)));
+    addProperty(properties, CSSPropertyID::BackgroundRepeat, important, CSSListValue::create(m_heap, std::move(repeats)));
+    addProperty(properties, CSSPropertyID::BackgroundAttachment, important, CSSListValue::create(m_heap, std::move(attachments)));
+    addProperty(properties, CSSPropertyID::BackgroundOrigin, important, CSSListValue::create(m_heap, std::move(origins)));
+    addProperty(properties, CSSPropertyID::BackgroundClip, important, CSSListValue::create(m_heap, std::move(clips)));
+    addProperty(properties, CSSPropertyID::BackgroundPosition, important, CSSListValue::create(m_heap, std::move(positions)));
+    addProperty(properties, CSSPropertyID::BackgroundSize, important, CSSListValue::create(m_heap, std::move(sizes)));
     return true;
 }
 
