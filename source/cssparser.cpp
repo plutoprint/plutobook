@@ -1761,7 +1761,9 @@ static std::optional<float> matchCalcConstant(std::string_view name)
 {
     static constexpr CSSIdentEntry<float> table[] = {
         {"pi", std::numbers::pi_v<float>},
-        {"e", std::numbers::e_v<float>}
+        {"e", std::numbers::e_v<float>},
+        {"infinity", 1e9f},
+        {"-infinity", -1e9f}
     };
 
     return matchIdent(table, name);
