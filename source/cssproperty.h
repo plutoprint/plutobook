@@ -899,51 +899,19 @@ struct is_a<CSSPercentValue> {
 
 class CSSAngleValue final : public CSSValue {
 public:
-    enum class Units {
-        Degrees,
-        Radians,
-        Gradians,
-        Turns
-    };
+    static RefPtr<CSSAngleValue> create(Heap* heap, float valueInDegrees);
 
-    static RefPtr<CSSAngleValue> create(Heap* heap, float value, Units units);
-
-    float value() const { return m_value; }
-    Units units() const { return m_units; }
+    float valueInDegrees() const { return m_valueInDegrees; }
     CSSValueType type() const final { return CSSValueType::Angle; }
 
-    float valueInDegrees() const;
-
 private:
-    CSSAngleValue(float value, Units units)
-        : m_value(value), m_units(units)
-    {}
-
-    float m_value;
-    Units m_units;
+    CSSAngleValue(float valueInDegrees) : m_valueInDegrees(valueInDegrees) {}
+    float m_valueInDegrees;
 };
 
-inline float CSSAngleValue::valueInDegrees() const
+inline RefPtr<CSSAngleValue> CSSAngleValue::create(Heap* heap, float valueInDegrees)
 {
-    switch(m_units) {
-    case CSSAngleValue::Units::Degrees:
-        return m_value;
-    case CSSAngleValue::Units::Radians:
-        return m_value * 180.0 / std::numbers::pi;
-    case CSSAngleValue::Units::Gradians:
-        return m_value * 360.0 / 400.0;
-    case CSSAngleValue::Units::Turns:
-        return m_value * 360.0;
-    default:
-        assert(false);
-    }
-
-    return 0.0;
-}
-
-inline RefPtr<CSSAngleValue> CSSAngleValue::create(Heap* heap, float value, Units units)
-{
-    return adoptPtr(new (heap) CSSAngleValue(value, units));
+    return adoptPtr(new (heap) CSSAngleValue(valueInDegrees));
 }
 
 template<>

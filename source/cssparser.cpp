@@ -1521,13 +1521,20 @@ RefPtr<CSSValue> CSSParser::consumeNoneOrNormal(CSSTokenStream& input)
     return consumeNormal(input);
 }
 
-RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool allowNegativeValues)
+static std::optional<int> consumeRawInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || (input->integer() < 0 && !allowNegativeValues))
-        return nullptr;
+        return std::nullopt;
     auto value = input->integer();
     input.consumeIncludingWhitespace();
-    return CSSIntegerValue::create(m_heap, value);
+    return value;
+}
+
+RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool allowNegativeValues)
+{
+    if(auto value = consumeRawInteger(input, allowNegativeValues))
+        return CSSIntegerValue::create(m_heap, value.value());
+    return nullptr;
 }
 
 RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool allowNegativeValues)
@@ -1560,22 +1567,36 @@ RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrNone(CSSTokenStream& input)
     return consumePositiveInteger(input);
 }
 
-RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegativeValues)
+static std::optional<float> consumeRawNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !allowNegativeValues))
-        return nullptr;
+        return std::nullopt;
     auto value = input->number();
     input.consumeIncludingWhitespace();
-    return CSSNumberValue::create(m_heap, value);
+    return value;
+}
+
+RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegativeValues)
+{
+    if(auto value = consumeRawNumber(input, allowNegativeValues))
+        return CSSNumberValue::create(m_heap, value.value());
+    return nullptr;
+}
+
+static std::optional<float> consumeRawPercent(CSSTokenStream& input, bool allowNegativeValues)
+{
+    if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !allowNegativeValues))
+        return std::nullopt;
+    auto value = input->number();
+    input.consumeIncludingWhitespace();
+    return value;
 }
 
 RefPtr<CSSValue> CSSParser::consumePercent(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !allowNegativeValues))
-        return nullptr;
-    auto value = input->number();
-    input.consumeIncludingWhitespace();
-    return CSSPercentValue::create(m_heap, value);
+    if(auto value = consumeRawPercent(input, allowNegativeValues))
+        return CSSPercentValue::create(m_heap, value.value());
+    return nullptr;
 }
 
 RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool allowNegativeValues)
@@ -1583,6 +1604,32 @@ RefPtr<CSSValue> CSSParser::consumeNumberOrPercent(CSSTokenStream& input, bool a
     if(auto value = consumeNumber(input, allowNegativeValues))
         return value;
     return consumePercent(input, allowNegativeValues);
+}
+
+static std::optional<float> consumeRawAngle(CSSTokenStream& input)
+{
+    if(input->type() != CSSToken::Type::Dimension)
+        return std::nullopt;
+    static constexpr CSSIdentEntry<double> table[] = {
+        {"deg", 1.0},
+        {"rad", 180.0 / std::numbers::pi},
+        {"grad", 360.0 / 400.0},
+        {"turn", 360.0}
+    };
+
+    auto factor = matchIdent(table, input->data());
+    if(factor == std::nullopt)
+        return std::nullopt;
+    auto value = input->number() * factor.value();
+    input.consumeIncludingWhitespace();
+    return value;
+}
+
+RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
+{
+    if(auto value = consumeRawAngle(input))
+        return CSSAngleValue::create(m_heap, value.value());
+    return nullptr;
 }
 
 static std::optional<CSSLengthUnits> matchUnitType(std::string_view name)
@@ -2030,100 +2077,43 @@ RefPtr<CSSValue> CSSParser::consumeImageOrNone(CSSTokenStream& input)
     return consumeImage(input);
 }
 
-RefPtr<CSSValue> CSSParser::consumeColor(CSSTokenStream& input)
+static std::optional<Color> parseHexColor(std::string_view data)
 {
-    if(input->type() == CSSToken::Type::Hash) {
-        auto data = input->data();
-        for(auto cc : data) {
-            if(!isHexDigit(cc)) {
-                return nullptr;
-            }
+    for(auto cc : data) {
+        if(!isHexDigit(cc)) {
+            return std::nullopt;
         }
-
-        uint8_t r, g, b, a = 255;
-        if(data.size() == 3 || data.size() == 4) {
-            r = toHexByte(data[0], data[0]);
-            g = toHexByte(data[1], data[1]);
-            b = toHexByte(data[2], data[2]);
-            if(data.size() == 4) {
-                a = toHexByte(data[3], data[3]);
-            }
-        } else if(data.size() == 6 || data.size() == 8) {
-            r = toHexByte(data[0], data[1]);
-            g = toHexByte(data[2], data[3]);
-            b = toHexByte(data[4], data[5]);
-            if(data.size() == 8) {
-                a = toHexByte(data[6], data[7]);
-            }
-        } else {
-            return nullptr;
-        }
-
-        input.consumeIncludingWhitespace();
-        return CSSColorValue::create(m_heap, Color(r, g, b, a));
     }
 
-    if(input->type() == CSSToken::Type::Function) {
-        auto name = input->data();
-        if(identMatches("rgb", name) || identMatches("rgba", name))
-            return consumeRgb(input);
-        if(identMatches("hsl", name) || identMatches("hsla", name))
-            return consumeHsl(input);
-        if(identMatches("hwb", name))
-            return consumeHwb(input);
-        return nullptr;
+    uint8_t r, g, b, a = 255;
+    if(data.size() == 3 || data.size() == 4) {
+        r = toHexByte(data[0], data[0]);
+        g = toHexByte(data[1], data[1]);
+        b = toHexByte(data[2], data[2]);
+        if(data.size() == 4) {
+            a = toHexByte(data[3], data[3]);
+        }
+    } else if(data.size() == 6 || data.size() == 8) {
+        r = toHexByte(data[0], data[1]);
+        g = toHexByte(data[2], data[3]);
+        b = toHexByte(data[4], data[5]);
+        if(data.size() == 8) {
+            a = toHexByte(data[6], data[7]);
+        }
+    } else {
+        return std::nullopt;
     }
 
-    if(input->type() == CSSToken::Type::Ident) {
-        auto name = input->data();
-        if(identMatches("currentcolor", name)) {
-            input.consumeIncludingWhitespace();
-            return CSSIdentValue::create(CSSValueID::CurrentColor);
-        }
-
-        if(identMatches("transparent", name)) {
-            input.consumeIncludingWhitespace();
-            return CSSColorValue::create(m_heap, Color::Transparent);
-        }
-
-        auto color = Color::fromName(name);
-        if(color == std::nullopt)
-            return nullptr;
-        input.consumeIncludingWhitespace();
-        return CSSColorValue::create(m_heap, color.value());
-    }
-
-    return nullptr;
+    return Color(r, g, b, a);
 }
 
-static bool consumeRgbComponent(CSSTokenStream& input, float& component, bool requiresPercent, bool isLegacySyntax)
+static std::optional<float> consumeColorComponent(CSSTokenStream& input, float maximum)
 {
-    if(input->type() != CSSToken::Type::Number
-        && input->type() != CSSToken::Type::Percentage) {
-        return false;
-    }
-
-    if(isLegacySyntax && requiresPercent != (input->type() == CSSToken::Type::Percentage))
-        return false;
-    auto value = input->number() / (input->type() == CSSToken::Type::Percentage ? 100.f : 255.f);
-    component = std::clamp(value, 0.f, 1.f);
-    input.consumeIncludingWhitespace();
-    return true;
-}
-
-static bool consumeAlphaComponent(CSSTokenStream& input, float& component)
-{
-    if(input->type() != CSSToken::Type::Number
-        && input->type() != CSSToken::Type::Percentage) {
-        return false;
-    }
-
-    auto value = input->number();
-    if(input->type() == CSSToken::Type::Percentage)
-        value /= 100.f;
-    component = std::clamp(value, 0.f, 1.f);
-    input.consumeIncludingWhitespace();
-    return true;
+    if(auto number = consumeRawNumber(input, true))
+        return std::clamp(number.value() / maximum, 0.f, 1.f);
+    if(auto percent = consumeRawPercent(input, true))
+        return std::clamp(percent.value() / 100.f, 0.f, 1.f);
+    return std::nullopt;
 }
 
 static bool consumeAlphaDelimiter(CSSTokenStream& input, bool isLegacySyntax)
@@ -2133,104 +2123,40 @@ static bool consumeAlphaDelimiter(CSSTokenStream& input, bool isLegacySyntax)
     return input.consumeSlashIncludingWhitespace();
 }
 
-RefPtr<CSSValue> CSSParser::consumeRgb(CSSTokenStream& input)
+static std::optional<float> consumeAlpha(CSSTokenStream& input, bool isLegacySyntax)
 {
-    assert(input->type() == CSSToken::Type::Function);
-    CSSTokenStreamGuard guard(input);
-    auto block = input.consumeBlock();
-    block.consumeWhitespace();
-
-    auto requiresPercent = block->type() == CSSToken::Type::Percentage;
-
-    float red = 0.f;
-    if(!consumeRgbComponent(block, red, requiresPercent, false)) {
-        return nullptr;
-    }
-
-    auto isLegacySyntax = block.consumeCommaIncludingWhitespace();
-
-    float green = 0.f;
-    if(!consumeRgbComponent(block, green, requiresPercent, isLegacySyntax)) {
-        return nullptr;
-    }
-
-    if(isLegacySyntax && !block.consumeCommaIncludingWhitespace()) {
-        return nullptr;
-    }
-
-    float blue = 0.f;
-    if(!consumeRgbComponent(block, blue, requiresPercent, isLegacySyntax)) {
-        return nullptr;
-    }
-
-    float alpha = 1.f;
-    if(consumeAlphaDelimiter(block, isLegacySyntax)
-        && !consumeAlphaComponent(block, alpha)) {
-        return nullptr;
-    }
-
-    if(!block.empty())
-        return nullptr;
-    input.consumeWhitespace();
-    guard.release();
-
-    return CSSColorValue::create(m_heap, Color(red, green, blue, alpha));
+    if(input.empty())
+        return 1.f;
+    if(!consumeAlphaDelimiter(input, isLegacySyntax))
+        return std::nullopt;
+    return consumeColorComponent(input, 1.f);
 }
 
-static bool consumeAngleComponent(CSSTokenStream& input, float& component)
+static std::optional<Color> consumeRgb(CSSTokenStream& input)
 {
-    if(input->type() != CSSToken::Type::Number
-        && input->type() != CSSToken::Type::Dimension) {
-        return false;
-    }
-
-    component = input->number();
-    if(input->type() == CSSToken::Type::Dimension) {
-        static constexpr CSSIdentEntry<CSSAngleValue::Units> table[] = {
-            {"deg", CSSAngleValue::Units::Degrees},
-            {"rad", CSSAngleValue::Units::Radians},
-            {"grad", CSSAngleValue::Units::Gradians},
-            {"turn", CSSAngleValue::Units::Turns}
-        };
-
-        auto unitType = matchIdent(table, input->data());
-        if(unitType == std::nullopt)
-            return false;
-        switch(unitType.value()) {
-        case CSSAngleValue::Units::Degrees:
-            break;
-        case CSSAngleValue::Units::Radians:
-            component = component * 180.0 / std::numbers::pi;
-            break;
-        case CSSAngleValue::Units::Gradians:
-            component = component * 360.0 / 400.0;
-            break;
-        case CSSAngleValue::Units::Turns:
-            component = component * 360.0;
-            break;
-        }
-    }
-
-    component = std::fmod(component, 360.f);
-    if(component < 0.f) { component += 360.f; }
-
-    input.consumeIncludingWhitespace();
-    return true;
+    auto red = consumeColorComponent(input, 255.f);
+    auto isLegacySyntax = input.consumeCommaIncludingWhitespace();
+    auto green = consumeColorComponent(input, 255.f);
+    if(isLegacySyntax && !input.consumeCommaIncludingWhitespace())
+        return std::nullopt;
+    auto blue = consumeColorComponent(input, 255.f);
+    auto alpha = consumeAlpha(input, isLegacySyntax);
+    if(!red || !green || !blue || !alpha)
+        return std::nullopt;
+    return Color(*red, *green, *blue, *alpha);
 }
 
-static bool consumePercentComponent(CSSTokenStream& input, float& component, bool isLegacySyntax)
+static std::optional<float> consumeHue(CSSTokenStream& input)
 {
-    if(input->type() != CSSToken::Type::Number
-        && input->type() != CSSToken::Type::Percentage) {
-        return false;
-    }
-
-    if(isLegacySyntax && input->type() == CSSToken::Type::Number)
-        return false;
-    auto value = input->number() / 100.f;
-    component = std::clamp(value, 0.f, 1.f);
-    input.consumeIncludingWhitespace();
-    return true;
+    auto hue = consumeRawNumber(input, true);
+    if(hue == std::nullopt)
+        hue = consumeRawAngle(input);
+    if(hue == std::nullopt)
+        return std::nullopt;
+    auto value = std::fmod(hue.value(), 360.f);
+    if(value < 0.f)
+        return value + 360.f;
+    return value;
 }
 
 static float computeHslComponent(float h, float s, float l, float n)
@@ -2240,47 +2166,21 @@ static float computeHslComponent(float h, float s, float l, float n)
     return l - a * std::max(-1.f, std::min(1.f, std::min(k - 3.f, 9.f - k)));
 }
 
-RefPtr<CSSValue> CSSParser::consumeHsl(CSSTokenStream& input)
+static std::optional<Color> consumeHsl(CSSTokenStream& input)
 {
-    assert(input->type() == CSSToken::Type::Function);
-    CSSTokenStreamGuard guard(input);
-    auto block = input.consumeBlock();
-    block.consumeWhitespace();
-
-    float h, s, l, a = 1.f;
-    if(!consumeAngleComponent(block, h)) {
-        return nullptr;
-    }
-
-    auto isLegacySyntax = block.consumeCommaIncludingWhitespace();
-
-    if(!consumePercentComponent(block, s, isLegacySyntax)) {
-        return nullptr;
-    }
-
-    if(isLegacySyntax && !block.consumeCommaIncludingWhitespace()) {
-        return nullptr;
-    }
-
-    if(!consumePercentComponent(block, l, isLegacySyntax)) {
-        return nullptr;
-    }
-
-    if(consumeAlphaDelimiter(block, isLegacySyntax)
-        && !consumeAlphaComponent(block, a)) {
-        return nullptr;
-    }
-
-    if(!block.empty())
-        return nullptr;
-    input.consumeWhitespace();
-    guard.release();
-
-    auto r = computeHslComponent(h, s, l, 0);
-    auto g = computeHslComponent(h, s, l, 8);
-    auto b = computeHslComponent(h, s, l, 4);
-
-    return CSSColorValue::create(m_heap, Color(r, g, b, a));
+    auto h = consumeHue(input);
+    auto isLegacySyntax = input.consumeCommaIncludingWhitespace();
+    auto s = consumeColorComponent(input, 100.f);
+    if(isLegacySyntax && !input.consumeCommaIncludingWhitespace())
+        return std::nullopt;
+    auto l = consumeColorComponent(input, 100.f);
+    auto a = consumeAlpha(input, isLegacySyntax);
+    if(!h || !s || !l || !a)
+        return std::nullopt;
+    auto r = computeHslComponent(*h, *s, *l, 0);
+    auto g = computeHslComponent(*h, *s, *l, 8);
+    auto b = computeHslComponent(*h, *s, *l, 4);
+    return Color(r, g, b, *a);
 }
 
 static float computeHwbComponent(float hue, float white, float black, float n)
@@ -2289,50 +2189,81 @@ static float computeHwbComponent(float hue, float white, float black, float n)
     return component * (1.f - white - black) + white;
 }
 
-RefPtr<CSSValue> CSSParser::consumeHwb(CSSTokenStream& input)
+static std::optional<Color> consumeHwb(CSSTokenStream& input)
 {
-    assert(input->type() == CSSToken::Type::Function);
-    CSSTokenStreamGuard guard(input);
+    auto hue = consumeHue(input);
+    auto white = consumeColorComponent(input, 100.f);
+    auto black = consumeColorComponent(input, 100.f);
+    auto alpha = consumeAlpha(input, false);
+    if(!hue || !white || !black || !alpha) {
+        return std::nullopt;
+    }
+
+    auto sum = *white + *black;
+    if(sum > 1.f) {
+        *white /= sum;
+        *black /= sum;
+    }
+
+    auto red = computeHwbComponent(*hue, *white, *black, 0);
+    auto green = computeHwbComponent(*hue, *white, *black, 8);
+    auto blue = computeHwbComponent(*hue, *white, *black, 4);
+    return Color(red, green, blue, *alpha);
+}
+
+static std::optional<Color> consumeColorFunction(CSSTokenStream& input)
+{
+    auto name = input->data();
     auto block = input.consumeBlock();
     block.consumeWhitespace();
 
-    float hue = 0.f;
-    if(!consumeAngleComponent(block, hue)) {
-        return nullptr;
+    const auto color = [&]() -> std::optional<Color> {
+        if(identMatches("rgb", name) || identMatches("rgba", name))
+            return consumeRgb(block);
+        if(identMatches("hsl", name) || identMatches("hsla", name))
+            return consumeHsl(block);
+        if(identMatches("hwb", name))
+            return consumeHwb(block);
+        return std::nullopt;
+    }();
+
+    if(block.empty())
+        return color;
+    return std::nullopt;
+}
+
+RefPtr<CSSValue> CSSParser::consumeColor(CSSTokenStream& input)
+{
+    if(consumeIdentIncludingWhitespace(input, "currentcolor"))
+        return CSSIdentValue::create(CSSValueID::CurrentColor);
+    if(consumeIdentIncludingWhitespace(input, "transparent")) {
+        return CSSColorValue::create(m_heap, Color::Transparent);
     }
 
-    float white = 0.f;
-    if(!consumePercentComponent(block, white, false)) {
-        return nullptr;
-    }
+    CSSTokenStreamGuard guard(input);
+    const auto color = [&]() -> std::optional<Color> {
+        if(input->type() == CSSToken::Type::Function) {
+            auto result = consumeColorFunction(input);
+            input.consumeWhitespace();
+            return result;
+        }
+        if(input->type() == CSSToken::Type::Hash) {
+            auto result = parseHexColor(input->data());
+            input.consumeIncludingWhitespace();
+            return result;
+        }
+        if(input->type() == CSSToken::Type::Ident) {
+            auto result = Color::fromName(input->data());
+            input.consumeIncludingWhitespace();
+            return result;
+        }
+        return std::nullopt;
+    }();
 
-    float black = 0.f;
-    if(!consumePercentComponent(block, black, false)) {
+    if(color == std::nullopt)
         return nullptr;
-    }
-
-    float alpha = 1.f;
-    if(consumeAlphaDelimiter(block, false)
-        && !consumeAlphaComponent(block, alpha)) {
-        return nullptr;
-    }
-
-    if(!block.empty())
-        return nullptr;
-    input.consumeWhitespace();
     guard.release();
-
-    if(white + black > 1.0f) {
-        auto sum = white + black;
-        white /= sum;
-        black /= sum;
-    }
-
-    auto red = computeHwbComponent(hue, white, black, 0);
-    auto green = computeHwbComponent(hue, white, black, 8);
-    auto blue = computeHwbComponent(hue, white, black, 4);
-
-    return CSSColorValue::create(m_heap, Color(red, green, blue, alpha));
+    return CSSColorValue::create(m_heap, color.value());
 }
 
 RefPtr<CSSValue> CSSParser::consumePaint(CSSTokenStream& input)
@@ -2726,10 +2657,8 @@ RefPtr<CSSValue> CSSParser::consumeFontFeature(CSSTokenStream& input)
     input.consumeIncludingWhitespace();
 
     int value = 1;
-    if(input->type() == CSSToken::Type::Number
-        && input->numberType() == CSSToken::NumberType::Integer) {
-        value = input->integer();
-        input.consumeIncludingWhitespace();
+    if(auto integer = consumeRawInteger(input, true)) {
+        value = integer.value();
     } else if(input->type() == CSSToken::Type::Ident) {
         static constexpr CSSIdentValueEntry table[] = {
             {"on", CSSValueID::On},
@@ -2782,11 +2711,9 @@ RefPtr<CSSValue> CSSParser::consumeFontVariation(CSSTokenStream& input)
 
     GlobalString tag(input->data());
     input.consumeIncludingWhitespace();
-    if(input->type() != CSSToken::Type::Number)
-        return nullptr;
-    auto value = input->number();
-    input.consumeIncludingWhitespace();
-    return CSSFontVariationValue::create(m_heap, tag, value);
+    if(auto value = consumeRawNumber(input, true))
+        return CSSFontVariationValue::create(m_heap, tag, value.value());
+    return nullptr;
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontVariationSettings(CSSTokenStream& input)
@@ -3215,25 +3142,6 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
     if(second == nullptr)
         second = CSSIdentValue::create(CSSValueID::Auto);
     return CSSPairValue::create(m_heap, std::move(first), std::move(second));
-}
-
-RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
-{
-    if(input->type() != CSSToken::Type::Dimension)
-        return nullptr;
-    static constexpr CSSIdentEntry<CSSAngleValue::Units> table[] = {
-        {"deg", CSSAngleValue::Units::Degrees},
-        {"rad", CSSAngleValue::Units::Radians},
-        {"grad", CSSAngleValue::Units::Gradians},
-        {"turn", CSSAngleValue::Units::Turns}
-    };
-
-    auto unitType = matchIdent(table, input->data());
-    if(unitType == std::nullopt)
-        return nullptr;
-    auto value = input->number();
-    input.consumeIncludingWhitespace();
-    return CSSAngleValue::create(m_heap, value, unitType.value());
 }
 
 RefPtr<CSSValue> CSSParser::consumeTransformValue(CSSTokenStream& input)
@@ -4224,18 +4132,15 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     RefPtr<CSSValue> shrink;
     RefPtr<CSSValue> basis;
     for(int index = 0; index < 3; ++index) {
-        if(input->type() == CSSToken::Type::Number) {
-            if(input->number() < 0.0)
-                return false;
+        if(auto number = consumeRawNumber(input, false)) {
             if(grow == nullptr)
-                grow = CSSNumberValue::create(m_heap, input->number());
+                grow = CSSNumberValue::create(m_heap, number.value());
             else if(shrink == nullptr)
-                shrink = CSSNumberValue::create(m_heap, input->number());
-            else if(input->number() == 0.0)
+                shrink = CSSNumberValue::create(m_heap, number.value());
+            else if(number.value() == 0.f)
                 basis = CSSLengthValue::create(m_heap, 0.0, CSSLengthUnits::None);
             else
                 return false;
-            input.consumeIncludingWhitespace();
             continue;
         }
 
