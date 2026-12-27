@@ -10,7 +10,7 @@
 #include "imageresource.h"
 #include "graphicscontext.h"
 #include "cssproperty.h"
-#include "box.h"
+#include "boxview.h"
 
 #include <cmath>
 
@@ -28,6 +28,7 @@ BackgroundPainter::BackgroundPainter(const BoxStyle* style)
     if(m_images == nullptr && !style->backgroundColor().isVisible())
         return;
     m_repeats = getLayerList(style, CSSPropertyID::BackgroundRepeat);
+    m_attachments = getLayerList(style, CSSPropertyID::BackgroundAttachment);
     m_origins = getLayerList(style, CSSPropertyID::BackgroundOrigin);
     m_clips = getLayerList(style, CSSPropertyID::BackgroundClip);
     m_positions = getLayerList(style, CSSPropertyID::BackgroundPosition);
@@ -52,12 +53,23 @@ RefPtr<Image> BackgroundPainter::backgroundImageAt(size_t index) const
     return m_style->convertImageOrNone(*value);
 }
 
-BackgroundRepeat BackgroundPainter::backgroundRepeatAt(size_t index) const
+std::pair<BackgroundRepeat, BackgroundRepeat> BackgroundPainter::backgroundRepeatAt(size_t index) const
 {
     auto value = getLayerValue(m_repeats, index);
     if(value == nullptr)
-        return BackgroundRepeat::Repeat;
-    return BoxStyle::convertBackgroundRepeat(*value);
+        return {BackgroundRepeat::Repeat, BackgroundRepeat::Repeat};
+    const auto& pair = to<CSSPairValue>(*value);
+    auto repeatX = BoxStyle::convertBackgroundRepeat(*pair.first());
+    auto repeatY = BoxStyle::convertBackgroundRepeat(*pair.second());
+    return {repeatX, repeatY};
+}
+
+BackgroundAttachment BackgroundPainter::backgroundAttachmentAt(size_t index) const
+{
+    auto value = getLayerValue(m_attachments, index);
+    if(value == nullptr)
+        return BackgroundAttachment::Scroll;
+    return BoxStyle::convertBackgroundAttachment(*value);
 }
 
 BackgroundBox BackgroundPainter::backgroundOriginAt(size_t index) const
@@ -154,7 +166,11 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
 {
     Rect positioningArea(0, 0, borderRect.w, borderRect.h);
     auto backgroundOrigin = backgroundOriginAt(index);
-    if(backgroundOrigin == BackgroundBox::PaddingBox || backgroundOrigin == BackgroundBox::ContentBox) {
+    auto backgroundAttachment = backgroundAttachmentAt(index);
+    if(backgroundAttachment == BackgroundAttachment::Fixed) {
+        positioningArea = box->view()->backgroundRect();
+        positioningArea.translate(-borderRect.x, -borderRect.y);
+    } else if(backgroundOrigin == BackgroundBox::PaddingBox || backgroundOrigin == BackgroundBox::ContentBox) {
         auto topWidth = box->borderTop();
         auto rightWidth = box->borderRight();
         auto bottomWidth = box->borderBottom();
@@ -169,7 +185,25 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
         positioningArea.shrink(topWidth, rightWidth, bottomWidth, leftWidth);
     }
 
-    auto tileSize = computeBackgroundImageTileSize(backgroundImage, backgroundSizeAt(index), positioningArea.size());
+    auto backgroundSize = backgroundSizeAt(index);
+    auto tileSize = computeBackgroundImageTileSize(backgroundImage, backgroundSize, positioningArea.size());
+    if(tileSize.isEmpty())
+        return;
+    const auto [repeatX, repeatY] = backgroundRepeatAt(index);
+    if(repeatX == BackgroundRepeat::Round) {
+        const auto width = positioningArea.w / std::max(1.f, std::round(positioningArea.w / tileSize.w));
+        if(repeatY != BackgroundRepeat::Round && backgroundSize.height().isAuto())
+            tileSize.h *= width / tileSize.w;
+        tileSize.w = width;
+    }
+
+    if(repeatY == BackgroundRepeat::Round) {
+        const auto height = positioningArea.h / std::max(1.f, std::round(positioningArea.h / tileSize.h));
+        if(repeatX != BackgroundRepeat::Round && backgroundSize.width().isAuto())
+            tileSize.w *= height / tileSize.h;
+        tileSize.h = height;
+    }
+
     if(tileSize.isEmpty())
         return;
     auto backgroundPosition = backgroundPositionAt(index);
@@ -180,9 +214,7 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
 
     Rect tileRect(tileSize);
     Rect destRect(borderRect);
-
-    auto backgroundRepeat = backgroundRepeatAt(index);
-    if(backgroundRepeat == BackgroundRepeat::Repeat || backgroundRepeat == BackgroundRepeat::RepeatX) {
+    if(repeatX != BackgroundRepeat::NoRepeat) {
         tileRect.x = tileRect.w - std::fmod(positionOffset.x + positioningArea.x, tileRect.w);
     } else {
         destRect.x += std::max(0.f, positionOffset.x + positioningArea.x);
@@ -190,7 +222,7 @@ void BackgroundPainter::paintImage(const PaintInfo& info, const Rect& borderRect
         destRect.w = tileRect.w - tileRect.x;
     }
 
-    if(backgroundRepeat == BackgroundRepeat::Repeat || backgroundRepeat == BackgroundRepeat::RepeatY) {
+    if(repeatY != BackgroundRepeat::NoRepeat) {
         tileRect.y = tileRect.h - std::fmod(positionOffset.y + positioningArea.y, tileRect.h);
     } else {
         destRect.y += std::max(0.f, positionOffset.y + positioningArea.y);

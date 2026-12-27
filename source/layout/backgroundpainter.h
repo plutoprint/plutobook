@@ -25,7 +25,8 @@ public:
 
 private:
     RefPtr<Image> backgroundImageAt(size_t index) const;
-    BackgroundRepeat backgroundRepeatAt(size_t index) const;
+    std::pair<BackgroundRepeat, BackgroundRepeat> backgroundRepeatAt(size_t index) const;
+    BackgroundAttachment backgroundAttachmentAt(size_t index) const;
     BackgroundBox backgroundOriginAt(size_t index) const;
     BackgroundBox backgroundClipAt(size_t index) const;
     LengthPoint backgroundPositionAt(size_t index) const;
@@ -37,6 +38,7 @@ private:
     const BoxStyle* m_style;
     const CSSListValue* m_images{nullptr};
     const CSSListValue* m_repeats{nullptr};
+    const CSSListValue* m_attachments{nullptr};
     const CSSListValue* m_origins{nullptr};
     const CSSListValue* m_clips{nullptr};
     const CSSListValue* m_positions{nullptr};

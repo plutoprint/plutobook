@@ -115,8 +115,7 @@ enum class ObjectFit : uint8_t {
 
 enum class BackgroundRepeat : uint8_t {
     Repeat,
-    RepeatX,
-    RepeatY,
+    Round,
     NoRepeat
 };
 
@@ -124,6 +123,12 @@ enum class BackgroundBox : uint8_t {
     BorderBox,
     PaddingBox,
     ContentBox
+};
+
+enum class BackgroundAttachment : uint8_t {
+    Scroll,
+    Fixed,
+    Local
 };
 
 enum class TextOrientation : uint8_t {
@@ -1000,6 +1005,7 @@ public:
     static ListStylePosition convertListStylePosition(const CSSValue& value);
     static BackgroundRepeat convertBackgroundRepeat(const CSSValue& value);
     static BackgroundBox convertBackgroundBox(const CSSValue& value);
+    static BackgroundAttachment convertBackgroundAttachment(const CSSValue& value);
     static ObjectFit convertObjectFit(const CSSValue& value);
     static TableLayout convertTableLayout(const CSSValue& value);
     static CaptionSide convertCaptionSide(const CSSValue& value);

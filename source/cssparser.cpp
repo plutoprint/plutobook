@@ -3345,6 +3345,36 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
     return CSSPairValue::create(m_heap, std::move(first), std::move(second));
 }
 
+RefPtr<CSSValue> CSSParser::consumeBackgroundRepeat(CSSTokenStream& input)
+{
+    static constexpr CSSIdentValueEntry axisTable[] = {
+        {"repeat-x", CSSValueID::RepeatX},
+        {"repeat-y", CSSValueID::RepeatY}
+    };
+
+    if(auto axis = consumeIdent(input, axisTable)) {
+        auto repeat = CSSIdentValue::create(CSSValueID::Repeat);
+        auto noRepeat = CSSIdentValue::create(CSSValueID::NoRepeat);
+        if(axis->value() == CSSValueID::RepeatX)
+            return CSSPairValue::create(m_heap, std::move(repeat), std::move(noRepeat));
+        return CSSPairValue::create(m_heap, std::move(noRepeat), std::move(repeat));
+    }
+
+    static constexpr CSSIdentValueEntry table[] = {
+        {"repeat", CSSValueID::Repeat},
+        {"round", CSSValueID::Round},
+        {"no-repeat", CSSValueID::NoRepeat}
+    };
+
+    auto first = consumeIdent(input, table);
+    if(first == nullptr)
+        return nullptr;
+    auto second = consumeIdent(input, table);
+    if(second == nullptr)
+        second = first;
+    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+}
+
 RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPropertyID id)
 {
     switch(id) {
@@ -3354,6 +3384,8 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPro
         return consumePositionCoordinate(input);
     case CSSPropertyID::BackgroundSize:
         return consumeBackgroundSize(input);
+    case CSSPropertyID::BackgroundRepeat:
+        return consumeBackgroundRepeat(input);
     case CSSPropertyID::BackgroundAttachment: {
         static constexpr CSSIdentValueEntry table[] = {
             {"scroll", CSSValueID::Scroll},
@@ -3370,17 +3402,6 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPro
             {"border-box", CSSValueID::BorderBox},
             {"padding-box", CSSValueID::PaddingBox},
             {"content-box", CSSValueID::ContentBox}
-        };
-
-        return consumeIdent(input, table);
-    }
-
-    case CSSPropertyID::BackgroundRepeat: {
-        static constexpr CSSIdentValueEntry table[] = {
-            {"repeat", CSSValueID::Repeat},
-            {"repeat-x", CSSValueID::RepeatX},
-            {"repeat-y", CSSValueID::RepeatY},
-            {"no-repeat", CSSValueID::NoRepeat}
         };
 
         return consumeIdent(input, table);
@@ -4443,7 +4464,7 @@ bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& proper
 
             if(image == nullptr && (image = consumeImageOrNone(input)))
                 continue;
-            if(repeat == nullptr && (repeat = consumeBackgroundLayer(input, CSSPropertyID::BackgroundRepeat)))
+            if(repeat == nullptr && (repeat = consumeBackgroundRepeat(input)))
                 continue;
             if(attachment == nullptr && (attachment = consumeBackgroundLayer(input, CSSPropertyID::BackgroundAttachment)))
                 continue;

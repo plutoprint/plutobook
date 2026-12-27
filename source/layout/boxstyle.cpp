@@ -2603,10 +2603,8 @@ BackgroundRepeat BoxStyle::convertBackgroundRepeat(const CSSValue& value)
     switch(ident.value()) {
     case CSSValueID::Repeat:
         return BackgroundRepeat::Repeat;
-    case CSSValueID::RepeatX:
-        return BackgroundRepeat::RepeatX;
-    case CSSValueID::RepeatY:
-        return BackgroundRepeat::RepeatY;
+    case CSSValueID::Round:
+        return BackgroundRepeat::Round;
     case CSSValueID::NoRepeat:
         return BackgroundRepeat::NoRepeat;
     default:
@@ -2631,6 +2629,23 @@ BackgroundBox BoxStyle::convertBackgroundBox(const CSSValue& value)
     }
 
     return BackgroundBox::BorderBox;
+}
+
+BackgroundAttachment BoxStyle::convertBackgroundAttachment(const CSSValue& value)
+{
+    const auto& ident = to<CSSIdentValue>(value);
+    switch(ident.value()) {
+    case CSSValueID::Scroll:
+        return BackgroundAttachment::Scroll;
+    case CSSValueID::Fixed:
+        return BackgroundAttachment::Fixed;
+    case CSSValueID::Local:
+        return BackgroundAttachment::Local;
+    default:
+        assert(false);
+    }
+
+    return BackgroundAttachment::Scroll;
 }
 
 ObjectFit BoxStyle::convertObjectFit(const CSSValue& value)
