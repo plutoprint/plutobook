@@ -2165,6 +2165,8 @@ RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
 
 RefPtr<CSSValue> BoxStyle::resolveCalcs(const RefPtr<CSSValue>& value) const
 {
+    if(!value->containsCalc())
+        return value;
     switch(value->type()) {
     case CSSValueType::Calc:
         return resolveCalc(value);
@@ -2191,7 +2193,7 @@ RefPtr<CSSValue> BoxStyle::resolveCalcs(const RefPtr<CSSValue>& value) const
     case CSSValueType::List:
     case CSSValueType::Function: {
         CSSValueList values(heap());
-        for(const auto& item : static_cast<const CSSListValue&>(*value)) {
+        for(const auto& item : to<CSSListValue>(*value)) {
             auto newItem = resolveCalcs(item);
             if(newItem == nullptr)
                 return nullptr;

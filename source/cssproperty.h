@@ -15,6 +15,7 @@
 #include "color.h"
 #include "url.h"
 
+#include <algorithm>
 #include <numbers>
 #include <span>
 #include <vector>
@@ -623,6 +624,7 @@ public:
     CSSValue() = default;
     virtual ~CSSValue() = default;
     virtual CSSValueType type() const = 0;
+    virtual bool containsCalc() const { return false; }
     CSSValueID id() const;
 };
 
@@ -1081,6 +1083,7 @@ public:
     bool allowNegativeValues() const { return m_allowNegativeValues; }
     const CSSCalcList& values() const { return m_values; }
     CSSValueType type() const final { return CSSValueType::Calc; }
+    bool containsCalc() const final { return true; }
 
     std::optional<float> evaluate(float maximum, const CSSLengthResolver* resolver = nullptr) const;
 
@@ -1358,6 +1361,7 @@ public:
     const RefPtr<CSSValue>& first() const { return m_first; }
     const RefPtr<CSSValue>& second() const { return m_second; }
     CSSValueType type() const final { return CSSValueType::Pair; }
+    bool containsCalc() const final { return m_first->containsCalc() || m_second->containsCalc(); }
 
 private:
     CSSPairValue(RefPtr<CSSValue> first, RefPtr<CSSValue> second)
@@ -1387,6 +1391,7 @@ public:
     const RefPtr<CSSValue>& bottom() const { return m_bottom; }
     const RefPtr<CSSValue>& left() const { return m_left; }
     CSSValueType type() const final { return CSSValueType::Rect; }
+    bool containsCalc() const final;
 
 private:
     CSSRectValue(RefPtr<CSSValue> top, RefPtr<CSSValue> right, RefPtr<CSSValue> bottom, RefPtr<CSSValue> left)
@@ -1398,6 +1403,12 @@ private:
     RefPtr<CSSValue> m_bottom;
     RefPtr<CSSValue> m_left;
 };
+
+inline bool CSSRectValue::containsCalc() const
+{
+    return m_top->containsCalc() || m_right->containsCalc()
+        || m_bottom->containsCalc() || m_left->containsCalc();
+}
 
 inline RefPtr<CSSRectValue> CSSRectValue::create(Heap* heap, RefPtr<CSSValue> top, RefPtr<CSSValue> right, RefPtr<CSSValue> bottom, RefPtr<CSSValue> left)
 {
@@ -1424,11 +1435,17 @@ public:
     size_t size() const { return m_values.size(); }
     bool empty() const { return m_values.empty(); }
     CSSValueType type() const override { return CSSValueType::List; }
+    bool containsCalc() const final;
 
 protected:
     CSSListValue(CSSValueList values) : m_values(std::move(values)) {}
     CSSValueList m_values;
 };
+
+inline bool CSSListValue::containsCalc() const
+{
+    return std::ranges::any_of(m_values, [](const auto& value) { return value->containsCalc(); });
+}
 
 inline RefPtr<CSSListValue> CSSListValue::create(Heap* heap, CSSValueList values)
 {
