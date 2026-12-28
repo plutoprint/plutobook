@@ -281,7 +281,9 @@ void Box::paintLinkSource(GraphicsContext& context, const Rect& rect) const
 void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
 {
     paintLinkDestination(context, rect);
-    paintLinkSource(context, rect);
+    if(!style()->isVisibilityHidden()) {
+        paintLinkSource(context, rect);
+    }
 }
 
 static bool startsOnPage(const PaintInfo& info, const Rect& rect)
