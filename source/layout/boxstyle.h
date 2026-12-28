@@ -943,12 +943,12 @@ public:
     void setCustom(const HeapString& name, RefPtr<CSSVariableData> value);
 
     const CSSValue* get(CSSPropertyID id) const;
-    void set(CSSPropertyID id, RefPtr<const CSSValue> value);
+    void set(CSSPropertyID id, const CSSValue& value);
 
-    bool apply(CSSPropertyID id, const CSSValue& value);
+    RefPtr<const CSSValue> applyValue(CSSPropertyID id, const CSSValue& value);
 
-    void reset(CSSPropertyID id);
-    void inherit(CSSPropertyID id);
+    void resetValue(CSSPropertyID id);
+    void inheritValue(CSSPropertyID id);
 
     float convertLengthValue(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;

@@ -256,7 +256,7 @@ void StyleBuilder::buildStyle(BoxStyle* newStyle)
         case CSSPropertyID::LineHeight:
         case CSSPropertyID::Direction:
         case CSSPropertyID::WritingMode:
-            newStyle->set(property.id(), property.value());
+            newStyle->set(property.id(), *property.value());
             break;
         default:
             break;
@@ -301,7 +301,7 @@ void StyleBuilder::buildStyle(BoxStyle* newStyle)
         case CSSPropertyID::WritingMode:
             break;
         default:
-            newStyle->set(property.id(), property.value());
+            newStyle->set(property.id(), *property.value());
             break;
         }
     }

@@ -1192,26 +1192,22 @@ void BoxStyle::setCustom(const HeapString& name, RefPtr<CSSVariableData> value)
     m_customProperties->insert_or_assign(name, std::move(value));
 }
 
-void BoxStyle::set(CSSPropertyID id, RefPtr<const CSSValue> value)
+void BoxStyle::set(CSSPropertyID id, const CSSValue& value)
 {
-    switch(value->type()) {
-    case CSSValueType::Initial:
-        return reset(id);
-    case CSSValueType::Inherit:
-        return inherit(id);
-    case CSSValueType::Unset:
+    if(is<CSSUnsetValue>(value))
         return;
-    default:
-        value = value->resolve(this);
-        break;
+    if(is<CSSInitialValue>(value))
+        return resetValue(id);
+    if(is<CSSInheritValue>(value)) {
+        return inheritValue(id);
     }
 
-    if(apply(id, *value)) {
-        m_properties.insert_or_assign(id, std::move(value));
+    if(auto unapplied = applyValue(id, *value.resolve(this))) {
+        m_properties.insert_or_assign(id, std::move(unapplied));
     }
 }
 
-bool BoxStyle::apply(CSSPropertyID id, const CSSValue& value)
+RefPtr<const CSSValue> BoxStyle::applyValue(CSSPropertyID id, const CSSValue& value)
 {
     switch(id) {
     case CSSPropertyID::Display:
@@ -1219,7 +1215,9 @@ bool BoxStyle::apply(CSSPropertyID id, const CSSValue& value)
         break;
     case CSSPropertyID::Position:
         m_position = convertPosition(value);
-        return m_position == Position::Running;
+        if(m_position == Position::Running)
+            return value;
+        break;
     case CSSPropertyID::Float:
         m_floating = convertFloat(value);
         break;
@@ -1228,7 +1226,9 @@ bool BoxStyle::apply(CSSPropertyID id, const CSSValue& value)
         break;
     case CSSPropertyID::VerticalAlign:
         m_verticalAlignType = convertVerticalAlignType(value);
-        return m_verticalAlignType == VerticalAlignType::Length;
+        if(m_verticalAlignType == VerticalAlignType::Length)
+            return value;
+        break;
     case CSSPropertyID::Direction:
         m_direction = convertDirection(value);
         break;
@@ -1377,13 +1377,13 @@ bool BoxStyle::apply(CSSPropertyID id, const CSSValue& value)
         m_dominantBaseline = convertDominantBaseline(value);
         break;
     default:
-        return true;
+        return value;
     }
 
-    return false;
+    return nullptr;
 }
 
-void BoxStyle::reset(CSSPropertyID id)
+void BoxStyle::resetValue(CSSPropertyID id)
 {
     switch(id) {
     case CSSPropertyID::Display:
@@ -1555,7 +1555,7 @@ void BoxStyle::reset(CSSPropertyID id)
     m_properties.erase(id);
 }
 
-void BoxStyle::inherit(CSSPropertyID id)
+void BoxStyle::inheritValue(CSSPropertyID id)
 {
     if(auto value = m_parentStyle->get(id))
         m_properties.insert_or_assign(id, value);
