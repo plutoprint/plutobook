@@ -473,8 +473,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     auto wordSpacing = disableSpacing ? 0 : style->wordSpacing();
     auto heap = style->heap();
 
-    auto features = FontFeaturesBuilder(style).build();
-    const auto numStyleFeatures = features.size();
+    const auto styleFeatures = FontFeaturesBuilder(style).build();
 
     auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());
     auto textLength = static_cast<uint32_t>(text.length());
@@ -517,10 +516,11 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
         }
 
         assert(itemLength > 0);
-        features.resize(numStyleFeatures);
-        for(const auto& feature : fontData->features()) {
+
+        FontFeatures features;
+        for(const auto& feature : fontData->features())
             features.push_back({feature.first.value(), feature.second});
-        }
+        features.insert(features.end(), styleFeatures.begin(), styleFeatures.end());
 
         plutogfx_text_shape_options_t options;
         options.direction = direction == Direction::Ltr ? PLUTOGFX_TEXT_DIRECTION_LTR : PLUTOGFX_TEXT_DIRECTION_RTL;

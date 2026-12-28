@@ -1204,6 +1204,7 @@ FontFeatureList CSSFontFaceBuilder::featureSettings() const
         featureSettings.emplace_front(feature.tag(), feature.value());
     }
 
+    featureSettings.reverse();
     return featureSettings;
 }
 
@@ -1217,6 +1218,7 @@ FontVariationList CSSFontFaceBuilder::variationSettings() const
         variationSettings.emplace_front(variation.tag(), variation.value());
     }
 
+    variationSettings.reverse();
     return variationSettings;
 }
 

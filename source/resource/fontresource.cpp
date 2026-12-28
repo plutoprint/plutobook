@@ -483,6 +483,8 @@ static std::optional<FontMatch> createFontMatch(FcPattern* pattern)
         ++matchVariationIndex;
     }
 
+    match.features.reverse();
+    match.variations.reverse();
     return match;
 }
 
