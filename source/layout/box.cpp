@@ -292,12 +292,32 @@ static bool startsOnPage(const PaintInfo& info, const Rect& rect)
     return rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f);
 }
 
+static const Box* enclosingInlineLink(const Box* box)
+{
+    if(box->isInlineBox())
+        return nullptr;
+    const Node* node = box->node();
+    while(node && (node = node->parentNode())) {
+        auto parent = node->box();
+        if(parent == nullptr || !parent->isInlineBox())
+            return nullptr;
+        if(to<Element>(*node).isLinkSource()) {
+            return parent;
+        }
+    }
+
+    return nullptr;
+}
+
 void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
 {
     if(startsOnPage(info, rect))
         paintLinkDestination(*info, rect);
-    if(!style()->isVisibilityHidden()) {
-        paintLinkSource(*info, rect);
+    if(style()->isVisibilityHidden())
+        return;
+    paintLinkSource(*info, rect);
+    if(auto box = enclosingInlineLink(this)) {
+        box->paintLinkSource(*info, rect);
     }
 }
 
