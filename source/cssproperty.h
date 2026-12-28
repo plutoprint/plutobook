@@ -310,14 +310,14 @@ class CSSValue;
 
 class CSSProperty {
 public:
-    CSSProperty(CSSPropertyID id, CSSStyleOrigin origin, bool important, RefPtr<CSSValue> value)
+    CSSProperty(CSSPropertyID id, CSSStyleOrigin origin, bool important, RefPtr<const CSSValue> value)
         : m_id(id), m_origin(origin), m_important(important), m_value(std::move(value))
     {}
 
     CSSPropertyID id() const { return m_id; }
     CSSStyleOrigin origin() const { return m_origin; }
     bool important() const { return m_important; }
-    const RefPtr<CSSValue>& value() const { return m_value; }
+    const RefPtr<const CSSValue>& value() const { return m_value; }
 
     static CSSPropertyID id(std::string_view name);
     static CSSShorthand shorthand(CSSPropertyID id);
@@ -326,7 +326,7 @@ private:
     CSSPropertyID m_id;
     CSSStyleOrigin m_origin;
     bool m_important;
-    RefPtr<CSSValue> m_value;
+    RefPtr<const CSSValue> m_value;
 };
 
 using CSSPropertyList = std::pmr::vector<CSSProperty>;
@@ -627,7 +627,7 @@ public:
     CSSValueID id() const;
 };
 
-using CSSValueList = std::pmr::vector<RefPtr<CSSValue>>;
+using CSSValueList = std::pmr::vector<RefPtr<const CSSValue>>;
 
 class CSSInitialValue final : public CSSValue {
 public:
@@ -1344,23 +1344,23 @@ struct is_a<CSSUnicodeRangeValue> {
 
 class CSSPairValue final : public CSSValue {
 public:
-    static RefPtr<CSSPairValue> create(Heap* heap, RefPtr<CSSValue> first, RefPtr<CSSValue> second);
+    static RefPtr<CSSPairValue> create(Heap* heap, RefPtr<const CSSValue> first, RefPtr<const CSSValue> second);
 
-    const RefPtr<CSSValue>& first() const { return m_first; }
-    const RefPtr<CSSValue>& second() const { return m_second; }
+    const RefPtr<const CSSValue>& first() const { return m_first; }
+    const RefPtr<const CSSValue>& second() const { return m_second; }
     CSSValueType type() const final { return CSSValueType::Pair; }
     bool containsCalc() const final { return m_first->containsCalc() || m_second->containsCalc(); }
 
 private:
-    CSSPairValue(RefPtr<CSSValue> first, RefPtr<CSSValue> second)
+    CSSPairValue(RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
         : m_first(std::move(first)), m_second(std::move(second))
     {}
 
-    RefPtr<CSSValue> m_first;
-    RefPtr<CSSValue> m_second;
+    RefPtr<const CSSValue> m_first;
+    RefPtr<const CSSValue> m_second;
 };
 
-inline RefPtr<CSSPairValue> CSSPairValue::create(Heap* heap, RefPtr<CSSValue> first, RefPtr<CSSValue> second)
+inline RefPtr<CSSPairValue> CSSPairValue::create(Heap* heap, RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
 {
     return adoptPtr(new (heap) CSSPairValue(std::move(first), std::move(second)));
 }
@@ -1372,24 +1372,24 @@ struct is_a<CSSPairValue> {
 
 class CSSRectValue final : public CSSValue {
 public:
-    static RefPtr<CSSRectValue> create(Heap* heap, RefPtr<CSSValue> top, RefPtr<CSSValue> right, RefPtr<CSSValue> bottom, RefPtr<CSSValue> left);
+    static RefPtr<CSSRectValue> create(Heap* heap, RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left);
 
-    const RefPtr<CSSValue>& top() const { return m_top; }
-    const RefPtr<CSSValue>& right() const { return m_right; }
-    const RefPtr<CSSValue>& bottom() const { return m_bottom; }
-    const RefPtr<CSSValue>& left() const { return m_left; }
+    const RefPtr<const CSSValue>& top() const { return m_top; }
+    const RefPtr<const CSSValue>& right() const { return m_right; }
+    const RefPtr<const CSSValue>& bottom() const { return m_bottom; }
+    const RefPtr<const CSSValue>& left() const { return m_left; }
     CSSValueType type() const final { return CSSValueType::Rect; }
     bool containsCalc() const final;
 
 private:
-    CSSRectValue(RefPtr<CSSValue> top, RefPtr<CSSValue> right, RefPtr<CSSValue> bottom, RefPtr<CSSValue> left)
+    CSSRectValue(RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
         : m_top(std::move(top)), m_right(std::move(right)), m_bottom(std::move(bottom)), m_left(std::move(left))
     {}
 
-    RefPtr<CSSValue> m_top;
-    RefPtr<CSSValue> m_right;
-    RefPtr<CSSValue> m_bottom;
-    RefPtr<CSSValue> m_left;
+    RefPtr<const CSSValue> m_top;
+    RefPtr<const CSSValue> m_right;
+    RefPtr<const CSSValue> m_bottom;
+    RefPtr<const CSSValue> m_left;
 };
 
 inline bool CSSRectValue::containsCalc() const
@@ -1398,7 +1398,7 @@ inline bool CSSRectValue::containsCalc() const
         || m_bottom->containsCalc() || m_left->containsCalc();
 }
 
-inline RefPtr<CSSRectValue> CSSRectValue::create(Heap* heap, RefPtr<CSSValue> top, RefPtr<CSSValue> right, RefPtr<CSSValue> bottom, RefPtr<CSSValue> left)
+inline RefPtr<CSSRectValue> CSSRectValue::create(Heap* heap, RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
 {
     return adoptPtr(new (heap) CSSRectValue(std::move(top), std::move(right), std::move(bottom), std::move(left)));
 }
@@ -1416,9 +1416,9 @@ public:
     Iterator begin() const { return m_values.begin(); }
     Iterator end() const { return m_values.end(); }
 
-    const RefPtr<CSSValue>& front() const { return m_values.front(); }
-    const RefPtr<CSSValue>& back() const { return m_values.back(); }
-    const RefPtr<CSSValue>& at(size_t index) const { return m_values.at(index); }
+    const RefPtr<const CSSValue>& front() const { return m_values.front(); }
+    const RefPtr<const CSSValue>& back() const { return m_values.back(); }
+    const RefPtr<const CSSValue>& at(size_t index) const { return m_values.at(index); }
     const CSSValueList& values() const { return m_values; }
     size_t size() const { return m_values.size(); }
     bool empty() const { return m_values.empty(); }
@@ -1496,22 +1496,22 @@ struct is_a<CSSFunctionValue> {
 
 class CSSUnaryFunctionValue final : public CSSValue {
 public:
-    static RefPtr<CSSUnaryFunctionValue> create(Heap* heap, CSSFunctionID id, RefPtr<CSSValue> value);
+    static RefPtr<CSSUnaryFunctionValue> create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> value);
 
     CSSFunctionID id() const { return m_id; }
-    const RefPtr<CSSValue>& value() const { return m_value; }
+    const RefPtr<const CSSValue>& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::UnaryFunction; }
 
 private:
-    CSSUnaryFunctionValue(CSSFunctionID id, RefPtr<CSSValue> value)
+    CSSUnaryFunctionValue(CSSFunctionID id, RefPtr<const CSSValue> value)
         : m_id(id), m_value(std::move(value))
     {}
 
     CSSFunctionID m_id;
-    RefPtr<CSSValue> m_value;
+    RefPtr<const CSSValue> m_value;
 };
 
-inline RefPtr<CSSUnaryFunctionValue> CSSUnaryFunctionValue::create(Heap* heap, CSSFunctionID id, RefPtr<CSSValue> value)
+inline RefPtr<CSSUnaryFunctionValue> CSSUnaryFunctionValue::create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> value)
 {
     return adoptPtr(new (heap) CSSUnaryFunctionValue(id, std::move(value)));
 }

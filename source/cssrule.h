@@ -206,16 +206,16 @@ struct is_a<CSSStyleRule> {
 
 class CSSMediaFeature {
 public:
-    CSSMediaFeature(CSSPropertyID id, RefPtr<CSSValue> value)
+    CSSMediaFeature(CSSPropertyID id, RefPtr<const CSSValue> value)
         : m_id(id), m_value(std::move(value))
     {}
 
     CSSPropertyID id() const { return m_id; }
-    const RefPtr<CSSValue>& value() const { return m_value; }
+    const RefPtr<const CSSValue>& value() const { return m_value; }
 
 private:
     CSSPropertyID m_id;
-    RefPtr<CSSValue> m_value;
+    RefPtr<const CSSValue> m_value;
 };
 
 using CSSMediaFeatureList = std::pmr::forward_list<CSSMediaFeature>;
@@ -606,17 +606,17 @@ public:
 private:
     explicit CSSCounterStyle(RefPtr<CSSCounterStyleRule> rule);
     RefPtr<CSSCounterStyleRule> m_rule;
-    RefPtr<CSSIdentValue> m_system;
-    RefPtr<CSSCustomIdentValue> m_extends;
-    RefPtr<CSSIntegerValue> m_fixed;
-    RefPtr<CSSValue> m_negative;
-    RefPtr<CSSValue> m_prefix;
-    RefPtr<CSSValue> m_suffix;
-    RefPtr<CSSListValue> m_range;
-    RefPtr<CSSPairValue> m_pad;
-    RefPtr<CSSCustomIdentValue> m_fallback;
-    RefPtr<CSSListValue> m_symbols;
-    RefPtr<CSSListValue> m_additiveSymbols;
+    RefPtr<const CSSIdentValue> m_system;
+    RefPtr<const CSSCustomIdentValue> m_extends;
+    RefPtr<const CSSIntegerValue> m_fixed;
+    RefPtr<const CSSValue> m_negative;
+    RefPtr<const CSSValue> m_prefix;
+    RefPtr<const CSSValue> m_suffix;
+    RefPtr<const CSSListValue> m_range;
+    RefPtr<const CSSPairValue> m_pad;
+    RefPtr<const CSSCustomIdentValue> m_fallback;
+    RefPtr<const CSSListValue> m_symbols;
+    RefPtr<const CSSListValue> m_additiveSymbols;
     CSSCounterStyle* m_fallbackStyle = nullptr;
 };
 

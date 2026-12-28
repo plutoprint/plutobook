@@ -31,7 +31,7 @@ public:
     uint32_t specificity() const { return m_specificity; }
     uint32_t position() const { return m_position; }
     uint32_t sequence() const { return m_sequence; }
-    const RefPtr<CSSValue>& value() const { return m_value; }
+    const RefPtr<const CSSValue>& value() const { return m_value; }
 
     bool isLessThan(const CSSPropertyData& data) const;
 
@@ -42,7 +42,7 @@ private:
     uint32_t m_specificity;
     uint32_t m_position;
     uint32_t m_sequence;
-    RefPtr<CSSValue> m_value;
+    RefPtr<const CSSValue> m_value;
 };
 
 inline bool CSSPropertyData::isLessThan(const CSSPropertyData& data) const
@@ -323,13 +323,13 @@ public:
 
 private:
     const BoxStyle* m_parentStyle;
-    RefPtr<CSSValue> m_family;
-    RefPtr<CSSValue> m_size;
-    RefPtr<CSSValue> m_weight;
-    RefPtr<CSSValue> m_stretch;
-    RefPtr<CSSValue> m_style;
-    RefPtr<CSSValue> m_variationSettings;
-    RefPtr<CSSValue> m_lang;
+    RefPtr<const CSSValue> m_family;
+    RefPtr<const CSSValue> m_size;
+    RefPtr<const CSSValue> m_weight;
+    RefPtr<const CSSValue> m_stretch;
+    RefPtr<const CSSValue> m_style;
+    RefPtr<const CSSValue> m_variationSettings;
+    RefPtr<const CSSValue> m_lang;
 };
 
 FontDescriptionBuilder::FontDescriptionBuilder(const BoxStyle* parentStyle, const CSSPropertyDataList& properties)
@@ -1096,14 +1096,14 @@ public:
     RefPtr<SimpleFontFace> build(Document* document) const;
 
 private:
-    RefPtr<CSSValue> m_src;
-    RefPtr<CSSValue> m_family;
-    RefPtr<CSSValue> m_weight;
-    RefPtr<CSSValue> m_stretch;
-    RefPtr<CSSValue> m_style;
-    RefPtr<CSSValue> m_featureSettings;
-    RefPtr<CSSValue> m_variationSettings;
-    RefPtr<CSSValue> m_unicodeRange;
+    RefPtr<const CSSValue> m_src;
+    RefPtr<const CSSValue> m_family;
+    RefPtr<const CSSValue> m_weight;
+    RefPtr<const CSSValue> m_stretch;
+    RefPtr<const CSSValue> m_style;
+    RefPtr<const CSSValue> m_featureSettings;
+    RefPtr<const CSSValue> m_variationSettings;
+    RefPtr<const CSSValue> m_unicodeRange;
 };
 
 CSSFontFaceBuilder::CSSFontFaceBuilder(const CSSPropertyList& properties)

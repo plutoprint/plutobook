@@ -21,10 +21,10 @@ class RefCounted {
 public:
     RefCounted() = default;
 
-    void ref() { ++m_refCount; }
-    void deref() {
+    void ref() const { ++m_refCount; }
+    void deref() const {
         if(--m_refCount == 0) {
-            delete static_cast<T*>(this);
+            delete static_cast<const T*>(this);
         }
     }
 
@@ -34,7 +34,7 @@ public:
 private:
     RefCounted(const RefCounted&) = delete;
     RefCounted& operator=(const RefCounted&) = delete;
-    std::atomic_uint32_t m_refCount{1};
+    mutable std::atomic_uint32_t m_refCount{1};
 };
 
 template<typename T>
@@ -246,6 +246,20 @@ inline RefPtr<T> to(RefPtr<U>& value) {
     if(!is<T>(value))
         return nullptr;
     return static_cast<T&>(*value);
+}
+
+template<typename T, typename U>
+inline RefPtr<const T> to(const RefPtr<const U>& value) {
+    if(!is<T>(value))
+        return nullptr;
+    return static_cast<const T&>(*value);
+}
+
+template<typename T, typename U>
+inline RefPtr<const T> to(RefPtr<const U>& value) {
+    if(!is<T>(value))
+        return nullptr;
+    return static_cast<const T&>(*value);
 }
 
 } // namespace plutobook

@@ -1191,7 +1191,7 @@ void BoxStyle::setCustom(const HeapString& name, RefPtr<CSSVariableData> value)
     m_customProperties->insert_or_assign(name, std::move(value));
 }
 
-void BoxStyle::set(CSSPropertyID id, RefPtr<CSSValue> value)
+void BoxStyle::set(CSSPropertyID id, RefPtr<const CSSValue> value)
 {
     switch(value->type()) {
     case CSSValueType::Initial:
@@ -1743,7 +1743,7 @@ void BoxStyle::inherit(CSSPropertyID id)
     }
 }
 
-RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
+RefPtr<const CSSValue> BoxStyle::resolveLength(const RefPtr<const CSSValue>& value) const
 {
     const auto& length = to<CSSLengthValue>(*value);
     if(length.unit() == CSSLengthUnit::None || length.unit() == CSSLengthUnit::Pixels)
@@ -1751,7 +1751,7 @@ RefPtr<CSSValue> BoxStyle::resolveLength(const RefPtr<CSSValue>& value) const
     return CSSLengthValue::create(heap(), convertLengthValue(length));
 }
 
-RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
+RefPtr<const CSSValue> BoxStyle::resolveCalc(const RefPtr<const CSSValue>& value) const
 {
     const CSSLengthResolver resolver(this);
     const auto& calc = to<CSSCalcValue>(*value);
@@ -1778,7 +1778,7 @@ RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
     return CSSCalcValue::create(heap(), calc.resultType(), calc.allowNegativeValues(), std::move(values));
 }
 
-RefPtr<CSSValue> BoxStyle::resolveCalcs(const RefPtr<CSSValue>& value) const
+RefPtr<const CSSValue> BoxStyle::resolveCalcs(const RefPtr<const CSSValue>& value) const
 {
     if(!value->containsCalc())
         return value;

@@ -631,7 +631,7 @@ using FontFamilyList = std::forward_list<GlobalString>;
 class CSSValue;
 class CSSVariableData;
 
-using CSSPropertyMap = std::pmr::unordered_map<CSSPropertyID, RefPtr<CSSValue>>;
+using CSSPropertyMap = std::pmr::unordered_map<CSSPropertyID, RefPtr<const CSSValue>>;
 using CSSCustomPropertyMap = std::pmr::map<HeapString, RefPtr<CSSVariableData>, std::less<>>;
 
 enum class PseudoType : uint8_t {
@@ -942,17 +942,17 @@ public:
     CSSVariableData* getCustom(std::string_view name) const;
     void setCustom(const HeapString& name, RefPtr<CSSVariableData> value);
 
-    CSSValue* get(CSSPropertyID id) const;
-    void set(CSSPropertyID id, RefPtr<CSSValue> value);
+    const CSSValue* get(CSSPropertyID id) const;
+    void set(CSSPropertyID id, RefPtr<const CSSValue> value);
 
     bool apply(CSSPropertyID id, const CSSValue& value);
 
     void reset(CSSPropertyID id);
     void inherit(CSSPropertyID id);
 
-    RefPtr<CSSValue> resolveLength(const RefPtr<CSSValue>& value) const;
-    RefPtr<CSSValue> resolveCalc(const RefPtr<CSSValue>& value) const;
-    RefPtr<CSSValue> resolveCalcs(const RefPtr<CSSValue>& value) const;
+    RefPtr<const CSSValue> resolveLength(const RefPtr<const CSSValue>& value) const;
+    RefPtr<const CSSValue> resolveCalc(const RefPtr<const CSSValue>& value) const;
+    RefPtr<const CSSValue> resolveCalcs(const RefPtr<const CSSValue>& value) const;
 
     float convertLengthValue(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;
@@ -1141,7 +1141,7 @@ inline bool BoxStyle::breakAnywhere(bool inMinContent) const
         || (m_overflowWrap == OverflowWrap::BreakWord && !inMinContent);
 }
 
-inline CSSValue* BoxStyle::get(CSSPropertyID id) const
+inline const CSSValue* BoxStyle::get(CSSPropertyID id) const
 {
     auto it = m_properties.find(id);
     if(it == m_properties.end())
