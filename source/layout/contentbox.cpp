@@ -59,7 +59,7 @@ void ContentBoxBuilder::addValue(const CSSValue& value)
         addText(to<CSSStringValue>(value).value());
         break;
     case CSSValueType::Image:
-        addImage(to<CSSImageValue>(value).fetch(m_style->document()));
+        addImage(m_style->convertImage(value));
         break;
     case CSSValueType::Counter:
         addCounter(to<CSSCounterValue>(value));

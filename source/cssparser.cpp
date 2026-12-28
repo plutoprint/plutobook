@@ -2265,7 +2265,7 @@ RefPtr<CSSValue> CSSParser::consumeUrlOrNone(CSSTokenStream& input)
 RefPtr<CSSValue> CSSParser::consumeImage(CSSTokenStream& input)
 {
     if(auto token = consumeUrlToken(input))
-        return CSSImageValue::create(m_heap, m_context.completeUrl(token->data()));
+        return CSSUrlImageValue::create(m_heap, m_context.completeUrl(token->data()));
     return nullptr;
 }
 

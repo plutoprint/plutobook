@@ -1131,11 +1131,12 @@ bool BoxStyle::hasBackground() const
 
 bool BoxStyle::hasBackgroundImage() const
 {
-    auto images = to<CSSListValue>(get(CSSPropertyID::BackgroundImage));
-    if(images == nullptr)
+    auto values = get(CSSPropertyID::BackgroundImage);
+    if(values == nullptr)
         return false;
-    for(const auto& image : *images) {
-        if(!is<CSSInitialValue>(*image) && convertImageOrNone(*image)) {
+    for(const auto& value : to<CSSListValue>(*values)) {
+        auto image = to<CSSImageValue>(value);
+        if(image && image->hasImage(this)) {
             return true;
         }
     }
@@ -1937,7 +1938,7 @@ SVGPaint BoxStyle::convertPaint(const CSSValue& value) const
 
 RefPtr<Image> BoxStyle::convertImage(const CSSValue& value) const
 {
-    return to<CSSImageValue>(value).fetch(document());
+    return to<CSSImageValue>(value).image(this);
 }
 
 RefPtr<Image> BoxStyle::convertImageOrNone(const CSSValue& value) const

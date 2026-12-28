@@ -1420,15 +1420,20 @@ CSSVariableReferenceValue::CSSVariableReferenceValue(const CSSParserContext& con
 {
 }
 
-RefPtr<CSSImageValue> CSSImageValue::create(Heap* heap, Url value)
+bool CSSImageValue::hasImage(const BoxStyle* style) const
 {
-    return adoptPtr(new (heap) CSSImageValue(std::move(value)));
+    return image(style) != nullptr;
 }
 
-const RefPtr<Image>& CSSImageValue::fetch(Document* document) const
+RefPtr<CSSUrlImageValue> CSSUrlImageValue::create(Heap* heap, Url value)
+{
+    return adoptPtr(new (heap) CSSUrlImageValue(std::move(value)));
+}
+
+RefPtr<Image> CSSUrlImageValue::image(const BoxStyle* style) const
 {
     if(m_image == nullptr) {
-        if(auto resource = document->fetchImageResource(m_value)) {
+        if(auto resource = style->document()->fetchImageResource(m_value)) {
             m_image = resource->image();
         }
     }
@@ -1436,7 +1441,7 @@ const RefPtr<Image>& CSSImageValue::fetch(Document* document) const
     return m_image;
 }
 
-CSSImageValue::CSSImageValue(Url value)
+CSSUrlImageValue::CSSUrlImageValue(Url value)
     : m_value(std::move(value))
 {
 }

@@ -1195,23 +1195,29 @@ struct is_a<CSSUrlValue> {
 
 class Image;
 
-class CSSImageValue final : public CSSValue {
+class CSSImageValue : public CSSValue {
 public:
-    static RefPtr<CSSImageValue> create(Heap* heap, Url value);
-
-    const Url& value() const { return m_value; }
-    const RefPtr<Image>& fetch(Document* document) const;
+    virtual RefPtr<Image> image(const BoxStyle* style) const = 0;
+    virtual bool hasImage(const BoxStyle* style) const;
     CSSValueType type() const final { return CSSValueType::Image; }
-
-private:
-    CSSImageValue(Url value);
-    Url m_value;
-    mutable RefPtr<Image> m_image;
 };
 
 template<>
 struct is_a<CSSImageValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Image; }
+};
+
+class CSSUrlImageValue final : public CSSImageValue {
+public:
+    static RefPtr<CSSUrlImageValue> create(Heap* heap, Url value);
+
+    const Url& value() const { return m_value; }
+    RefPtr<Image> image(const BoxStyle* style) const final;
+
+private:
+    CSSUrlImageValue(Url value);
+    const Url m_value;
+    mutable RefPtr<Image> m_image;
 };
 
 class CSSColorValue final : public CSSValue {
