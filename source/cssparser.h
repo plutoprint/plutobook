@@ -114,6 +114,12 @@ private:
     RefPtr<CSSValue> consumeUrlOrNone(CSSTokenStream& input);
     RefPtr<CSSValue> consumeImage(CSSTokenStream& input);
     RefPtr<CSSValue> consumeImageOrNone(CSSTokenStream& input);
+
+    RefPtr<CSSValue> consumeLinearGradientGeometry(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeRadialGradientGeometry(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeGradientStops(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeGradient(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeBackgroundImage(CSSTokenStream& input);
     RefPtr<CSSValue> consumeColor(CSSTokenStream& input);
 
     RefPtr<CSSValue> consumePaint(CSSTokenStream& input);

@@ -2281,6 +2281,206 @@ RefPtr<CSSValue> CSSParser::consumeImageOrNone(CSSTokenStream& input)
     return consumeImage(input);
 }
 
+RefPtr<CSSValue> CSSParser::consumeLinearGradientGeometry(CSSTokenStream& input)
+{
+    static constexpr CSSIdentValueEntry horizontalTable[] = {
+        {"left", CSSValueID::Left},
+        {"right", CSSValueID::Right}
+    };
+
+    static constexpr CSSIdentValueEntry verticalTable[] = {
+        {"top", CSSValueID::Top},
+        {"bottom", CSSValueID::Bottom}
+    };
+
+    if(auto angle = consumeAngle(input)) {
+        if(!input.consumeCommaIncludingWhitespace())
+            return nullptr;
+        return angle;
+    }
+
+    if(!consumeIdentIncludingWhitespace(input, "to"))
+        return CSSAngleValue::create(m_heap, 180.f);
+    RefPtr<CSSValue> horizontal;
+    RefPtr<CSSValue> vertical;
+    for(int index = 0; index < 2; ++index) {
+        if(horizontal == nullptr && (horizontal = consumeIdent(input, horizontalTable)))
+            continue;
+        if(vertical == nullptr && (vertical = consumeIdent(input, verticalTable)))
+            continue;
+        break;
+    }
+
+    if(horizontal == nullptr && vertical == nullptr)
+        return nullptr;
+    if(!input.consumeCommaIncludingWhitespace())
+        return nullptr;
+    if(horizontal == nullptr)
+        horizontal = CSSIdentValue::create(CSSValueID::Center);
+    if(vertical == nullptr)
+        vertical = CSSIdentValue::create(CSSValueID::Center);
+    return CSSPairValue::create(m_heap, std::move(horizontal), std::move(vertical));
+}
+
+RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
+{
+    static constexpr CSSIdentValueEntry shapeTable[] = {
+        {"circle", CSSValueID::Circle},
+        {"ellipse", CSSValueID::Ellipse}
+    };
+
+    static constexpr CSSIdentValueEntry extentTable[] = {
+        {"closest-corner", CSSValueID::ClosestCorner},
+        {"closest-side", CSSValueID::ClosestSide},
+        {"farthest-corner", CSSValueID::FarthestCorner},
+        {"farthest-side", CSSValueID::FarthestSide}
+    };
+
+    RefPtr<CSSValue> radius;
+    RefPtr<CSSValue> size;
+
+    auto shape = consumeIdent(input, shapeTable);
+    auto extent = consumeIdent(input, extentTable);
+    if(extent == nullptr) {
+        if((radius = consumeLength(input, false, false))) {
+            if(auto height = consumeLengthOrPercent(input, false, false))
+                size = CSSPairValue::create(m_heap, std::move(radius), std::move(height));
+        } else if(auto width = consumeLengthOrPercent(input, false, false)) {
+            auto height = consumeLengthOrPercent(input, false, false);
+            if(height == nullptr)
+                return nullptr;
+            size = CSSPairValue::create(m_heap, std::move(width), std::move(height));
+        }
+    }
+
+    if(shape == nullptr)
+        shape = consumeIdent(input, shapeTable);
+    if(shape && shape->id() == CSSValueID::Circle && size)
+        return nullptr;
+    if(shape && shape->id() == CSSValueID::Ellipse && radius) {
+        return nullptr;
+    }
+
+    RefPtr<CSSValue> position;
+    if(consumeIdentIncludingWhitespace(input, "at")) {
+        position = consumeObjectPosition(input);
+        if(position == nullptr) {
+            return nullptr;
+        }
+    }
+
+    if((shape || extent || radius || size || position) && !input.consumeCommaIncludingWhitespace()) {
+        return nullptr;
+    }
+
+    auto resolveShape = [&]() -> RefPtr<CSSValue> {
+        if(shape)
+            return shape;
+        if(radius)
+            return CSSIdentValue::create(CSSValueID::Circle);
+        return CSSIdentValue::create(CSSValueID::Ellipse);
+    };
+
+    auto resolveSize = [&]() -> RefPtr<CSSValue> {
+        if(radius)
+            return radius;
+        if(size)
+            return size;
+        if(extent)
+            return extent;
+        return CSSIdentValue::create(CSSValueID::FarthestCorner);
+    };
+
+    auto resolvePosition = [&]() -> RefPtr<CSSValue> {
+        if(position)
+            return position;
+        auto center = CSSIdentValue::create(CSSValueID::Center);
+        return CSSPairValue::create(m_heap, center, center);
+    };
+
+    CSSValueList values(m_heap);
+    values.push_back(resolveShape());
+    values.push_back(resolveSize());
+    values.push_back(resolvePosition());
+    return CSSListValue::create(m_heap, std::move(values));
+}
+
+RefPtr<CSSValue> CSSParser::consumeGradientStops(CSSTokenStream& input)
+{
+    CSSValueList values(m_heap);
+    do {
+        if(!values.empty()) {
+            if(auto hint = consumeLengthOrPercent(input, true, false)) {
+                values.push_back(std::move(hint));
+                if(!input.consumeCommaIncludingWhitespace()) {
+                    return nullptr;
+                }
+            }
+        }
+
+        auto color = consumeColor(input);
+        if(color == nullptr)
+            return nullptr;
+        auto start = consumeLengthOrPercent(input, true, false);
+        auto end = consumeLengthOrPercent(input, true, false);
+        if(start == nullptr)
+            start = CSSIdentValue::create(CSSValueID::Auto);
+        values.push_back(CSSPairValue::create(m_heap, color, std::move(start)));
+        if(end) {
+            values.push_back(CSSPairValue::create(m_heap, color, std::move(end)));
+        }
+    } while(input.consumeCommaIncludingWhitespace());
+    if(!input.empty())
+        return nullptr;
+    return CSSListValue::create(m_heap, std::move(values));
+}
+
+RefPtr<CSSValue> CSSParser::consumeGradient(CSSTokenStream& input)
+{
+    static constexpr CSSIdentEntry<CSSFunctionID> table[] = {
+        {"linear-gradient", CSSFunctionID::LinearGradient},
+        {"radial-gradient", CSSFunctionID::RadialGradient},
+        {"repeating-linear-gradient", CSSFunctionID::RepeatingLinearGradient},
+        {"repeating-radial-gradient", CSSFunctionID::RepeatingRadialGradient}
+    };
+
+    if(input->type() != CSSToken::Type::Function)
+        return nullptr;
+    auto id = matchIdent(table, input->data());
+    if(id == std::nullopt)
+        return nullptr;
+    CSSTokenStreamGuard guard(input);
+    auto block = input.consumeBlock();
+    block.consumeWhitespace();
+
+    RefPtr<CSSValue> geometry;
+    switch(id.value()) {
+    case CSSFunctionID::RadialGradient:
+    case CSSFunctionID::RepeatingRadialGradient:
+        geometry = consumeRadialGradientGeometry(block);
+        break;
+    default:
+        geometry = consumeLinearGradientGeometry(block);
+        break;
+    }
+
+    if(geometry == nullptr)
+        return nullptr;
+    auto stops = consumeGradientStops(block);
+    if(stops == nullptr)
+        return nullptr;
+    input.consumeWhitespace();
+    guard.release();
+    return CSSGradientValue::create(m_heap, id.value(), std::move(geometry), std::move(stops));
+}
+
+RefPtr<CSSValue> CSSParser::consumeBackgroundImage(CSSTokenStream& input)
+{
+    if(auto value = consumeGradient(input))
+        return value;
+    return consumeImageOrNone(input);
+}
+
 static std::optional<Color> parseHexColor(std::string_view data)
 {
     for(auto cc : data) {
@@ -3515,7 +3715,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPro
 {
     switch(id) {
     case CSSPropertyID::BackgroundImage:
-        return consumeImageOrNone(input);
+        return consumeBackgroundImage(input);
     case CSSPropertyID::BackgroundPosition:
         return consumeBackgroundPosition(input);
     case CSSPropertyID::BackgroundSize:
@@ -4599,7 +4799,7 @@ bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& proper
                 continue;
             }
 
-            if(image == nullptr && (image = consumeImageOrNone(input)))
+            if(image == nullptr && (image = consumeBackgroundImage(input)))
                 continue;
             if(repeat == nullptr && (repeat = consumeBackgroundRepeat(input)))
                 continue;

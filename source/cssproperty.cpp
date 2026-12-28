@@ -11,6 +11,7 @@
 #include "document.h"
 #include "boxstyle.h"
 #include "imageresource.h"
+#include "styleimage.h"
 #include "stringutils.h"
 
 #include <algorithm>
@@ -1443,6 +1444,30 @@ RefPtr<Image> CSSUrlImageValue::image(const BoxStyle* style) const
 
 CSSUrlImageValue::CSSUrlImageValue(Url value)
     : m_value(std::move(value))
+{
+}
+
+RefPtr<CSSGradientValue> CSSGradientValue::create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops)
+{
+    return adoptPtr(new (heap) CSSGradientValue(id, std::move(geometry), std::move(stops)));
+}
+
+RefPtr<const CSSValue> CSSGradientValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    auto geometry = m_geometry->resolve(style);
+    auto stops = m_stops->resolve(style);
+    return CSSGradientValue::create(style->heap(), m_id, std::move(geometry), std::move(stops));
+}
+
+RefPtr<Image> CSSGradientValue::image(const BoxStyle* style) const
+{
+    return StyleGradientImage::create(style, *this);
+}
+
+CSSGradientValue::CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops)
+    : m_id(id), m_geometry(std::move(geometry)), m_stops(std::move(stops))
 {
 }
 

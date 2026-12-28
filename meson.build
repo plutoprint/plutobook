@@ -245,6 +245,7 @@ plutobook_sources = [
     'source/layout/pagebox.cpp',
     'source/layout/qrcodegen.c',
     'source/layout/replacedbox.cpp',
+    'source/layout/styleimage.cpp',
     'source/layout/svgboxmodel.cpp',
     'source/layout/svgcontainerbox.cpp',
     'source/layout/svggeometrybox.cpp',

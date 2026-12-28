@@ -371,6 +371,8 @@ enum class CSSValueID : uint16_t {
     Clip,
     CloseQuote,
     Closed,
+    ClosestCorner,
+    ClosestSide,
     Collapse,
     Color,
     ColorBurn,
@@ -395,6 +397,7 @@ enum class CSSValueID : uint16_t {
     DiscretionaryLigatures,
     Dotted,
     Double,
+    Ellipse,
     Ellipsis,
     Embed,
     Emoji,
@@ -405,6 +408,8 @@ enum class CSSValueID : uint16_t {
     Extends,
     ExtraCondensed,
     ExtraExpanded,
+    FarthestCorner,
+    FarthestSide,
     Fill,
     FitContent,
     Fixed,
@@ -1461,9 +1466,13 @@ enum class CSSFunctionID {
     Element,
     Format,
     Leader,
+    LinearGradient,
     Local,
     Matrix,
     Qrcode,
+    RadialGradient,
+    RepeatingLinearGradient,
+    RepeatingRadialGradient,
     Rotate,
     Running,
     Scale,
@@ -1502,6 +1511,25 @@ inline RefPtr<CSSFunctionValue> CSSFunctionValue::create(Heap* heap, CSSFunction
 template<>
 struct is_a<CSSFunctionValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Function; }
+};
+
+class CSSGradientValue final : public CSSImageValue {
+public:
+    static RefPtr<CSSGradientValue> create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
+
+    CSSFunctionID id() const { return m_id; }
+    const RefPtr<const CSSValue>& geometry() const { return m_geometry; }
+    const RefPtr<const CSSValue>& stops() const { return m_stops; }
+    RefPtr<Image> image(const BoxStyle* style) const final;
+    bool hasImage(const BoxStyle* style) const final { return true; }
+    bool needsResolve() const final { return m_geometry->needsResolve() || m_stops->needsResolve(); }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
+
+private:
+    CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
+    CSSFunctionID m_id;
+    RefPtr<const CSSValue> m_geometry;
+    RefPtr<const CSSValue> m_stops;
 };
 
 class CSSUnaryFunctionValue final : public CSSValue {
