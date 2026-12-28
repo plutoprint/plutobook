@@ -8,6 +8,7 @@
 
 #include "textshape.h"
 #include "boxstyle.h"
+#include "cssproperty.h"
 #include "fontresource.h"
 #include "graphicscontext.h"
 #include "geometry.h"
@@ -178,6 +179,287 @@ static UScriptCode resolveScriptCode(UChar32 cc)
     return scriptCode;
 }
 
+using FontFeatures = std::vector<plutogfx_font_feature_t>;
+
+class FontFeaturesBuilder {
+public:
+    explicit FontFeaturesBuilder(const BoxStyle* style) : m_style(style) {}
+
+    FontFeatures build() const;
+
+private:
+    void buildKerning(FontFeatures& features) const;
+    void buildVariantLigatures(FontFeatures& features) const;
+    void buildVariantPosition(FontFeatures& features) const;
+    void buildVariantCaps(FontFeatures& features) const;
+    void buildVariantNumeric(FontFeatures& features) const;
+    void buildVariantEastAsian(FontFeatures& features) const;
+    void buildFeatureSettings(FontFeatures& features) const;
+
+    const BoxStyle* m_style;
+};
+
+FontFeatures FontFeaturesBuilder::build() const
+{
+    FontFeatures features;
+    buildKerning(features);
+    buildVariantLigatures(features);
+    buildVariantPosition(features);
+    buildVariantCaps(features);
+    buildVariantNumeric(features);
+    buildVariantEastAsian(features);
+    buildFeatureSettings(features);
+    return features;
+}
+
+void FontFeaturesBuilder::buildKerning(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontKerning);
+    if(value == nullptr)
+        return;
+    constexpr FontTag kernTag("kern");
+    const auto& ident = to<CSSIdentValue>(*value);
+    switch(ident.id()) {
+    case CSSValueID::Auto:
+        break;
+    case CSSValueID::Normal:
+        features.push_back({kernTag.value(), 1});
+        break;
+    case CSSValueID::None:
+        features.push_back({kernTag.value(), 0});
+        break;
+    default:
+        assert(false);
+    }
+}
+
+void FontFeaturesBuilder::buildVariantLigatures(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontVariantLigatures);
+    if(value == nullptr)
+        return;
+    constexpr FontTag ligaTag("liga");
+    constexpr FontTag cligTag("clig");
+    constexpr FontTag hligTag("hlig");
+    constexpr FontTag dligTag("dlig");
+    constexpr FontTag caltTag("calt");
+    if(auto ident = to<CSSIdentValue>(value)) {
+        if(ident->value() == CSSValueID::Normal)
+            return;
+        assert(ident->value() == CSSValueID::None);
+        features.push_back({ligaTag.value(), 0});
+        features.push_back({cligTag.value(), 0});
+        features.push_back({hligTag.value(), 0});
+        features.push_back({dligTag.value(), 0});
+        features.push_back({caltTag.value(), 0});
+        return;
+    }
+
+    for(const auto& item : to<CSSListValue>(*value)) {
+        const auto& ident = to<CSSIdentValue>(*item);
+        switch(ident.id()) {
+        case CSSValueID::CommonLigatures:
+            features.push_back({ligaTag.value(), 1});
+            features.push_back({cligTag.value(), 1});
+            break;
+        case CSSValueID::NoCommonLigatures:
+            features.push_back({ligaTag.value(), 0});
+            features.push_back({cligTag.value(), 0});
+            break;
+        case CSSValueID::HistoricalLigatures:
+            features.push_back({hligTag.value(), 1});
+            break;
+        case CSSValueID::NoHistoricalLigatures:
+            features.push_back({hligTag.value(), 0});
+            break;
+        case CSSValueID::DiscretionaryLigatures:
+            features.push_back({dligTag.value(), 1});
+            break;
+        case CSSValueID::NoDiscretionaryLigatures:
+            features.push_back({dligTag.value(), 0});
+            break;
+        case CSSValueID::Contextual:
+            features.push_back({caltTag.value(), 1});
+            break;
+        case CSSValueID::NoContextual:
+            features.push_back({caltTag.value(), 0});
+            break;
+        default:
+            assert(false);
+        }
+    }
+}
+
+void FontFeaturesBuilder::buildVariantPosition(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontVariantPosition);
+    if(value == nullptr)
+        return;
+    constexpr FontTag subsTag("subs");
+    constexpr FontTag supsTag("sups");
+    const auto& ident = to<CSSIdentValue>(*value);
+    switch(ident.id()) {
+    case CSSValueID::Normal:
+        break;
+    case CSSValueID::Sub:
+        features.push_back({subsTag.value(), 1});
+        break;
+    case CSSValueID::Super:
+        features.push_back({supsTag.value(), 1});
+        break;
+    default:
+        assert(false);
+    }
+}
+
+void FontFeaturesBuilder::buildVariantCaps(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontVariantCaps);
+    if(value == nullptr)
+        return;
+    constexpr FontTag smcpTag("smcp");
+    constexpr FontTag c2scTag("c2sc");
+    constexpr FontTag pcapTag("pcap");
+    constexpr FontTag c2pcTag("c2pc");
+    constexpr FontTag unicTag("unic");
+    constexpr FontTag titlTag("titl");
+    const auto& ident = to<CSSIdentValue>(*value);
+    switch(ident.id()) {
+    case CSSValueID::Normal:
+        break;
+    case CSSValueID::SmallCaps:
+        features.push_back({smcpTag.value(), 1});
+        break;
+    case CSSValueID::AllSmallCaps:
+        features.push_back({c2scTag.value(), 1});
+        features.push_back({smcpTag.value(), 1});
+        break;
+    case CSSValueID::PetiteCaps:
+        features.push_back({pcapTag.value(), 1});
+        break;
+    case CSSValueID::AllPetiteCaps:
+        features.push_back({c2pcTag.value(), 1});
+        features.push_back({pcapTag.value(), 1});
+        break;
+    case CSSValueID::Unicase:
+        features.push_back({unicTag.value(), 1});
+        break;
+    case CSSValueID::TitlingCaps:
+        features.push_back({titlTag.value(), 1});
+        break;
+    default:
+        assert(false);
+    }
+}
+
+void FontFeaturesBuilder::buildVariantNumeric(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontVariantNumeric);
+    if(value == nullptr || value->id() == CSSValueID::Normal)
+        return;
+    constexpr FontTag lnumTag("lnum");
+    constexpr FontTag onumTag("onum");
+    constexpr FontTag pnumTag("pnum");
+    constexpr FontTag tnumTag("tnum");
+    constexpr FontTag fracTag("frac");
+    constexpr FontTag afrcTag("afrc");
+    constexpr FontTag ordnTag("ordn");
+    constexpr FontTag zeroTag("zero");
+    for(const auto& item : to<CSSListValue>(*value)) {
+        const auto& ident = to<CSSIdentValue>(*item);
+        switch(ident.id()) {
+        case CSSValueID::LiningNums:
+            features.push_back({lnumTag.value(), 1});
+            break;
+        case CSSValueID::OldstyleNums:
+            features.push_back({onumTag.value(), 1});
+            break;
+        case CSSValueID::ProportionalNums:
+            features.push_back({pnumTag.value(), 1});
+            break;
+        case CSSValueID::TabularNums:
+            features.push_back({tnumTag.value(), 1});
+            break;
+        case CSSValueID::DiagonalFractions:
+            features.push_back({fracTag.value(), 1});
+            break;
+        case CSSValueID::StackedFractions:
+            features.push_back({afrcTag.value(), 1});
+            break;
+        case CSSValueID::Ordinal:
+            features.push_back({ordnTag.value(), 1});
+            break;
+        case CSSValueID::SlashedZero:
+            features.push_back({zeroTag.value(), 1});
+            break;
+        default:
+            assert(false);
+        }
+    }
+}
+
+void FontFeaturesBuilder::buildVariantEastAsian(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontVariantEastAsian);
+    if(value == nullptr || value->id() == CSSValueID::Normal)
+        return;
+    constexpr FontTag jp78Tag("jp78");
+    constexpr FontTag jp83Tag("jp83");
+    constexpr FontTag jp90Tag("jp90");
+    constexpr FontTag jp04Tag("jp04");
+    constexpr FontTag smplTag("smpl");
+    constexpr FontTag tradTag("trad");
+    constexpr FontTag fwidTag("fwid");
+    constexpr FontTag pwidTag("pwid");
+    constexpr FontTag rubyTag("ruby");
+    for(const auto& item : to<CSSListValue>(*value)) {
+        const auto& ident = to<CSSIdentValue>(*item);
+        switch(ident.id()) {
+        case CSSValueID::Jis78:
+            features.push_back({jp78Tag.value(), 1});
+            break;
+        case CSSValueID::Jis83:
+            features.push_back({jp83Tag.value(), 1});
+            break;
+        case CSSValueID::Jis90:
+            features.push_back({jp90Tag.value(), 1});
+            break;
+        case CSSValueID::Jis04:
+            features.push_back({jp04Tag.value(), 1});
+            break;
+        case CSSValueID::Simplified:
+            features.push_back({smplTag.value(), 1});
+            break;
+        case CSSValueID::Traditional:
+            features.push_back({tradTag.value(), 1});
+            break;
+        case CSSValueID::FullWidth:
+            features.push_back({fwidTag.value(), 1});
+            break;
+        case CSSValueID::ProportionalWidth:
+            features.push_back({pwidTag.value(), 1});
+            break;
+        case CSSValueID::Ruby:
+            features.push_back({rubyTag.value(), 1});
+            break;
+        default:
+            assert(false);
+        }
+    }
+}
+
+void FontFeaturesBuilder::buildFeatureSettings(FontFeatures& features) const
+{
+    auto value = m_style->get(CSSPropertyID::FontFeatureSettings);
+    if(value == nullptr || value->id() == CSSValueID::Normal)
+        return;
+    for(const auto& item : to<CSSListValue>(*value)) {
+        const auto& feature = to<CSSFontFeatureValue>(*item);
+        const FontTag tag(feature.tag());
+        features.push_back({tag.value(), feature.value()});
+    }
+}
+
 constexpr uint32_t kMaxGlyphs = 1 << 16;
 constexpr uint32_t kMaxCharacters = kMaxGlyphs;
 
@@ -191,9 +473,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     auto wordSpacing = disableSpacing ? 0 : style->wordSpacing();
     auto heap = style->heap();
 
-    std::vector<plutogfx_font_feature_t> features;
-    for(const auto& feature : style->fontFeatures())
-        features.push_back({feature.first.value(), feature.second});
+    auto features = FontFeaturesBuilder(style).build();
     const auto numStyleFeatures = features.size();
 
     auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());

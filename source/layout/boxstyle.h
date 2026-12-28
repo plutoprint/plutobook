@@ -624,9 +624,7 @@ class Book;
 enum class CSSValueID : uint16_t;
 enum class CSSPropertyID : uint16_t;
 
-using FontFeature = std::pair<FontTag, int>;
 using FontVariation = std::pair<FontTag, float>;
-using FontFeatureList = std::forward_list<FontFeature>;
 using FontVariationList = std::forward_list<FontVariation>;
 using FontFamilyList = std::forward_list<GlobalString>;
 
@@ -951,8 +949,6 @@ public:
 
     void reset(CSSPropertyID id);
     void inherit(CSSPropertyID id);
-
-    FontFeatureList fontFeatures() const;
 
     RefPtr<CSSValue> resolveLength(const RefPtr<CSSValue>& value) const;
     RefPtr<CSSValue> resolveCalc(const RefPtr<CSSValue>& value) const;
