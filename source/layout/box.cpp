@@ -286,67 +286,6 @@ void Box::paintAnnotation(GraphicsContext& context, const Rect& rect) const
     }
 }
 
-static bool startsOnPage(const PaintInfo& info, const Rect& rect)
-{
-    const auto& pageRect = info.rect();
-    return rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f);
-}
-
-static const Box* enclosingInlineLink(const Box* box)
-{
-    if(box->isInlineBox())
-        return nullptr;
-    const Node* node = box->node();
-    while(node && (node = node->parentNode())) {
-        auto parent = node->box();
-        if(parent == nullptr || !parent->isInlineBox())
-            return nullptr;
-        if(to<Element>(*node).isLinkSource()) {
-            return parent;
-        }
-    }
-
-    return nullptr;
-}
-
-void Box::paintAnnotation(const PaintInfo& info, const Rect& rect) const
-{
-    if(startsOnPage(info, rect))
-        paintLinkDestination(*info, rect);
-    if(style()->isVisibilityHidden())
-        return;
-    paintLinkSource(*info, rect);
-    if(auto box = enclosingInlineLink(this)) {
-        box->paintLinkSource(*info, rect);
-    }
-}
-
-static bool isRepeatedOnPages(const Box* box)
-{
-    while(box) {
-        if(box->isFixedPositioned() || box->isPageMarginBox())
-            return true;
-        if(box->isTableHeader() || box->isTableFooter())
-            return true;
-        box = box->parentBox();
-    }
-
-    return false;
-}
-
-void Box::paintBookmark(const PaintInfo& info, const Rect& rect) const
-{
-    if(style()->isVisibilityHidden())
-        return;
-    const auto* element = to<Element>(m_node);
-    if(element == nullptr || !startsOnPage(info, rect))
-        return;
-    const auto* bookmark = document()->getBookmark(element);
-    if(bookmark == nullptr || isRepeatedOnPages(this))
-        return;
-    info->addBookmark(bookmark->title, bookmark->level, bookmark->open, bookmark->order, rect.origin());
-}
-
 void Box::build()
 {
     auto child = m_firstChild;
@@ -508,6 +447,67 @@ void BoxModel::paintOutline(const PaintInfo& info, const Rect& borderRect) const
     if(!style()->isVisibilityHidden())
         BorderPainter::paintOutline(info, borderRect, style());
     paintAnnotation(info, borderRect);
+}
+
+static bool startsOnPage(const PaintInfo& info, const Rect& rect)
+{
+    const auto& pageRect = info.rect();
+    return rect.y < pageRect.bottom() && (rect.y >= pageRect.y || pageRect.y <= 0.f);
+}
+
+static const Box* enclosingInlineLink(const Box* box)
+{
+    if(box->isInlineBox())
+        return nullptr;
+    const Node* node = box->node();
+    while(node && (node = node->parentNode())) {
+        auto parent = node->box();
+        if(parent == nullptr || !parent->isInlineBox())
+            return nullptr;
+        if(to<Element>(*node).isLinkSource()) {
+            return parent;
+        }
+    }
+
+    return nullptr;
+}
+
+void BoxModel::paintAnnotation(const PaintInfo& info, const Rect& rect) const
+{
+    if(startsOnPage(info, rect))
+        paintLinkDestination(*info, rect);
+    if(style()->isVisibilityHidden())
+        return;
+    paintLinkSource(*info, rect);
+    if(auto box = enclosingInlineLink(this)) {
+        box->paintLinkSource(*info, rect);
+    }
+}
+
+static bool isRepeatedOnPages(const Box* box)
+{
+    while(box) {
+        if(box->isFixedPositioned() || box->isPageMarginBox())
+            return true;
+        if(box->isTableHeader() || box->isTableFooter())
+            return true;
+        box = box->parentBox();
+    }
+
+    return false;
+}
+
+void BoxModel::paintBookmark(const PaintInfo& info, const Rect& rect) const
+{
+    if(style()->isVisibilityHidden())
+        return;
+    const auto* element = to<Element>(node());
+    if(element && startsOnPage(info, rect)) {
+        const auto* bookmark = document()->getBookmark(element);
+        if(bookmark && !isRepeatedOnPages(this)) {
+            info->addBookmark(bookmark->title, bookmark->level, bookmark->open, bookmark->order, rect.origin());
+        }
+    }
 }
 
 void BoxModel::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)

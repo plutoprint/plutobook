@@ -242,8 +242,6 @@ public:
     void paintLinkDestination(GraphicsContext& context, const Rect& rect) const;
     void paintLinkSource(GraphicsContext& context, const Rect& rect) const;
     void paintAnnotation(GraphicsContext& context, const Rect& rect) const;
-    void paintAnnotation(const PaintInfo& info, const Rect& rect) const;
-    void paintBookmark(const PaintInfo& info, const Rect& rect) const;
 
     virtual Rect fillBoundingBox() const { return Rect::Invalid; }
     virtual Rect strokeBoundingBox() const { return Rect::Invalid; }
@@ -312,6 +310,8 @@ public:
 
     void paintBorder(const PaintInfo& info, const Rect& borderRect, bool includeLeftEdge = true, bool includeRightEdge = true) const;
     void paintOutline(const PaintInfo& info, const Rect& borderRect) const;
+    void paintAnnotation(const PaintInfo& info, const Rect& rect) const;
+    void paintBookmark(const PaintInfo& info, const Rect& rect) const;
 
     virtual void paintLayerDecorations(const PaintInfo& info, const Point& offset) {}
     virtual void paint(const PaintInfo& info, const Point& offset, PaintPhase phase);
