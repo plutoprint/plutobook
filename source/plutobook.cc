@@ -9,6 +9,7 @@
 #include "plutobook.hpp"
 #include "plutogfx.h"
 
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -382,7 +383,7 @@ void plutobook_pdf_canvas_set_image_quality(plutobook_canvas_t* canvas, int qual
 }
 
 struct _plutobook_resource_data {
-    unsigned int ref_count;
+    std::atomic_uint32_t ref_count;
     unsigned int content_length;
     const void* content;
     const char* mime_type;
@@ -392,39 +393,47 @@ struct _plutobook_resource_data {
 };
 
 static plutobook_resource_data_t* plutobook_resource_data_create_internal(const void* content, unsigned int content_length,
-    const char* mime_type, const char* text_encoding, plutobook_destroy_func_t destroy_func, void* closure, bool copy)
+    const char* mime_type, const char* text_encoding, plutobook_destroy_func_t destroy_func, void* closure, bool copy_content)
 {
     if(mime_type == nullptr)
         mime_type = "";
     if(text_encoding == nullptr)
         text_encoding = "";
-    auto mime_type_length = std::strlen(mime_type) + 1ul;
-    auto text_encoding_length = std::strlen(text_encoding) + 1ul;
-    auto copy_length = copy ? content_length : 0u;
-    auto resource = (plutobook_resource_data_t*)(std::malloc(sizeof(plutobook_resource_data_t)
-        + mime_type_length + text_encoding_length + copy_length));
-    if(resource == nullptr) {
+    auto header_size = sizeof(plutobook_resource_data_t);
+    auto mime_type_size = std::strlen(mime_type) + 1;
+    auto text_encoding_size = std::strlen(text_encoding) + 1;
+    auto total_size = header_size + mime_type_size + text_encoding_size;
+    if(copy_content) {
+        total_size += content_length;
+    }
+
+    auto memory = std::malloc(total_size);
+    if(memory == nullptr) {
         plutobook_set_error_message("resource data allocation failed");
         if(destroy_func)
             destroy_func(closure);
         return nullptr;
     }
 
-    auto mime_type_data = (char*)(resource + 1);
-    auto text_encoding_data = mime_type_data + mime_type_length;
-    auto content_data = text_encoding_data + text_encoding_length;
-    std::memcpy(mime_type_data, mime_type, mime_type_length);
-    std::memcpy(text_encoding_data, text_encoding, text_encoding_length);
-    if(copy_length > 0)
-        std::memcpy(content_data, content, copy_length);
-    resource->ref_count = 1u;
-    resource->content_length = content_length;
-    resource->content = copy ? content_data : content;
-    resource->mime_type = mime_type_data;
-    resource->text_encoding = text_encoding_data;
-    resource->destroy_func = destroy_func;
-    resource->closure = closure;
-    return resource;
+    auto output = static_cast<char*>(memory) + header_size;
+
+    auto mime_type_data = output;
+    std::memcpy(mime_type_data, mime_type, mime_type_size);
+    output += mime_type_size;
+
+    auto text_encoding_data = output;
+    std::memcpy(text_encoding_data, text_encoding, text_encoding_size);
+    output += text_encoding_size;
+
+    if(copy_content && content_length) {
+        content = std::memcpy(output, content, content_length);
+    }
+
+    return new (memory) plutobook_resource_data_t{
+        1u, content_length, content,
+        mime_type_data, text_encoding_data,
+        destroy_func, closure
+    };
 }
 
 plutobook_resource_data_t* plutobook_resource_data_create(const void* content, unsigned int content_length,
