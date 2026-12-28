@@ -1660,6 +1660,11 @@ static std::optional<float> consumeRawAngle(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
 {
+    if(input->type() == CSSToken::Type::Number && input->number() == 0) {
+        input.consumeIncludingWhitespace();
+        return CSSAngleValue::create(m_heap, 0.f);
+    }
+
     if(auto value = consumeRawAngle(input))
         return CSSAngleValue::create(m_heap, value.value());
     return nullptr;
