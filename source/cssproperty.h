@@ -1059,7 +1059,9 @@ struct CSSCalc {
 
 using CSSCalcList = std::pmr::vector<CSSCalc>;
 
-std::optional<float> evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver = nullptr);
+constexpr float kCalcInfinity = 1e9f;
+
+float evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver = nullptr);
 
 class CSSCalcValue final : public CSSValue {
 public:
@@ -1071,7 +1073,7 @@ public:
     CSSValueType type() const final { return CSSValueType::Calc; }
     bool containsCalc() const final { return true; }
 
-    std::optional<float> evaluate(float maximum, const CSSLengthResolver* resolver = nullptr) const;
+    float evaluate(float maximum, const CSSLengthResolver* resolver = nullptr) const;
 
 private:
     CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)

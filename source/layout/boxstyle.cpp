@@ -28,7 +28,7 @@ const Length Length::ZeroPercent(Length::Type::Percent);
 
 float Length::evaluateCalc(float maximum) const
 {
-    return m_calc->evaluate(maximum).value_or(0.f);
+    return m_calc->evaluate(maximum);
 }
 
 RefPtr<BoxStyle> BoxStyle::create(Node* node, const BoxStyle* parentStyle, PseudoType pseudoType, Display display)
@@ -1216,7 +1216,7 @@ void BoxStyle::set(CSSPropertyID id, RefPtr<CSSValue> value)
         break;
     }
 
-    if(value && apply(id, *value)) {
+    if(apply(id, *value)) {
         m_properties.insert_or_assign(id, std::move(value));
     }
 }
@@ -1756,15 +1756,13 @@ RefPtr<CSSValue> BoxStyle::resolveCalc(const RefPtr<CSSValue>& value) const
     const CSSLengthResolver resolver(this);
     const auto& calc = to<CSSCalcValue>(*value);
     auto result = calc.evaluate(100.f, &resolver);
-    if(result == std::nullopt)
-        return nullptr;
     switch(calc.resultType()) {
     case CSSCalcType::Number:
-        return CSSLengthValue::create(heap(), result.value(), CSSLengthUnit::None);
+        return CSSLengthValue::create(heap(), result, CSSLengthUnit::None);
     case CSSCalcType::Length:
-        return CSSLengthValue::create(heap(), result.value());
+        return CSSLengthValue::create(heap(), result);
     case CSSCalcType::Percent:
-        return CSSPercentValue::create(heap(), result.value());
+        return CSSPercentValue::create(heap(), result);
     default:
         break;
     }
@@ -1791,9 +1789,7 @@ RefPtr<CSSValue> BoxStyle::resolveCalcs(const RefPtr<CSSValue>& value) const
         const auto& pair = to<CSSPairValue>(*value);
         auto first = resolveCalcs(pair.first());
         auto second = resolveCalcs(pair.second());
-        if(first && second)
-            return CSSPairValue::create(heap(), std::move(first), std::move(second));
-        return nullptr;
+        return CSSPairValue::create(heap(), std::move(first), std::move(second));
     }
 
     case CSSValueType::Rect: {
@@ -1802,20 +1798,14 @@ RefPtr<CSSValue> BoxStyle::resolveCalcs(const RefPtr<CSSValue>& value) const
         auto right = resolveCalcs(rect.right());
         auto bottom = resolveCalcs(rect.bottom());
         auto left = resolveCalcs(rect.left());
-        if(top && right && bottom && left)
-            return CSSRectValue::create(heap(), std::move(top), std::move(right), std::move(bottom), std::move(left));
-        return nullptr;
+        return CSSRectValue::create(heap(), std::move(top), std::move(right), std::move(bottom), std::move(left));
     }
 
     case CSSValueType::List:
     case CSSValueType::Function: {
         CSSValueList values(heap());
-        for(const auto& item : to<CSSListValue>(*value)) {
-            auto newItem = resolveCalcs(item);
-            if(newItem == nullptr)
-                return nullptr;
-            values.push_back(std::move(newItem));
-        }
+        for(const auto& item : to<CSSListValue>(*value))
+            values.push_back(resolveCalcs(item));
 
         if(auto function = to<CSSFunctionValue>(value))
             return CSSFunctionValue::create(heap(), function->id(), std::move(values));
@@ -1868,7 +1858,7 @@ float BoxStyle::convertLengthOrPercent(const CSSValue& value, float maximum) con
     if(is<CSSCalcValue>(value)) {
         const CSSLengthResolver resolver(this);
         const auto& calc = to<CSSCalcValue>(value);
-        return calc.evaluate(maximum, &resolver).value_or(0.f);
+        return calc.evaluate(maximum, &resolver);
     }
 
     return convertLengthValue(value);

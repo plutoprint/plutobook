@@ -1762,8 +1762,8 @@ static std::optional<float> matchCalcConstant(std::string_view name)
     static constexpr CSSIdentEntry<float> table[] = {
         {"pi", std::numbers::pi_v<float>},
         {"e", std::numbers::e_v<float>},
-        {"infinity", 1e9f},
-        {"-infinity", -1e9f}
+        {"infinity", kCalcInfinity},
+        {"-infinity", -kCalcInfinity}
     };
 
     return matchIdent(table, name);
@@ -2046,10 +2046,8 @@ static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcTy
     if(resultType != expectedType || containsRelativeLength(values))
         return std::nullopt;
     auto result = evaluateCalcValues(values, 100.f);
-    if(result == std::nullopt)
-        return std::nullopt;
     guard.release();
-    if(result.value() < 0.f && !allowNegativeValues)
+    if(result < 0.f && !allowNegativeValues)
         return 0.f;
     return result;
 }
