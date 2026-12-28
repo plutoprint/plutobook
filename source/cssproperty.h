@@ -15,7 +15,6 @@
 #include "color.h"
 #include "url.h"
 
-#include <algorithm>
 #include <span>
 #include <vector>
 
@@ -618,12 +617,15 @@ enum class CSSValueType {
     UnaryFunction
 };
 
+class BoxStyle;
+
 class CSSValue : public HeapMember, public RefCounted<CSSValue> {
 public:
     CSSValue() = default;
     virtual ~CSSValue() = default;
     virtual CSSValueType type() const = 0;
-    virtual bool containsCalc() const { return false; }
+    virtual bool needsResolve() const { return false; }
+    virtual RefPtr<const CSSValue> resolve(const BoxStyle* style) const { return this; }
     CSSValueID id() const;
 };
 
@@ -724,7 +726,6 @@ struct is_a<CSSCustomIdentValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomIdent; }
 };
 
-class BoxStyle;
 
 using CSSVariableTokenList = std::pmr::vector<CSSToken>;
 
@@ -765,7 +766,7 @@ public:
     const RefPtr<CSSVariableData>& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::CustomProperty; }
 
-    RefPtr<CSSVariableData> resolve(const BoxStyle* style) const;
+    RefPtr<CSSVariableData> resolveVariables(const BoxStyle* style) const;
 
 private:
     CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value);
@@ -812,7 +813,7 @@ public:
     const RefPtr<CSSVariableData>& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::VariableReference; }
 
-    CSSPropertyList resolve(const BoxStyle* style) const;
+    CSSPropertyList resolveVariables(const BoxStyle* style) const;
 
 private:
     CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
@@ -946,6 +947,8 @@ public:
     float value() const { return m_value; }
     CSSLengthUnit unit() const { return m_unit; }
     CSSValueType type() const final { return CSSValueType::Length; }
+    bool needsResolve() const final { return m_unit != CSSLengthUnit::None && m_unit != CSSLengthUnit::Pixels; }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
     CSSLengthValue(float value, CSSLengthUnit unit)
@@ -1071,7 +1074,8 @@ public:
     bool allowNegativeValues() const { return m_allowNegativeValues; }
     const CSSCalcList& values() const { return m_values; }
     CSSValueType type() const final { return CSSValueType::Calc; }
-    bool containsCalc() const final { return true; }
+    bool needsResolve() const final { return true; }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
     float evaluate(float maximum, const CSSLengthResolver* resolver = nullptr) const;
 
@@ -1349,7 +1353,8 @@ public:
     const RefPtr<const CSSValue>& first() const { return m_first; }
     const RefPtr<const CSSValue>& second() const { return m_second; }
     CSSValueType type() const final { return CSSValueType::Pair; }
-    bool containsCalc() const final { return m_first->containsCalc() || m_second->containsCalc(); }
+    bool needsResolve() const final { return m_first->needsResolve() || m_second->needsResolve(); }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
     CSSPairValue(RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
@@ -1379,7 +1384,8 @@ public:
     const RefPtr<const CSSValue>& bottom() const { return m_bottom; }
     const RefPtr<const CSSValue>& left() const { return m_left; }
     CSSValueType type() const final { return CSSValueType::Rect; }
-    bool containsCalc() const final;
+    bool needsResolve() const final;
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
     CSSRectValue(RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
@@ -1392,10 +1398,10 @@ private:
     RefPtr<const CSSValue> m_left;
 };
 
-inline bool CSSRectValue::containsCalc() const
+inline bool CSSRectValue::needsResolve() const
 {
-    return m_top->containsCalc() || m_right->containsCalc()
-        || m_bottom->containsCalc() || m_left->containsCalc();
+    return m_top->needsResolve() || m_right->needsResolve()
+        || m_bottom->needsResolve() || m_left->needsResolve();
 }
 
 inline RefPtr<CSSRectValue> CSSRectValue::create(Heap* heap, RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
@@ -1423,17 +1429,14 @@ public:
     size_t size() const { return m_values.size(); }
     bool empty() const { return m_values.empty(); }
     CSSValueType type() const override { return CSSValueType::List; }
-    bool containsCalc() const final;
+    bool needsResolve() const final;
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const override;
 
 protected:
     CSSListValue(CSSValueList values) : m_values(std::move(values)) {}
+    CSSValueList resolveValues(const BoxStyle* style) const;
     CSSValueList m_values;
 };
-
-inline bool CSSListValue::containsCalc() const
-{
-    return std::ranges::any_of(m_values, [](const auto& value) { return value->containsCalc(); });
-}
 
 inline RefPtr<CSSListValue> CSSListValue::create(Heap* heap, CSSValueList values)
 {
@@ -1474,6 +1477,7 @@ public:
 
     CSSFunctionID id() const { return m_id; }
     CSSValueType type() const final { return CSSValueType::Function; }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
     CSSFunctionValue(CSSFunctionID id, CSSValueList values)

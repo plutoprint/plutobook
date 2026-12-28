@@ -950,10 +950,6 @@ public:
     void reset(CSSPropertyID id);
     void inherit(CSSPropertyID id);
 
-    RefPtr<const CSSValue> resolveLength(const RefPtr<const CSSValue>& value) const;
-    RefPtr<const CSSValue> resolveCalc(const RefPtr<const CSSValue>& value) const;
-    RefPtr<const CSSValue> resolveCalcs(const RefPtr<const CSSValue>& value) const;
-
     float convertLengthValue(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;
     float convertSpacing(const CSSValue& value) const;

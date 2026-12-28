@@ -241,12 +241,12 @@ void StyleBuilder::buildStyle(BoxStyle* newStyle)
     }
 
     for(auto custom : customs) {
-        newStyle->setCustom(custom->name(), custom->resolve(newStyle));
+        newStyle->setCustom(custom->name(), custom->resolveVariables(newStyle));
     }
 
     for(const auto& variable : variables) {
         const auto& value = to<CSSVariableReferenceValue>(*variable.value());
-        cascade(variable.specificity(), variable.position(), variable.sequence(), value.resolve(newStyle));
+        cascade(variable.specificity(), variable.position(), variable.sequence(), value.resolveVariables(newStyle));
     }
 
     newStyle->setFontDescription(fontDescription());

@@ -1200,19 +1200,8 @@ void BoxStyle::set(CSSPropertyID id, RefPtr<const CSSValue> value)
         return inherit(id);
     case CSSValueType::Unset:
         return;
-    case CSSValueType::Length:
-        value = resolveLength(value);
-        break;
-    case CSSValueType::Calc:
-        value = resolveCalc(value);
-        break;
-    case CSSValueType::Pair:
-    case CSSValueType::Rect:
-    case CSSValueType::List:
-    case CSSValueType::Function:
-        value = resolveCalcs(value);
-        break;
     default:
+        value = value->resolve(this);
         break;
     }
 
@@ -1740,80 +1729,6 @@ void BoxStyle::inherit(CSSPropertyID id)
         break;
     default:
         break;
-    }
-}
-
-RefPtr<const CSSValue> BoxStyle::resolveLength(const RefPtr<const CSSValue>& value) const
-{
-    const auto& length = to<CSSLengthValue>(*value);
-    if(length.unit() == CSSLengthUnit::None || length.unit() == CSSLengthUnit::Pixels)
-        return value;
-    return CSSLengthValue::create(heap(), convertLengthValue(length));
-}
-
-RefPtr<const CSSValue> BoxStyle::resolveCalc(const RefPtr<const CSSValue>& value) const
-{
-    const CSSLengthResolver resolver(this);
-    const auto& calc = to<CSSCalcValue>(*value);
-    auto result = calc.evaluate(100.f, &resolver);
-    switch(calc.resultType()) {
-    case CSSCalcType::Number:
-        return CSSLengthValue::create(heap(), result, CSSLengthUnit::None);
-    case CSSCalcType::Length:
-        return CSSLengthValue::create(heap(), result);
-    case CSSCalcType::Percent:
-        return CSSPercentValue::create(heap(), result);
-    default:
-        break;
-    }
-
-    CSSCalcList values(calc.values(), heap());
-    for(auto& item : values) {
-        if(item.type == CSSCalcType::Length) {
-            item.value = resolver.resolveLength(item.value, item.unit);
-            item.unit = CSSLengthUnit::Pixels;
-        }
-    }
-
-    return CSSCalcValue::create(heap(), calc.resultType(), calc.allowNegativeValues(), std::move(values));
-}
-
-RefPtr<const CSSValue> BoxStyle::resolveCalcs(const RefPtr<const CSSValue>& value) const
-{
-    if(!value->containsCalc())
-        return value;
-    switch(value->type()) {
-    case CSSValueType::Calc:
-        return resolveCalc(value);
-    case CSSValueType::Pair: {
-        const auto& pair = to<CSSPairValue>(*value);
-        auto first = resolveCalcs(pair.first());
-        auto second = resolveCalcs(pair.second());
-        return CSSPairValue::create(heap(), std::move(first), std::move(second));
-    }
-
-    case CSSValueType::Rect: {
-        const auto& rect = to<CSSRectValue>(*value);
-        auto top = resolveCalcs(rect.top());
-        auto right = resolveCalcs(rect.right());
-        auto bottom = resolveCalcs(rect.bottom());
-        auto left = resolveCalcs(rect.left());
-        return CSSRectValue::create(heap(), std::move(top), std::move(right), std::move(bottom), std::move(left));
-    }
-
-    case CSSValueType::List:
-    case CSSValueType::Function: {
-        CSSValueList values(heap());
-        for(const auto& item : to<CSSListValue>(*value))
-            values.push_back(resolveCalcs(item));
-
-        if(auto function = to<CSSFunctionValue>(value))
-            return CSSFunctionValue::create(heap(), function->id(), std::move(values));
-        return CSSListValue::create(heap(), std::move(values));
-    }
-
-    default:
-        return value;
     }
 }
 
