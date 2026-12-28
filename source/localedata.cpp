@@ -101,14 +101,14 @@ UString LocaleData::toTitle(UString text, UChar32 previousCharacter) const
 const GlobalString& LocaleData::getQuote(bool open, size_t depth) const
 {
     if(m_quotes == nullptr)
-        m_quotes = Quotes::create(lang());
+        m_quotes = Quotes::create(m_lang);
     return m_quotes->getQuote(open, depth);
 }
 
 const icu::Locale& LocaleData::locale() const
 {
     if(m_locale == nullptr)
-        m_locale = std::make_unique<icu::Locale>(lang());
+        m_locale = std::make_unique<icu::Locale>(m_lang.data());
     if(m_locale->isBogus())
         return icu::Locale::getRoot();
     return *m_locale;

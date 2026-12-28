@@ -191,17 +191,10 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
     auto wordSpacing = disableSpacing ? 0 : style->wordSpacing();
     auto heap = style->heap();
 
-    thread_local std::unique_ptr<plutogfx_text_shaper_t, decltype(&plutogfx_text_shaper_destroy)>
-        shaper(plutogfx_text_shaper_create(), plutogfx_text_shaper_destroy);
-
     std::vector<plutogfx_font_feature_t> features;
     for(const auto& feature : style->fontFeatures())
         features.push_back({feature.first.value(), feature.second});
     const auto numStyleFeatures = features.size();
-
-    plutogfx_text_shape_options_t options;
-    options.direction = direction == Direction::Ltr ? PLUTOGFX_TEXT_DIRECTION_LTR : PLUTOGFX_TEXT_DIRECTION_RTL;
-    options.language = locale->lang();
 
     auto textBuffer = reinterpret_cast<const uint16_t*>(text.getBuffer());
     auto textLength = static_cast<uint32_t>(text.length());
@@ -249,9 +242,15 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
             features.push_back({feature.first.value(), feature.second});
         }
 
+        plutogfx_text_shape_options_t options;
+        options.direction = direction == Direction::Ltr ? PLUTOGFX_TEXT_DIRECTION_LTR : PLUTOGFX_TEXT_DIRECTION_RTL;
+        options.language = locale->lang().data();
         options.script = uscript_getShortName(scriptCode);
         options.features = features.data();
         options.num_features = features.size();
+
+        thread_local std::unique_ptr<plutogfx_text_shaper_t, decltype(&plutogfx_text_shaper_destroy)>
+            shaper(plutogfx_text_shaper_create(), plutogfx_text_shaper_destroy);
 
         while(itemLength > 0) {
             auto runLength = std::min(itemLength, kMaxCharacters);

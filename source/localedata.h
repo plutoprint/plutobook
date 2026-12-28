@@ -23,7 +23,7 @@ class LocaleData {
 public:
     static std::unique_ptr<LocaleData> create(const GlobalString& lang);
 
-    const char* lang() const { return m_lang.data(); }
+    const std::string& lang() const { return m_lang; }
 
     uint64_t nextIteratorId() const { return ++m_iteratorIdCounter; }
     int nextCharacterBreak(uint64_t id, const UString& text, int offset) const;
