@@ -45,6 +45,34 @@ TextShapeView LineItem::subShape(const LineItemsData& data, uint32_t startOffset
     return shape(data).subShape(startOffset - m_startOffset, endOffset - m_startOffset);
 }
 
+const TextShape* LineItem::hyphenShape(const LineItemsData& data, uint32_t endOffset) const
+{
+    if(m_type != Type::NormalText || endOffset == m_startOffset)
+        return nullptr;
+    const auto* style = m_box->style();
+    if(data.text[endOffset - 1] != kSoftHyphenCharacter || style->hyphens() == Hyphens::None)
+        return nullptr;
+    if(m_hasResolvedHyphen) {
+        return m_hyphenShape.get();
+    }
+
+    const auto& hyphen = style->hyphenateCharacter();
+    if(!hyphen.empty()) {
+        auto text = UString::fromUTF8(icu::StringPiece(hyphen.data(), hyphen.size()));
+        m_hyphenShape = TextShape::createForText(text, direction(), true, style);
+    }
+
+    m_hasResolvedHyphen = true;
+    return m_hyphenShape.get();
+}
+
+float LineItem::hyphenWidth(const LineItemsData& data, uint32_t endOffset) const
+{
+    if(auto shape = hyphenShape(data, endOffset))
+        return shape->width();
+    return 0.f;
+}
+
 LineItemsBuilder::LineItemsBuilder(LineItemsData& data)
     : m_data(data)
 {
@@ -609,6 +637,20 @@ void BidiParagraph::reorderVisual(const std::vector<UBiDiLevel>& levels, std::ve
     ubidi_reorderVisual(levels.data(), levels.size(), indices.data());
 }
 
+float LineInfo::addHyphen(const LineItemsData& data, uint32_t endOffset)
+{
+    if(m_isLastLine || m_endsWithBreak)
+        return 0.f;
+    auto index = m_runs.size();
+    while(index > 0 && m_runs[index - 1].item.type() == LineItem::Type::InlineEnd)
+        --index;
+    if(index == 0 || m_runs[index - 1].endOffset != endOffset)
+        return 0.f;
+    auto& run = m_runs[index - 1];
+    run.hyphen = run.item.hyphenShape(data, endOffset);
+    return run.hyphen ? run.hyphen->width() : 0.f;
+}
+
 LineBreaker::LineBreaker(BlockFlowBox* block, FragmentBuilder* fragmentainer, LineItemsData& data)
     : m_block(block), m_fragmentainer(fragmentainer), m_data(data)
     , m_breakIterator(data.text, block->style()->locale())
@@ -744,6 +786,8 @@ const LineInfo& LineBreaker::nextLine()
         }
     }
 
+    m_currentWidth += m_line.addHyphen(m_data, m_textOffset);
+
     auto remainingWidth = m_availableWidth - m_currentWidth + hangingSpaceWidth();
     if(m_hasLeaderText && remainingWidth > 0.f && !m_line.isEmptyLine()) {
         uint32_t leaderCount = 0;
@@ -859,6 +903,7 @@ void LineBreaker::setCurrentStyle(const BoxStyle* currentStyle)
 {
     m_currentStyle = currentStyle;
     m_autoWrap = currentStyle->autoWrap();
+    m_disableSoftHyphen = currentStyle->hyphens() == Hyphens::None;
 }
 
 void LineBreaker::handleNormalText(const LineItem& item)
@@ -1146,7 +1191,7 @@ void LineBreaker::handleText(const LineItem& item)
     breakText(run, remainingAvailableWidth());
     moveToNextOf(run);
     m_currentWidth += run.width;
-    if(!canFitOnLine()) {
+    if(!canFitOnLine(run)) {
         handleOverflow();
     } else if(run.endOffset < item.endOffset()) {
         handleTrailingSpaces(item);
@@ -1218,10 +1263,11 @@ void LineBreaker::breakText(LineItemRun& run, float availableWidth)
     if(breakAnyCharacter) {
         breakOffset = std::max(breakOffset, run.startOffset + 1);
     } else if(breakOffset < run.item.endOffset()) {
-        auto breakOpportunity = m_breakIterator.previousBreakOpportunity(breakOffset, run.startOffset);
+        auto breakOpportunity = m_breakIterator.previousBreakOpportunity(breakOffset, run.startOffset, m_disableSoftHyphen);
+        while(breakOpportunity > run.startOffset && !canFitHyphen(run, breakOpportunity, availableWidth))
+            breakOpportunity = m_breakIterator.previousBreakOpportunity(breakOpportunity - 1, run.startOffset, m_disableSoftHyphen);
         if(breakOpportunity <= run.startOffset) {
-            breakOffset = std::max(breakOffset, run.startOffset + 1);
-            breakOpportunity = m_breakIterator.nextBreakOpportunity(breakOffset, run.item.endOffset());
+            breakOpportunity = m_breakIterator.nextBreakOpportunity(run.startOffset + 1, run.item.endOffset(), m_disableSoftHyphen);
             mayBreakInside = false;
         }
 
@@ -1237,7 +1283,7 @@ void LineBreaker::breakText(LineItemRun& run, float availableWidth)
         run.canBreakAfter = true;
     } else {
         assert(breakOffset == run.item.endOffset());
-        run.canBreakAfter = breakAnyCharacter || m_breakIterator.isBreakable(run.item.endOffset());
+        run.canBreakAfter = breakAnyCharacter || m_breakIterator.isBreakable(run.item.endOffset(), m_disableSoftHyphen);
     }
 }
 
@@ -1453,6 +1499,22 @@ float LineBreaker::availableWidthToFit() const
     return m_availableWidth + kEpsilon;
 }
 
+bool LineBreaker::canFitOnLine(const LineItemRun& run) const
+{
+    if(run.endOffset < run.item.endOffset())
+        return canFitOnLine(run.item.hyphenWidth(m_data, run.endOffset));
+    return canFitOnLine();
+}
+
+bool LineBreaker::canFitHyphen(const LineItemRun& run, uint32_t endOffset, float availableWidth) const
+{
+    auto hyphen = run.item.hyphenShape(m_data, endOffset);
+    if(hyphen == nullptr)
+        return true;
+    auto shape = run.item.subShape(m_data, run.startOffset, endOffset);
+    return shape.width() + hyphen->width() <= availableWidth;
+}
+
 LineBuilder::LineBuilder(BlockFlowBox* block, FragmentBuilder* fragmentainer, RootLineBoxList& lines)
     : m_block(block), m_fragmentainer(fragmentainer), m_lines(lines)
 {
@@ -1571,7 +1633,18 @@ void LineBuilder::addLineBox(LineBox* childLine)
 void LineBuilder::handleText(const LineItemRun& run)
 {
     auto box = to<TextBox>(run.item.box());
-    auto line = TextLineBox::create(box, run.shape, run.width, run.expansion);
+    auto direction = run.item.direction();
+    if(run.hyphen && direction == Direction::Rtl)
+        addTextLine(box, TextShapeView(run.hyphen), run.hyphen->width());
+    addTextLine(box, run.shape, run.width, run.expansion);
+    if(run.hyphen && direction == Direction::Ltr) {
+        addTextLine(box, TextShapeView(run.hyphen), run.hyphen->width());
+    }
+}
+
+void LineBuilder::addTextLine(TextBox* box, const TextShapeView& shape, float width, float expansion)
+{
+    auto line = TextLineBox::create(box, shape, width, expansion);
     addLineBox(line.get());
     box->lines().push_back(std::move(line));
 }
@@ -1672,6 +1745,7 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                     inlineMinWidth = 0.f;
                 } else {
                     auto startOffset = item.startOffset();
+                    auto disableSoftHyphen = currentStyle->hyphens() == Hyphens::None;
                     auto breakAnyCharacter = currentStyle->breakAll() || currentStyle->breakAnywhere(true);
                     while(startOffset < item.endOffset()) {
                         if(breakIterator.isBreakableSpace(m_data.text[startOffset])) {
@@ -1685,19 +1759,20 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                         if(breakAnyCharacter) {
                             endOffset = characterIterator.nextBreakOpportunity(startOffset, endOffset);
                         } else {
-                            endOffset = breakIterator.nextBreakOpportunity(startOffset + 1, endOffset);
+                            endOffset = breakIterator.nextBreakOpportunity(startOffset + 1, endOffset, disableSoftHyphen);
                         }
 
                         assert(endOffset > startOffset);
                         inlineMinWidth += item.subShape(m_data, startOffset, endOffset).width();
                         startOffset = endOffset;
                         if(endOffset < item.endOffset()) {
+                            inlineMinWidth += item.hyphenWidth(m_data, endOffset);
                             minWidth = std::max(minWidth, inlineMinWidth);
                             inlineMinWidth = 0.f;
                         }
                     }
 
-                    if(breakAnyCharacter || breakIterator.isBreakable(item.endOffset())) {
+                    if(breakAnyCharacter || breakIterator.isBreakable(item.endOffset(), disableSoftHyphen)) {
                         minWidth = std::max(minWidth, inlineMinWidth);
                         inlineMinWidth = 0.f;
                     }

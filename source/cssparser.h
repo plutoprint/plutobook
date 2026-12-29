@@ -103,6 +103,7 @@ private:
     RefPtr<CSSValue> consumeWidthOrHeightOrNone(CSSTokenStream& input, bool allowUnitlessLengths);
 
     RefPtr<CSSValue> consumeString(CSSTokenStream& input);
+    RefPtr<CSSValue> consumeStringOrAuto(CSSTokenStream& input);
     RefPtr<CSSValue> consumeCustomIdent(CSSTokenStream& input);
     RefPtr<CSSValue> consumeStringOrCustomIdent(CSSTokenStream& input);
     RefPtr<CSSValue> consumeCustomIdentOrAuto(CSSTokenStream& input);

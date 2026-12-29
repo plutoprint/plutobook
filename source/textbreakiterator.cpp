@@ -113,7 +113,7 @@ static bool needsLineBreakIterator(UChar ch)
     return ch > kAsciiLineBreakTableLastChar && ch != kNoBreakSpaceCharacter;
 }
 
-uint32_t LineBreakIterator::nextBreakOpportunity(uint32_t pos, uint32_t end) const
+uint32_t LineBreakIterator::nextBreakOpportunity(uint32_t pos, uint32_t end, bool disableSoftHyphen) const
 {
     UChar lastLastCh = pos > 1 ? m_text[pos - 2] : 0;
     UChar lastCh = pos > 0 ? m_text[pos - 1] : 0;
@@ -123,7 +123,8 @@ uint32_t LineBreakIterator::nextBreakOpportunity(uint32_t pos, uint32_t end) con
         const UChar ch = m_text[i];
         if(isBreakableSpace(ch) || shouldBreakAfter(lastLastCh, lastCh, ch))
             return i;
-        if(needsLineBreakIterator(ch) || needsLineBreakIterator(lastCh)) {
+        auto skipSoftHyphen = disableSoftHyphen && lastCh == kSoftHyphenCharacter;
+        if(!skipSoftHyphen && (needsLineBreakIterator(ch) || needsLineBreakIterator(lastCh))) {
             if(i > 0 && nextBreak < i)
                 nextBreak = m_locale->nextLineBreak(m_id, m_text, i - 1);
             if(i == nextBreak && !isBreakableSpace(lastCh)) {
@@ -138,13 +139,13 @@ uint32_t LineBreakIterator::nextBreakOpportunity(uint32_t pos, uint32_t end) con
     return end;
 }
 
-uint32_t LineBreakIterator::previousBreakOpportunity(uint32_t offset, uint32_t start) const
+uint32_t LineBreakIterator::previousBreakOpportunity(uint32_t offset, uint32_t start, bool disableSoftHyphen) const
 {
     auto buffer = m_text.getBuffer();
     auto pos = std::min<uint32_t>(offset, m_text.length());
     auto end = std::min<uint32_t>(pos + 2, m_text.length());
     while(pos > start) {
-        auto nextBreak = nextBreakOpportunity(pos, end);
+        auto nextBreak = nextBreakOpportunity(pos, end, disableSoftHyphen);
         if(pos == nextBreak)
             return nextBreak;
         end = pos;
@@ -154,10 +155,10 @@ uint32_t LineBreakIterator::previousBreakOpportunity(uint32_t offset, uint32_t s
     return start;
 }
 
-bool LineBreakIterator::isBreakable(uint32_t pos) const
+bool LineBreakIterator::isBreakable(uint32_t pos, bool disableSoftHyphen) const
 {
     auto end = std::min<uint32_t>(pos + 1, m_text.length());
-    auto nextBreak = nextBreakOpportunity(pos, end);
+    auto nextBreak = nextBreakOpportunity(pos, end, disableSoftHyphen);
     return pos == nextBreak;
 }
 

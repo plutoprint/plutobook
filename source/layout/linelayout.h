@@ -77,6 +77,9 @@ public:
     const TextShape& shape(const LineItemsData& data) const;
     TextShapeView subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const;
 
+    const TextShape* hyphenShape(const LineItemsData& data, uint32_t endOffset) const;
+    float hyphenWidth(const LineItemsData& data, uint32_t endOffset) const;
+
 private:
     Box* m_box;
     uint32_t m_startOffset;
@@ -85,7 +88,9 @@ private:
     CollapseType m_collapseType{CollapseType::NotCollapsible};
     UBiDiLevel m_bidiLevel{UBIDI_LTR};
     bool m_hasCollapsibleNewline{false};
+    mutable bool m_hasResolvedHyphen{false};
     mutable RefPtr<TextShape> m_textShape;
+    mutable RefPtr<TextShape> m_hyphenShape;
 };
 
 using LineItems = std::pmr::vector<LineItem>;
@@ -175,6 +180,7 @@ struct LineItemRun {
     bool hasOnlyTrailingSpaces{false};
     float expansion{0.f};
     float width{0.f};
+    const TextShape* hyphen{nullptr};
     TextShapeView shape;
 };
 
@@ -187,8 +193,9 @@ public:
     const LineItemRunList& runs() const { return m_runs; }
     LineItemRunList& runs() { return m_runs; }
 
-    bool canBreakAfterLastRun() const { return !m_runs.empty() && m_runs.back().canBreakAfter; }
+    float addHyphen(const LineItemsData& data, uint32_t endOffset);
 
+    bool canBreakAfterLastRun() const { return !m_runs.empty() && m_runs.back().canBreakAfter; }
     bool endsWithBreak() const { return m_endsWithBreak; }
     void setEndsWithBreak(bool value) { m_endsWithBreak = value; }
 
@@ -303,7 +310,9 @@ private:
 
     bool canFitOnLine() const { return m_currentWidth <= availableWidthToFit(); }
     bool canFitOnLine(float extra) const { return extra + m_currentWidth <= availableWidthToFit(); }
-    bool canBreakAfter(const LineItemRun& run) const { return m_autoWrap && m_breakIterator.isBreakable(run.endOffset); }
+    bool canFitOnLine(const LineItemRun& run) const;
+    bool canFitHyphen(const LineItemRun& run, uint32_t endOffset, float availableWidth) const;
+    bool canBreakAfter(const LineItemRun& run) const { return m_autoWrap && m_breakIterator.isBreakable(run.endOffset, m_disableSoftHyphen); }
 
     static bool isBreakableSpace(UChar cc) { return cc == kSpaceCharacter || cc == kTabulationCharacter; }
 
@@ -324,6 +333,7 @@ private:
     float m_availableWidth{0};
     float m_currentWidth{0};
     bool m_autoWrap{false};
+    bool m_disableSoftHyphen{false};
     bool m_skipLeadingWhitespace{true};
     bool m_hasUnpositionedFloats{false};
     bool m_hasLeaderText{false};
@@ -344,6 +354,7 @@ public:
 
 private:
     void addLineBox(LineBox* childLine);
+    void addTextLine(TextBox* box, const TextShapeView& shape, float width, float expansion = 0.f);
     void handleText(const LineItemRun& run);
     void handleInline(const LineItemRun& run);
     void handleReplaced(const LineItemRun& run);

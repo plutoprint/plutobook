@@ -593,6 +593,21 @@ Color BoxStyle::textDecorationColor() const
     return convertColor(*value);
 }
 
+const HeapString& BoxStyle::hyphenateCharacter() const
+{
+    auto value = get(CSSPropertyID::HyphenateCharacter);
+    if(value == nullptr || value->id() == CSSValueID::Auto) {
+        static const GlobalString hyphenGlo("\xE2\x80\x90");
+        static const GlobalString hyphenMinusGlo("-");
+        auto primaryFont = font()->primaryFont();
+        if(primaryFont && primaryFont->fontDataForCharacter(kHyphenCharacter, EmojiPolicy::NoPreference))
+            return hyphenGlo;
+        return hyphenMinusGlo;
+    }
+
+    return to<CSSStringValue>(*value).value();
+}
+
 Length BoxStyle::textIndent() const
 {
     auto value = get(CSSPropertyID::TextIndent);
@@ -3021,6 +3036,7 @@ BoxStyle::BoxStyle(Node* node, const BoxStyle* parentStyle, PseudoType pseudoTyp
             case CSSPropertyID::FontVariantLigatures:
             case CSSPropertyID::FontVariantNumeric:
             case CSSPropertyID::FontVariantPosition:
+            case CSSPropertyID::HyphenateCharacter:
             case CSSPropertyID::LetterSpacing:
             case CSSPropertyID::ListStyleImage:
             case CSSPropertyID::ListStyleType:

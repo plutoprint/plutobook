@@ -41,11 +41,10 @@ public:
 
     static bool isBreakableSpace(UChar cc);
 
-    uint32_t nextBreakOpportunity(uint32_t pos) const { return nextBreakOpportunity(pos, m_text.length()); }
-    uint32_t nextBreakOpportunity(uint32_t pos, uint32_t end) const;
-    uint32_t previousBreakOpportunity(uint32_t offset, uint32_t start = 0) const;
+    uint32_t nextBreakOpportunity(uint32_t pos, uint32_t end, bool disableSoftHyphen) const;
+    uint32_t previousBreakOpportunity(uint32_t offset, uint32_t start, bool disableSoftHyphen) const;
 
-    bool isBreakable(uint32_t pos) const;
+    bool isBreakable(uint32_t pos, bool disableSoftHyphen) const;
 };
 
 inline bool LineBreakIterator::isBreakableSpace(UChar cc)

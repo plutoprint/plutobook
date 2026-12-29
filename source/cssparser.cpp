@@ -2171,6 +2171,13 @@ RefPtr<CSSValue> CSSParser::consumeString(CSSTokenStream& input)
     return nullptr;
 }
 
+RefPtr<CSSValue> CSSParser::consumeStringOrAuto(CSSTokenStream& input)
+{
+    if(auto value = consumeAuto(input))
+        return value;
+    return consumeString(input);
+}
+
 RefPtr<CSSValue> CSSParser::consumeCustomIdent(CSSTokenStream& input)
 {
     if(input->type() == CSSToken::Type::Ident) {
@@ -4013,6 +4020,8 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
         return consumeLengthOrAuto(input, false, false);
     case CSSPropertyID::Quotes:
         return consumeQuotes(input);
+    case CSSPropertyID::HyphenateCharacter:
+        return consumeStringOrAuto(input);
     case CSSPropertyID::Clip:
         return consumeClip(input);
     case CSSPropertyID::Size:
