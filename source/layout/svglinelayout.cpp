@@ -269,8 +269,7 @@ void SVGTextFragmentsBuilder::handleInlineStart(const LineItem& item)
     const auto* it = &item;
     for(++it; box != it->box(); ++it) {
         if(it->type() == LineItem::Type::NormalText && it->length()) {
-            const auto& shape = it->shapeText(m_data);
-            chunkLength += shape->width();
+            chunkLength += it->shape(m_data)->width();
             numCharacters += it->length();
         }
     }
@@ -578,11 +577,11 @@ void SVGTextFragmentsBuilder::placeTextFragment(SVGTextFragment& fragment, const
 void SVGTextFragmentsBuilder::recordTextFragment(SVGTextFragment& fragment, const LineItem& item, uint32_t startOffset, uint32_t endOffset)
 {
     assert(endOffset > startOffset && (startOffset >= item.startOffset() && startOffset <= item.endOffset()));
-    const auto& shape = item.shapeText(m_data);
+    const auto& shape = item.shape(m_data);
     if(shape->direction() == Direction::Ltr) {
-        fragment.shape = TextShapeView(shape, startOffset - item.startOffset(), endOffset - item.startOffset());
+        fragment.shape = shape->subShape(startOffset - item.startOffset(), endOffset - item.startOffset());
     } else {
-        fragment.shape = TextShapeView(shape, item.endOffset() - endOffset, item.endOffset() - startOffset);
+        fragment.shape = shape->subShape(item.endOffset() - endOffset, item.endOffset() - startOffset);
     }
 
     fragment.width = fragment.shape.width();

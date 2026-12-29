@@ -620,6 +620,11 @@ RefPtr<TextShape> TextShape::createForTabs(const UString& text, Direction direct
     return adoptPtr(new (heap) TextShape(text, direction, totalWidth, std::move(runs)));
 }
 
+TextShapeView TextShape::subShape(uint32_t startOffset, uint32_t endOffset) const
+{
+    return TextShapeView(this, startOffset, endOffset);
+}
+
 uint32_t TextShape::offsetForPosition(float position) const
 {
     uint32_t currentOffset = m_direction == Direction::Ltr ? 0 : m_text.length();

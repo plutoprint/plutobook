@@ -78,11 +78,14 @@ private:
 using TextShapeRunList = std::pmr::vector<std::unique_ptr<TextShapeRun>>;
 
 class BoxStyle;
+class TextShapeView;
 
 class TextShape : public HeapMember, public RefCounted<TextShape> {
 public:
     static RefPtr<TextShape> createForText(const UString& text, Direction direction, bool disableSpacing, const BoxStyle* style);
     static RefPtr<TextShape> createForTabs(const UString& text, Direction direction, const BoxStyle* style);
+
+    TextShapeView subShape(uint32_t startOffset, uint32_t endOffset) const;
 
     const UString& text() const { return m_text; }
     uint32_t length() const { return m_text.length(); }
@@ -111,17 +114,17 @@ class Point;
 class TextShapeView {
 public:
     TextShapeView() = default;
-    explicit TextShapeView(const RefPtr<TextShape>& shape)
-        : m_shape(shape), m_startOffset(0), m_endOffset(shape->length())
+    explicit TextShapeView(RefPtr<const TextShape> shape)
+        : m_shape(std::move(shape)), m_startOffset(0), m_endOffset(m_shape->length())
     {}
 
-    TextShapeView(const RefPtr<TextShape>& shape, uint32_t startOffset, uint32_t endOffset)
-        : m_shape(shape), m_startOffset(startOffset), m_endOffset(endOffset)
+    TextShapeView(RefPtr<const TextShape> shape, uint32_t startOffset, uint32_t endOffset)
+        : m_shape(std::move(shape)), m_startOffset(startOffset), m_endOffset(endOffset)
     {
-        assert(endOffset >= startOffset && endOffset <= shape->length());
+        assert(endOffset >= startOffset && endOffset <= m_shape->length());
     }
 
-    const RefPtr<TextShape>& shape() const { return m_shape; }
+    const RefPtr<const TextShape>& shape() const { return m_shape; }
     uint32_t startOffset() const { return m_startOffset; }
     uint32_t endOffset() const { return m_endOffset; }
     uint32_t length() const { return m_endOffset - m_startOffset; }
@@ -139,7 +142,7 @@ public:
 private:
     float draw(GraphicsContext& context, const Point& origin, float expansion,
         const plutogfx_stroke_data_t* stroke, const plutogfx_paint_t* paint) const;
-    RefPtr<TextShape> m_shape;
+    RefPtr<const TextShape> m_shape;
     uint32_t m_startOffset{0};
     uint32_t m_endOffset{0};
 };

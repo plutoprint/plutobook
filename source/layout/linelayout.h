@@ -72,7 +72,8 @@ public:
     bool isTextItem() const { return m_type == Type::NormalText || m_type == Type::TabulationText || m_type == Type::LeaderText; }
     bool isBreakOpportunity() const { return m_type == Type::SoftBreakOpportunity || m_type == Type::HardBreakOpportunity; }
 
-    const RefPtr<TextShape>& shapeText(const LineItemsData& data) const;
+    const RefPtr<TextShape>& shape(const LineItemsData& data) const;
+    TextShapeView subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const;
 
 private:
     Box* m_box;
@@ -282,10 +283,10 @@ private:
     void handleHardBreak(const LineItem& item);
     void handleBidiControl(const LineItem& item);
 
-    void handleText(const LineItem& item, const RefPtr<TextShape>& shape);
-    void handleTrailingSpaces(const LineItem& item, const RefPtr<TextShape>& shape);
+    void handleText(const LineItem& item);
+    void handleTrailingSpaces(const LineItem& item);
 
-    void breakText(LineItemRun& run, const RefPtr<TextShape>& shape, float availableWidth);
+    void breakText(LineItemRun& run, float availableWidth);
 
     void rewindOverflow(uint32_t newSize);
     void handleOverflow();

@@ -19,7 +19,7 @@
 
 namespace plutobook {
 
-const RefPtr<TextShape>& LineItem::shapeText(const LineItemsData& data) const
+const RefPtr<TextShape>& LineItem::shape(const LineItemsData& data) const
 {
     assert(m_box && m_endOffset > m_startOffset && isTextItem());
     if(m_textShape == nullptr) {
@@ -33,6 +33,11 @@ const RefPtr<TextShape>& LineItem::shapeText(const LineItemsData& data) const
     }
 
     return m_textShape;
+}
+
+TextShapeView LineItem::subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const
+{
+    return shape(data)->subShape(startOffset - m_startOffset, endOffset - m_startOffset);
 }
 
 LineItemsBuilder::LineItemsBuilder(LineItemsData& data)
@@ -856,13 +861,13 @@ void LineBreaker::handleNormalText(const LineItem& item)
     if(item.length() == 0) {
         handleEmptyText(item);
     } else {
-        handleText(item, item.shapeText(m_data));
+        handleText(item);
     }
 }
 
 void LineBreaker::handleTabulationText(const LineItem& item)
 {
-    handleText(item, item.shapeText(m_data));
+    handleText(item);
 }
 
 void LineBreaker::handleEmptyText(const LineItem& item)
@@ -872,7 +877,7 @@ void LineBreaker::handleEmptyText(const LineItem& item)
 
 void LineBreaker::handleLeaderText(const LineItem& item)
 {
-    const auto& shape = item.shapeText(m_data);
+    const auto& shape = item.shape(m_data);
     auto& run = addItemRun(item);
     run.shape = TextShapeView(shape);
     run.width = shape->width();
@@ -1101,11 +1106,11 @@ void LineBreaker::handleBidiControl(const LineItem& item)
     }
 }
 
-void LineBreaker::handleText(const LineItem& item, const RefPtr<TextShape>& shape)
+void LineBreaker::handleText(const LineItem& item)
 {
     assert(item.type() == LineItem::Type::NormalText || item.type() == LineItem::Type::TabulationText);
     if(m_state == LineBreakState::Trailing) {
-        handleTrailingSpaces(item, shape);
+        handleTrailingSpaces(item);
         return;
     }
 
@@ -1124,15 +1129,8 @@ void LineBreaker::handleText(const LineItem& item, const RefPtr<TextShape>& shap
     m_skipLeadingWhitespace = false;
     if(!m_autoWrap) {
         assert(run.endOffset == item.endOffset());
-        if(run.startOffset == item.startOffset()) {
-            run.shape = TextShapeView(shape);
-            run.width = shape->width();
-        } else {
-            assert(run.startOffset > item.startOffset());
-            run.shape = TextShapeView(shape, run.startOffset - item.startOffset(), run.endOffset - item.startOffset());
-            run.width = run.shape.width();
-        }
-
+        run.shape = item.subShape(m_data, run.startOffset, run.endOffset);
+        run.width = run.shape.width();
         assert(!run.mayBreakInside);
         assert(!run.canBreakAfter);
         moveToNextOf(item);
@@ -1140,17 +1138,17 @@ void LineBreaker::handleText(const LineItem& item, const RefPtr<TextShape>& shap
         return;
     }
 
-    breakText(run, shape, remainingAvailableWidth());
+    breakText(run, remainingAvailableWidth());
     moveToNextOf(run);
     m_currentWidth += run.width;
     if(!canFitOnLine()) {
         handleOverflow();
     } else if(run.endOffset < item.endOffset()) {
-        handleTrailingSpaces(item, shape);
+        handleTrailingSpaces(item);
     }
 }
 
-void LineBreaker::handleTrailingSpaces(const LineItem& item, const RefPtr<TextShape>& shape)
+void LineBreaker::handleTrailingSpaces(const LineItem& item)
 {
     assert(item.type() == LineItem::Type::NormalText || item.type() == LineItem::Type::TabulationText);
     assert(m_textOffset >= item.startOffset() && m_textOffset < item.endOffset());
@@ -1180,7 +1178,7 @@ void LineBreaker::handleTrailingSpaces(const LineItem& item, const RefPtr<TextSh
         }
 
         auto& run = addItemRun(item, m_textOffset, endOffset);
-        run.shape = TextShapeView(shape, m_textOffset - item.startOffset(), endOffset - item.startOffset());
+        run.shape = item.subShape(m_data, m_textOffset, endOffset);
         run.width = run.shape.width();
         run.canBreakAfter = endOffset < m_data.text.length() && !isBreakableSpace(m_data.text[endOffset]);
         run.hasOnlyTrailingSpaces = true;
@@ -1202,9 +1200,10 @@ constexpr float flipRtl(float value, Direction direction)
     return direction == Direction::Ltr ? value : -value;
 }
 
-void LineBreaker::breakText(LineItemRun& run, const RefPtr<TextShape>& shape, float availableWidth)
+void LineBreaker::breakText(LineItemRun& run, float availableWidth)
 {
     assert(run.startOffset >= run.item.startOffset() && run.startOffset < run.item.endOffset());
+    const auto& shape = run.item.shape(m_data);
     auto startPosition = shape->positionForOffset(run.startOffset - run.item.startOffset());
     auto endPosition = startPosition + flipRtl(availableWidth, shape->direction());
 
@@ -1225,7 +1224,7 @@ void LineBreaker::breakText(LineItemRun& run, const RefPtr<TextShape>& shape, fl
     }
 
     assert(breakOffset > run.startOffset);
-    run.shape = TextShapeView(shape, run.startOffset - run.item.startOffset(), breakOffset - run.item.startOffset());
+    run.shape = run.item.subShape(m_data, run.startOffset, breakOffset);
     run.width = run.shape.width();
     run.endOffset = breakOffset;
     run.mayBreakInside = mayBreakInside;
@@ -1323,11 +1322,10 @@ void LineBreaker::handleOverflow()
 
         widthToRewind -= run.width;
         if(run.item.type() == LineItem::Type::NormalText && widthToRewind < 0.f && run.mayBreakInside) {
-            const auto& shape = run.item.shapeText(m_data);
             auto itemAvailableWidth = std::min(-widthToRewind, run.width - 1);
             auto previousStyle = m_currentStyle;
             setCurrentStyle(run.item.box()->style());
-            breakText(run, shape, itemAvailableWidth);
+            breakText(run, itemAvailableWidth);
             if(run.width <= itemAvailableWidth) {
                 assert(run.canBreakAfter && run.endOffset < run.item.endOffset());
                 auto itemEndIndex = index + 1;
@@ -1341,7 +1339,7 @@ void LineBreaker::handleOverflow()
                 m_currentWidth = availableWidth + widthToRewind + run.width;
                 m_textOffset = run.endOffset;
                 m_itemIndex = run.itemIndex;
-                handleTrailingSpaces(run.item, shape);
+                handleTrailingSpaces(run.item);
                 return;
             }
 
@@ -1431,9 +1429,7 @@ float LineBreaker::hangingSpaceWidth() const
             while(endOffset > run.startOffset && isBreakableSpace(m_data.text[endOffset - 1]))
                 --endOffset;
             if(endOffset < run.endOffset) {
-                const auto& shape = run.item.shapeText(m_data);
-                auto subShape = TextShapeView(shape, endOffset - run.item.startOffset(), run.endOffset - run.item.startOffset());
-                width += subShape.width();
+                width += run.item.subShape(m_data, endOffset, run.endOffset).width();
             }
 
             break;
@@ -1662,10 +1658,10 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                 indentWidth = 0.f;
             }
 
-            const auto& shape = item.shapeText(m_data);
+            const auto itemWidth = item.shape(m_data)->width();
             if(currentStyle->autoWrap()) {
                 if(item.type() == LineItem::Type::LeaderText) {
-                    inlineMinWidth += shape->width();
+                    inlineMinWidth += itemWidth;
                 } else if(item.type() == LineItem::Type::TabulationText) {
                     minWidth = std::max(minWidth, inlineMinWidth);
                     inlineMinWidth = 0.f;
@@ -1688,8 +1684,7 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                         }
 
                         assert(endOffset > startOffset);
-                        auto subShape = TextShapeView(shape, startOffset - item.startOffset(), endOffset - item.startOffset());
-                        inlineMinWidth += subShape.width();
+                        inlineMinWidth += item.subShape(m_data, startOffset, endOffset).width();
                         startOffset = endOffset;
                         if(endOffset < item.endOffset()) {
                             minWidth = std::max(minWidth, inlineMinWidth);
@@ -1703,10 +1698,10 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                     }
                 }
 
-                inlineMaxWidth += shape->width();
+                inlineMaxWidth += itemWidth;
             } else {
-                inlineMinWidth += shape->width();
-                inlineMaxWidth += shape->width();
+                inlineMinWidth += itemWidth;
+                inlineMaxWidth += itemWidth;
             }
         } else if(item.type() == LineItem::Type::InlineStart || item.type() == LineItem::Type::InlineEnd) {
             auto& child = to<InlineBox>(*item.box());
