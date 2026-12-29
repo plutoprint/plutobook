@@ -49,11 +49,6 @@ typedef struct {
         float opacity, plutogfx_blend_mode_t blend_mode);
     void (*draw_picture)(void* closure, const plutogfx_canvas_state_t* state, plutogfx_picture_t* picture,
         float opacity, plutogfx_blend_mode_t blend_mode);
-
-    void (*add_link)(void* closure, const plutogfx_canvas_state_t* state, const char* url, const plutogfx_rect_t* extents);
-    void (*add_dest)(void* closure, const plutogfx_canvas_state_t* state, const char* name, const plutogfx_point_t* location);
-    void (*add_bookmark)(void* closure, const plutogfx_canvas_state_t* state, const char* title,
-        int level, bool open, int order, const plutogfx_point_t* location);
 } plutogfx_canvas_backend_t;
 
 struct _plutogfx_canvas {

@@ -807,10 +807,7 @@ static const plutogfx_canvas_backend_t image_canvas_backend = {
     image_canvas_draw_path,
     image_canvas_draw_glyphs,
     image_canvas_draw_image,
-    image_canvas_draw_picture,
-    NULL,
-    NULL,
-    NULL
+    image_canvas_draw_picture
 };
 
 plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height)

@@ -24,9 +24,7 @@ typedef enum {
     PICTURE_COMMAND_DRAW_PATH,
     PICTURE_COMMAND_DRAW_GLYPHS,
     PICTURE_COMMAND_DRAW_IMAGE,
-    PICTURE_COMMAND_DRAW_PICTURE,
-    PICTURE_COMMAND_ADD_LINK,
-    PICTURE_COMMAND_ADD_DEST
+    PICTURE_COMMAND_DRAW_PICTURE
 } picture_command_type_t;
 
 typedef struct picture_command {
@@ -93,18 +91,6 @@ typedef struct {
     float opacity;
     plutogfx_blend_mode_t blend_mode;
 } picture_draw_picture_t;
-
-typedef struct {
-    picture_command_t base;
-    char* url;
-    plutogfx_rect_t extents;
-} picture_add_link_t;
-
-typedef struct {
-    picture_command_t base;
-    char* name;
-    plutogfx_point_t location;
-} picture_add_dest_t;
 
 struct _plutogfx_picture {
     plutogfx_ref_count_t ref_count;
@@ -330,18 +316,6 @@ void plutogfx_picture_playback(const plutogfx_picture_t* picture, plutogfx_canva
             break;
         }
 
-        case PICTURE_COMMAND_ADD_LINK: {
-            const picture_add_link_t* cmd = (const picture_add_link_t*)(command);
-            plutogfx_canvas_add_link(canvas, cmd->url, &cmd->extents);
-            break;
-        }
-
-        case PICTURE_COMMAND_ADD_DEST: {
-            const picture_add_dest_t* cmd = (const picture_add_dest_t*)(command);
-            plutogfx_canvas_add_dest(canvas, cmd->name, &cmd->location);
-            break;
-        }
-
         default:
             break;
         }
@@ -489,28 +463,6 @@ static void recording_canvas_draw_picture(void* closure, const plutogfx_canvas_s
     cmd->blend_mode = blend_mode;
 }
 
-static void recording_canvas_add_link(void* closure, const plutogfx_canvas_state_t* state,
-    const char* url, const plutogfx_rect_t* extents)
-{
-    plutogfx_recording_canvas_t* canvas = closure;
-    if(canvas->picture == NULL)
-        return;
-    picture_add_link_t* cmd = picture_add_command(canvas->picture, PICTURE_COMMAND_ADD_LINK, &state->matrix, sizeof(picture_add_link_t));
-    cmd->url = picture_copy(canvas->picture, url, strlen(url) + 1);
-    cmd->extents = *extents;
-}
-
-static void recording_canvas_add_dest(void* closure, const plutogfx_canvas_state_t* state,
-    const char* name, const plutogfx_point_t* location)
-{
-    plutogfx_recording_canvas_t* canvas = closure;
-    if(canvas->picture == NULL)
-        return;
-    picture_add_dest_t* cmd = picture_add_command(canvas->picture, PICTURE_COMMAND_ADD_DEST, &state->matrix, sizeof(picture_add_dest_t));
-    cmd->name = picture_copy(canvas->picture, name, strlen(name) + 1);
-    cmd->location = *location;
-}
-
 static const plutogfx_canvas_backend_t recording_canvas_backend = {
     recording_canvas_destroy,
     recording_canvas_save,
@@ -523,10 +475,7 @@ static const plutogfx_canvas_backend_t recording_canvas_backend = {
     recording_canvas_draw_path,
     recording_canvas_draw_glyphs,
     recording_canvas_draw_image,
-    recording_canvas_draw_picture,
-    recording_canvas_add_link,
-    recording_canvas_add_dest,
-    NULL
+    recording_canvas_draw_picture
 };
 
 plutogfx_canvas_t* plutogfx_recording_canvas_create(const plutogfx_rect_t* extents)

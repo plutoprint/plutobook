@@ -588,11 +588,6 @@ void plutogfx_canvas_draw_picture(plutogfx_canvas_t* canvas, plutogfx_picture_t*
 
 void plutogfx_picture_playback(const plutogfx_picture_t* picture, plutogfx_canvas_t* canvas);
 
-void plutogfx_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents);
-void plutogfx_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location);
-void plutogfx_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
-    int level, bool open, int order, const plutogfx_point_t* location);
-
 plutogfx_canvas_t* plutogfx_image_canvas_create(int width, int height);
 
 const uint8_t* plutogfx_image_canvas_get_pixels(const plutogfx_canvas_t* canvas);
@@ -623,6 +618,11 @@ plutogfx_canvas_t* plutogfx_pdf_canvas_create_for_stream(plutogfx_stream_write_f
 void plutogfx_pdf_canvas_begin_page(plutogfx_canvas_t* canvas, float width, float height, int resolution);
 void plutogfx_pdf_canvas_end_page(plutogfx_canvas_t* canvas);
 bool plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas);
+
+void plutogfx_pdf_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents);
+void plutogfx_pdf_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location);
+void plutogfx_pdf_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
+    int level, bool open, int order, const plutogfx_point_t* location);
 
 void plutogfx_pdf_canvas_set_title(plutogfx_canvas_t* canvas, const char* value);
 void plutogfx_pdf_canvas_set_author(plutogfx_canvas_t* canvas, const char* value);

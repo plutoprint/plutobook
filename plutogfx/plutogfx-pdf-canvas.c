@@ -1872,75 +1872,6 @@ static void pdf_canvas_draw_picture(void* closure, const plutogfx_canvas_state_t
     plutogfx_output_stream_printf(canvas->target->stream, "/X%d Do\nQ\n", form);
 }
 
-static void pdf_canvas_add_link(void* closure, const plutogfx_canvas_state_t* state,
-    const char* url, const plutogfx_rect_t* extents)
-{
-    plutogfx_pdf_canvas_t* canvas = closure;
-    if(canvas->target == NULL)
-        return;
-    plutogfx_matrix_t matrix;
-    plutogfx_matrix_multiply(&matrix, &state->matrix, &canvas->page_matrix);
-
-    plutogfx_rect_t rect;
-    plutogfx_matrix_map_rect(&matrix, extents, &rect);
-
-    int annotation = pdf_canvas_begin_object(canvas, -1);
-    plutogfx_output_stream_printf(canvas->output, "<<\n/Type /Annot\n/Subtype /Link\n");
-    plutogfx_output_stream_printf(canvas->output, "/Rect [%g %g %g %g]\n",
-                                  rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
-    plutogfx_output_stream_printf(canvas->output, "/Border [0 0 0]\n");
-    if(url[0] == '#') {
-        plutogfx_output_stream_printf(canvas->output, "/Dest ");
-        plutogfx_output_stream_write_pdf_string(canvas->output, url + 1);
-        plutogfx_output_stream_printf(canvas->output, "\n");
-    } else {
-        plutogfx_output_stream_printf(canvas->output, "/A <<\n/Type /Action\n/S /URI\n/URI ");
-        plutogfx_output_stream_write_pdf_uri(canvas->output, url);
-        plutogfx_output_stream_printf(canvas->output, "\n>>\n");
-    }
-
-    plutogfx_output_stream_printf(canvas->output, ">>\n");
-    pdf_canvas_end_object(canvas);
-
-    plutogfx_array_push(&canvas->page_annotations, annotation);
-}
-
-static void pdf_canvas_add_dest(void* closure, const plutogfx_canvas_state_t* state,
-    const char* name, const plutogfx_point_t* location)
-{
-    plutogfx_pdf_canvas_t* canvas = closure;
-    if(canvas->target == NULL)
-        return;
-    plutogfx_array_ensure(&canvas->named_dests, 1);
-    pdf_named_dest_t* named_dest = plutogfx_array_end(&canvas->named_dests);
-    named_dest->name = strdup(name);
-    named_dest->page_object = plutogfx_array_back(&canvas->page_objects);
-
-    plutogfx_matrix_t matrix;
-    plutogfx_matrix_multiply(&matrix, &state->matrix, &canvas->page_matrix);
-    plutogfx_matrix_map_point(&matrix, location, &named_dest->location);
-    canvas->named_dests.size += 1;
-}
-
-static void pdf_canvas_add_bookmark(void* closure, const plutogfx_canvas_state_t* state,
-    const char* title, int level, bool open, int order, const plutogfx_point_t* location)
-{
-    plutogfx_pdf_canvas_t* canvas = closure;
-    if(canvas->target == NULL)
-        return;
-    pdf_bookmark_t bookmark;
-    bookmark.title = strdup(title);
-    bookmark.level = PLUTOGFX_MAX(level, 1);
-    bookmark.open = open;
-    bookmark.order = order;
-    bookmark.page_object = plutogfx_array_back(&canvas->page_objects);
-
-    plutogfx_matrix_t matrix;
-    plutogfx_matrix_multiply(&matrix, &state->matrix, &canvas->page_matrix);
-    plutogfx_matrix_map_point(&matrix, location, &bookmark.location);
-    plutogfx_array_push(&canvas->bookmarks, bookmark);
-}
-
 static const plutogfx_canvas_backend_t pdf_canvas_backend = {
     pdf_canvas_destroy,
     pdf_canvas_save,
@@ -1953,10 +1884,7 @@ static const plutogfx_canvas_backend_t pdf_canvas_backend = {
     pdf_canvas_draw_path,
     pdf_canvas_draw_glyphs,
     pdf_canvas_draw_image,
-    pdf_canvas_draw_picture,
-    pdf_canvas_add_link,
-    pdf_canvas_add_dest,
-    pdf_canvas_add_bookmark
+    pdf_canvas_draw_picture
 };
 
 static void pdf_canvas_write_header(plutogfx_pdf_canvas_t* canvas)
@@ -2612,6 +2540,73 @@ bool plutogfx_pdf_canvas_finish(plutogfx_canvas_t* canvas)
     }
 
     return plutogfx_output_stream_close(pdf_canvas->output);
+}
+
+void plutogfx_pdf_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents)
+{
+    plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
+    if(pdf_canvas->target == NULL)
+        return;
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_multiply(&matrix, &canvas->state.matrix, &pdf_canvas->page_matrix);
+
+    plutogfx_rect_t rect;
+    plutogfx_matrix_map_rect(&matrix, extents, &rect);
+
+    int annotation = pdf_canvas_begin_object(pdf_canvas, -1);
+    plutogfx_output_stream_printf(pdf_canvas->output, "<<\n/Type /Annot\n/Subtype /Link\n");
+    plutogfx_output_stream_printf(pdf_canvas->output, "/Rect [%g %g %g %g]\n",
+                                  rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+    plutogfx_output_stream_printf(pdf_canvas->output, "/Border [0 0 0]\n");
+    if(url[0] == '#') {
+        plutogfx_output_stream_printf(pdf_canvas->output, "/Dest ");
+        plutogfx_output_stream_write_pdf_string(pdf_canvas->output, url + 1);
+        plutogfx_output_stream_printf(pdf_canvas->output, "\n");
+    } else {
+        plutogfx_output_stream_printf(pdf_canvas->output, "/A <<\n/Type /Action\n/S /URI\n/URI ");
+        plutogfx_output_stream_write_pdf_uri(pdf_canvas->output, url);
+        plutogfx_output_stream_printf(pdf_canvas->output, "\n>>\n");
+    }
+
+    plutogfx_output_stream_printf(pdf_canvas->output, ">>\n");
+    pdf_canvas_end_object(pdf_canvas);
+
+    plutogfx_array_push(&pdf_canvas->page_annotations, annotation);
+}
+
+void plutogfx_pdf_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location)
+{
+    plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
+    if(pdf_canvas->target == NULL)
+        return;
+    plutogfx_array_ensure(&pdf_canvas->named_dests, 1);
+    pdf_named_dest_t* named_dest = plutogfx_array_end(&pdf_canvas->named_dests);
+    named_dest->name = strdup(name);
+    named_dest->page_object = plutogfx_array_back(&pdf_canvas->page_objects);
+
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_multiply(&matrix, &canvas->state.matrix, &pdf_canvas->page_matrix);
+    plutogfx_matrix_map_point(&matrix, location, &named_dest->location);
+    pdf_canvas->named_dests.size += 1;
+}
+
+void plutogfx_pdf_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
+    int level, bool open, int order, const plutogfx_point_t* location)
+{
+    plutogfx_pdf_canvas_t* pdf_canvas = (plutogfx_pdf_canvas_t*)(canvas);
+    if(pdf_canvas->target == NULL)
+        return;
+    pdf_bookmark_t bookmark;
+    bookmark.title = strdup(title);
+    bookmark.level = PLUTOGFX_MAX(level, 1);
+    bookmark.open = open;
+    bookmark.order = order;
+    bookmark.page_object = plutogfx_array_back(&pdf_canvas->page_objects);
+
+    plutogfx_matrix_t matrix;
+    plutogfx_matrix_multiply(&matrix, &canvas->state.matrix, &pdf_canvas->page_matrix);
+    plutogfx_matrix_map_point(&matrix, location, &bookmark.location);
+    plutogfx_array_push(&pdf_canvas->bookmarks, bookmark);
 }
 
 #define PDF_CANVAS_DEFINE_METADATA_SETTER(name) \

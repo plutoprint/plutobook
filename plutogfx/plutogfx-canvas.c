@@ -200,25 +200,3 @@ void plutogfx_canvas_draw_picture(plutogfx_canvas_t* canvas, plutogfx_picture_t*
 {
     canvas->backend->draw_picture(canvas, &canvas->state, picture, opacity, blend_mode);
 }
-
-void plutogfx_canvas_add_link(plutogfx_canvas_t* canvas, const char* url, const plutogfx_rect_t* extents)
-{
-    if(canvas->backend->add_link) {
-        canvas->backend->add_link(canvas, &canvas->state, url, extents);
-    }
-}
-
-void plutogfx_canvas_add_dest(plutogfx_canvas_t* canvas, const char* name, const plutogfx_point_t* location)
-{
-    if(canvas->backend->add_dest) {
-        canvas->backend->add_dest(canvas, &canvas->state, name, location);
-    }
-}
-
-void plutogfx_canvas_add_bookmark(plutogfx_canvas_t* canvas, const char* title,
-    int level, bool open, int order, const plutogfx_point_t* location)
-{
-    if(canvas->backend->add_bookmark) {
-        canvas->backend->add_bookmark(canvas, &canvas->state, title, level, open, order, location);
-    }
-}
