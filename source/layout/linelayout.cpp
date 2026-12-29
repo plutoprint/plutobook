@@ -37,6 +37,7 @@ const RefPtr<TextShape>& LineItem::shape(const LineItemsData& data) const
 
 TextShapeView LineItem::subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const
 {
+    assert(startOffset >= m_startOffset && endOffset <= m_endOffset);
     return shape(data)->subShape(startOffset - m_startOffset, endOffset - m_startOffset);
 }
 
