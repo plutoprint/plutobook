@@ -64,6 +64,8 @@ public:
     UBiDiLevel bidiLevel() const { return m_bidiLevel; }
     void setBidiLevel(UBiDiLevel bidiLevel) { m_bidiLevel = bidiLevel; }
 
+    Direction direction() const;
+
     bool hasCollapsibleNewline() const { return m_hasCollapsibleNewline; }
     void setHasCollapsibleNewline(bool hasNewline) { m_hasCollapsibleNewline = hasNewline; }
 
@@ -72,7 +74,7 @@ public:
     bool isTextItem() const { return m_type == Type::NormalText || m_type == Type::TabulationText || m_type == Type::LeaderText; }
     bool isBreakOpportunity() const { return m_type == Type::SoftBreakOpportunity || m_type == Type::HardBreakOpportunity; }
 
-    const RefPtr<TextShape>& shape(const LineItemsData& data) const;
+    const TextShape& shape(const LineItemsData& data) const;
     TextShapeView subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const;
 
 private:

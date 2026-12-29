@@ -19,26 +19,30 @@
 
 namespace plutobook {
 
-const RefPtr<TextShape>& LineItem::shape(const LineItemsData& data) const
+Direction LineItem::direction() const
+{
+    return m_bidiLevel & 1 ? Direction::Rtl : Direction::Ltr;
+}
+
+const TextShape& LineItem::shape(const LineItemsData& data) const
 {
     assert(m_box && m_endOffset > m_startOffset && isTextItem());
     if(m_textShape == nullptr) {
         auto text = data.text.tempSubStringBetween(m_startOffset, m_endOffset);
-        auto direction = m_bidiLevel & 1 ? Direction::Rtl : Direction::Ltr;
         if(m_type == Type::TabulationText) {
-            m_textShape = TextShape::createForTabs(text, direction, m_box->style());
+            m_textShape = TextShape::createForTabs(text, direction(), m_box->style());
         } else {
-            m_textShape = TextShape::createForText(text, direction, m_box->isSVGInlineTextBox(), m_box->style());
+            m_textShape = TextShape::createForText(text, direction(), m_box->isSVGInlineTextBox(), m_box->style());
         }
     }
 
-    return m_textShape;
+    return *m_textShape;
 }
 
 TextShapeView LineItem::subShape(const LineItemsData& data, uint32_t startOffset, uint32_t endOffset) const
 {
     assert(startOffset >= m_startOffset && endOffset <= m_endOffset);
-    return shape(data)->subShape(startOffset - m_startOffset, endOffset - m_startOffset);
+    return shape(data).subShape(startOffset - m_startOffset, endOffset - m_startOffset);
 }
 
 LineItemsBuilder::LineItemsBuilder(LineItemsData& data)
@@ -881,10 +885,10 @@ void LineBreaker::handleLeaderText(const LineItem& item)
     const auto& shape = item.shape(m_data);
     auto& run = addItemRun(item);
     run.shape = TextShapeView(shape);
-    run.width = shape->width();
+    run.width = shape.width();
     m_hasLeaderText = true;
     m_skipLeadingWhitespace = false;
-    m_currentWidth += shape->width();
+    m_currentWidth += shape.width();
     m_line.setIsEmptyLine(false);
     moveToNextOf(item);
 }
@@ -1205,10 +1209,10 @@ void LineBreaker::breakText(LineItemRun& run, float availableWidth)
 {
     assert(run.startOffset >= run.item.startOffset() && run.startOffset < run.item.endOffset());
     const auto& shape = run.item.shape(m_data);
-    auto startPosition = shape->positionForOffset(run.startOffset - run.item.startOffset());
-    auto endPosition = startPosition + flipRtl(availableWidth, shape->direction());
+    auto startPosition = shape.positionForOffset(run.startOffset - run.item.startOffset());
+    auto endPosition = startPosition + flipRtl(availableWidth, shape.direction());
 
-    auto breakOffset = run.item.startOffset() + shape->offsetForPosition(endPosition);
+    auto breakOffset = run.item.startOffset() + shape.offsetForPosition(endPosition);
     auto breakAnyCharacter = m_currentStyle->breakAll() || (m_breakAnywhereEnabled && m_currentStyle->breakAnywhere());
     auto mayBreakInside = true;
     if(breakAnyCharacter) {
@@ -1659,7 +1663,7 @@ void LineLayout::computeIntrinsicWidths(float& minWidth, float& maxWidth) const
                 indentWidth = 0.f;
             }
 
-            const auto itemWidth = item.shape(m_data)->width();
+            const auto itemWidth = item.shape(m_data).width();
             if(currentStyle->autoWrap()) {
                 if(item.type() == LineItem::Type::LeaderText) {
                     inlineMinWidth += itemWidth;
