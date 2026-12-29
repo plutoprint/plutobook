@@ -32,8 +32,8 @@ public:
 private:
     StyleGradientImage(const BoxStyle* style, const CSSGradientValue& value);
 
-    Point linearDirection() const;
-    Size radialRadius(const Point& center) const;
+    Point calculateLinearDirection() const;
+    Size calculateRadialRadius(const Point& center) const;
 
     plutogfx_shader_t* createLinearShader(const Transform& matrix) const;
     plutogfx_shader_t* createRadialShader(const Transform& matrix) const;

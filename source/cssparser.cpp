@@ -2362,9 +2362,9 @@ RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
 
     if(shape == nullptr)
         shape = consumeIdent(input, shapeTable);
-    if(shape && shape->id() == CSSValueID::Circle && size)
+    if(size && shape && shape->value() == CSSValueID::Circle)
         return nullptr;
-    if(shape && shape->id() == CSSValueID::Ellipse && radius) {
+    if(radius && shape && shape->value() == CSSValueID::Ellipse) {
         return nullptr;
     }
 

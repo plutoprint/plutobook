@@ -225,7 +225,7 @@ void StyleGradientImage::computeIntrinsicDimensions(float& intrinsicWidth, float
     intrinsicRatio = 0;
 }
 
-Point StyleGradientImage::linearDirection() const
+Point StyleGradientImage::calculateLinearDirection() const
 {
     const auto& geometry = *m_value->geometry();
     if(is<CSSAngleValue>(geometry)) {
@@ -233,24 +233,34 @@ Point StyleGradientImage::linearDirection() const
         return Point(std::sin(angle), -std::cos(angle));
     }
 
-    const auto& side = to<CSSPairValue>(geometry);
+    const auto& pair = to<CSSPairValue>(geometry);
+    const auto& horizontal = to<CSSIdentValue>(*pair.first());
+    const auto& vertical = to<CSSIdentValue>(*pair.second());
+
     Point direction;
-    if(side.first()->id() == CSSValueID::Left)
+    if(horizontal.value() == CSSValueID::Left) {
         direction.x = -m_size.h;
-    if(side.first()->id() == CSSValueID::Right)
+    } else if(horizontal.value() == CSSValueID::Right) {
         direction.x = m_size.h;
-    if(side.second()->id() == CSSValueID::Top)
+    }
+
+    if(vertical.value() == CSSValueID::Top) {
         direction.y = -m_size.w;
-    if(side.second()->id() == CSSValueID::Bottom)
+    } else if(vertical.value() == CSSValueID::Bottom) {
         direction.y = m_size.w;
+    }
+
     const auto length = std::hypot(direction.x, direction.y);
+    if(length == 0.f)
+        return Point(0, -1);
     return Point(direction.x / length, direction.y / length);
 }
 
 plutogfx_shader_t* StyleGradientImage::createLinearShader(const Transform& matrix) const
 {
-    const auto direction = linearDirection();
-    const auto lineLength = std::abs(m_size.w * direction.x) + std::abs(m_size.h * direction.y);
+    const auto lineDirection = calculateLinearDirection();
+    const auto lineLength = std::abs(m_size.w * lineDirection.x) + std::abs(m_size.h * lineDirection.y);
+
     auto stops = resolveGradientStops(m_style.get(), *m_value, lineLength);
     if(m_value->id() == CSSFunctionID::RepeatingLinearGradient) {
         stops = repeatGradientStops(stops, lineLength);
@@ -259,23 +269,26 @@ plutogfx_shader_t* StyleGradientImage::createLinearShader(const Transform& matri
     const auto start = std::min(stops.front().position, 0.f);
     const auto end = std::max(stops.back().position, lineLength);
 
-    const auto x = (m_size.w - lineLength * direction.x) / 2.f;
-    const auto y = (m_size.h - lineLength * direction.y) / 2.f;
-    const auto x1 = x + start * direction.x;
-    const auto y1 = y + start * direction.y;
-    const auto x2 = x + end * direction.x;
-    const auto y2 = y + end * direction.y;
-
     const auto gradientStops = buildGradientStops(stops, start, end);
+
+    const auto x = (m_size.w - lineLength * lineDirection.x) / 2.f;
+    const auto y = (m_size.h - lineLength * lineDirection.y) / 2.f;
+    const auto x1 = x + start * lineDirection.x;
+    const auto y1 = y + start * lineDirection.y;
+    const auto x2 = x + end * lineDirection.x;
+    const auto y2 = y + end * lineDirection.y;
+
     return plutogfx_shader_create_linear_gradient(x1, y1, x2, y2,
         gradientStops.data(), gradientStops.size(), PLUTOGFX_SPREAD_METHOD_PAD, &matrix);
 }
 
-Size StyleGradientImage::radialRadius(const Point& center) const
+Size StyleGradientImage::calculateRadialRadius(const Point& center) const
 {
     const auto& geometry = to<CSSListValue>(*m_value->geometry());
+    const auto& shape = to<CSSIdentValue>(*geometry.at(0));
     const auto& size = *geometry.at(1);
     if(is<CSSPairValue>(size)) {
+        assert(shape.value() == CSSValueID::Ellipse);
         const auto& pair = to<CSSPairValue>(size);
         auto width = m_style->convertLengthOrPercent(*pair.first(), m_size.w);
         auto height = m_style->convertLengthOrPercent(*pair.second(), m_size.h);
@@ -283,31 +296,36 @@ Size StyleGradientImage::radialRadius(const Point& center) const
     }
 
     if(!is<CSSIdentValue>(size)) {
+        assert(shape.value() == CSSValueID::Circle);
         auto radius = m_style->convertLengthValue(size);
         return Size(radius, radius);
     }
+
+    const auto& extent = to<CSSIdentValue>(size);
+
+    const auto isCorner = extent.value() == CSSValueID::ClosestCorner || extent.value() == CSSValueID::FarthestCorner;
+    const auto isClosest = extent.value() == CSSValueID::ClosestCorner || extent.value() == CSSValueID::ClosestSide;
 
     const auto left = std::abs(center.x);
     const auto right = std::abs(m_size.w - center.x);
     const auto top = std::abs(center.y);
     const auto bottom = std::abs(m_size.h - center.y);
 
-    const auto isCircle = geometry.at(0)->id() == CSSValueID::Circle;
-    const auto isCorner = size.id() == CSSValueID::ClosestCorner || size.id() == CSSValueID::FarthestCorner;
-    const auto isClosest = size.id() == CSSValueID::ClosestCorner || size.id() == CSSValueID::ClosestSide;
-
     const auto width = isClosest ? std::min(left, right) : std::max(left, right);
     const auto height = isClosest ? std::min(top, bottom) : std::max(top, bottom);
-    if(isCircle && isCorner) {
-        const auto radius = std::hypot(width, height);
+
+    if(shape.value() == CSSValueID::Circle) {
+        float radius;
+        if(isCorner)
+            radius = std::hypot(width, height);
+        else if(isClosest)
+            radius = std::min(width, height);
+        else
+            radius = std::max(width, height);
         return Size(radius, radius);
     }
 
-    if(isCircle) {
-        const auto radius = isClosest ? std::min(width, height) : std::max(width, height);
-        return Size(radius, radius);
-    }
-
+    assert(shape.value() == CSSValueID::Ellipse);
     const auto scale = isCorner ? kSqrt2 : 1.f;
     return Size(width * scale, height * scale);
 }
@@ -315,8 +333,10 @@ Size StyleGradientImage::radialRadius(const Point& center) const
 plutogfx_shader_t* StyleGradientImage::createRadialShader(const Transform& matrix) const
 {
     const auto& geometry = to<CSSListValue>(*m_value->geometry());
-    const auto center = m_style->convertPositionCoordinate(*geometry.at(2), m_size.w, m_size.h);
-    const auto radius = radialRadius(center);
+    const auto& position = *geometry.at(2);
+
+    const auto center = m_style->convertPositionCoordinate(position, m_size.w, m_size.h);
+    const auto radius = calculateRadialRadius(center);
     if(radius.isEmpty()) {
         const auto& stops = to<CSSListValue>(*m_value->stops());
         const auto& lastStop = to<CSSPairValue>(*stops.back());
@@ -331,11 +351,13 @@ plutogfx_shader_t* StyleGradientImage::createRadialShader(const Transform& matri
     }
 
     const auto end = std::max(stops.back().position, radius.w);
+
     auto gradientStops = buildGradientStops(stops, 0.f, end);
     clipGradientStops(gradientStops);
 
     Transform transform(1, 0, 0, radius.h / radius.w, center.x, center.y);
     transform.postMultiply(matrix);
+
     return plutogfx_shader_create_radial_gradient(0, 0, end, 0, 0,
         gradientStops.data(), gradientStops.size(), PLUTOGFX_SPREAD_METHOD_PAD, &transform);
 }
