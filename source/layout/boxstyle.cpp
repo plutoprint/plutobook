@@ -189,8 +189,8 @@ float BoxStyle::lineHeightValue() const
 {
     if(m_lineHeight.isNormal())
         return fontLineHeight();
-    if(m_lineHeight.isPercent())
-        return m_lineHeight.value() * fontSize() / 100.f;
+    if(m_lineHeight.isNumber())
+        return m_lineHeight.value() * fontSize();
     return m_lineHeight.value();
 }
 
@@ -1852,11 +1852,11 @@ LineHeight BoxStyle::convertLineHeight(const CSSValue& value) const
     if(is<CSSLengthValue>(value)) {
         const auto& length = to<CSSLengthValue>(value);
         if(length.unit() == CSSLengthUnit::None) {
-            return LineHeight(LineHeight::Type::Percent, length.value() * 100.f);
+            return LineHeight(LineHeight::Type::Number, length.value());
         }
     }
 
-    return LineHeight(LineHeight::Type::Length, convertLengthOrPercent(value, fontSize()));
+    return LineHeight(LineHeight::Type::Fixed, convertLengthOrPercent(value, fontSize()));
 }
 
 float BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID farEdge, float available) const

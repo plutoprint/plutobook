@@ -561,8 +561,8 @@ class LineHeight {
 public:
     enum class Type : uint8_t {
         Normal,
-        Percent,
-        Length
+        Number,
+        Fixed
     };
 
     LineHeight() = default;
@@ -572,7 +572,8 @@ public:
     float value() const { return m_value; }
 
     bool isNormal() const { return m_type == Type::Normal; }
-    bool isPercent() const { return m_type == Type::Percent; }
+    bool isNumber() const { return m_type == Type::Number; }
+    bool isFixed() const { return m_type == Type::Fixed; }
 
 private:
     Type m_type{Type::Normal};
