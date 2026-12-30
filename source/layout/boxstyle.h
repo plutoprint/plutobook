@@ -356,7 +356,7 @@ class CSSCalcValue;
 
 class Length {
 public:
-    enum class Type : uint8_t {
+    enum class Type {
         None,
         Auto,
         MinContent,
@@ -422,9 +422,14 @@ inline float Length::calc(float available) const
 
 inline float Length::calcMin(float available) const
 {
-    if(isSpecified())
+    switch(m_type) {
+    case Type::Fixed:
+    case Type::Percent:
+    case Type::Calc:
         return calc(available);
-    return 0.f;
+    default:
+        return 0.f;
+    }
 }
 
 using LengthList = std::vector<Length>;
