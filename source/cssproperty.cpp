@@ -14,7 +14,6 @@
 #include "styleimage.h"
 #include "stringutils.h"
 
-#include <algorithm>
 #include <cmath>
 
 namespace plutobook {
@@ -1126,8 +1125,21 @@ RefPtr<const CSSValue> CSSLengthValue::resolve(const BoxStyle* style) const
 
 RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
 {
-    assert(needsResolve());
+    if(!needsResolve())
+        return this;
     const CSSLengthResolver resolver(style);
+    if(m_resultType == CSSCalcType::LengthPercent) {
+        CSSCalcList values(m_values, style->heap());
+        for(auto& item : values) {
+            if(item.type == CSSCalcType::Length) {
+                item.value = resolver.resolveLength(item.value, item.unit);
+                item.unit = CSSLengthUnit::Pixels;
+            }
+        }
+
+        return CSSCalcValue::create(style->heap(), m_resultType, m_allowNegativeValues, std::move(values));
+    }
+
     const auto result = evaluate(&resolver);
     switch(m_resultType) {
     case CSSCalcType::Number:
@@ -1137,18 +1149,10 @@ RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
     case CSSCalcType::Percent:
         return CSSPercentValue::create(style->heap(), result);
     default:
-        break;
+        assert(false);
     }
 
-    CSSCalcList values(m_values, style->heap());
-    for(auto& item : values) {
-        if(item.type == CSSCalcType::Length) {
-            item.value = resolver.resolveLength(item.value, item.unit);
-            item.unit = CSSLengthUnit::Pixels;
-        }
-    }
-
-    return CSSCalcValue::create(style->heap(), m_resultType, m_allowNegativeValues, std::move(values));
+    return nullptr;
 }
 
 RefPtr<const CSSValue> CSSPairValue::resolve(const BoxStyle* style) const
@@ -1177,11 +1181,6 @@ CSSValueList CSSListValue::resolveValues(const BoxStyle* style) const
     for(const auto& value : m_values)
         values.push_back(value->resolve(style));
     return values;
-}
-
-bool CSSListValue::needsResolve() const
-{
-    return std::ranges::any_of(m_values, [](const auto& value) { return value->needsResolve(); });
 }
 
 RefPtr<const CSSValue> CSSListValue::resolve(const BoxStyle* style) const

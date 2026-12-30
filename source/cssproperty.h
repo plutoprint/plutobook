@@ -17,6 +17,7 @@
 
 #include <span>
 #include <vector>
+#include <algorithm>
 
 namespace plutobook {
 
@@ -1080,7 +1081,7 @@ public:
     bool allowNegativeValues() const { return m_allowNegativeValues; }
     const CSSCalcList& values() const { return m_values; }
     CSSValueType type() const final { return CSSValueType::Calc; }
-    bool needsResolve() const final { return true; }
+    bool needsResolve() const final;
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
     float evaluate(const CSSLengthResolver* resolver, float available = 100.f) const;
@@ -1099,6 +1100,20 @@ private:
 inline RefPtr<CSSCalcValue> CSSCalcValue::create(Heap* heap, CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
 {
     return adoptPtr(new (heap) CSSCalcValue(resultType, allowNegativeValues, std::move(values)));
+}
+
+inline bool containsRelativeCalcLength(const CSSCalcList& values)
+{
+    return std::ranges::any_of(values, [](const auto& item) {
+        return item.type == CSSCalcType::Length && item.unit != CSSLengthUnit::Pixels;
+    });
+}
+
+inline bool CSSCalcValue::needsResolve() const
+{
+    if(m_resultType == CSSCalcType::LengthPercent)
+        return containsRelativeCalcLength(m_values);
+    return true;
 }
 
 template<>
@@ -1453,6 +1468,11 @@ protected:
 inline RefPtr<CSSListValue> CSSListValue::create(Heap* heap, CSSValueList values)
 {
     return adoptPtr(new (heap) CSSListValue(std::move(values)));
+}
+
+inline bool CSSListValue::needsResolve() const
+{
+    return std::ranges::any_of(m_values, [](const auto& value) { return value->needsResolve(); });
 }
 
 template<>

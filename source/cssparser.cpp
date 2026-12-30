@@ -2036,19 +2036,12 @@ static std::optional<CSSCalcType> consumeCalcValues(CSSTokenStream& input, CSSCa
     return computeCalcResultType(values);
 }
 
-static bool containsRelativeLength(const CSSCalcList& values)
-{
-    return std::ranges::any_of(values, [](const auto& item) {
-        return item.type == CSSCalcType::Length && item.unit != CSSLengthUnit::Pixels;
-    });
-}
-
 static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcType expectedType, bool allowNegativeValues)
 {
     CSSCalcList values;
     CSSTokenStreamGuard guard(input);
     auto resultType = consumeCalcValues(input, values);
-    if(resultType != expectedType || containsRelativeLength(values))
+    if(resultType != expectedType || containsRelativeCalcLength(values))
         return std::nullopt;
     auto result = evaluateCalcValues(values);
     guard.release();
