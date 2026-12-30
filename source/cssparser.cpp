@@ -4762,13 +4762,6 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     return true;
 }
 
-static void addBackgroundLayerValue(CSSValueList& values, RefPtr<CSSValue> value)
-{
-    if(value == nullptr)
-        value = CSSInitialValue::create();
-    values.push_back(std::move(value));
-}
-
 bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& properties, bool important)
 {
     CSSValueList images(m_heap);
@@ -4818,23 +4811,33 @@ bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& proper
 
         if(clip == nullptr)
             clip = origin;
-        addBackgroundLayerValue(images, std::move(image));
-        addBackgroundLayerValue(repeats, std::move(repeat));
-        addBackgroundLayerValue(attachments, std::move(attachment));
-        addBackgroundLayerValue(origins, std::move(origin));
-        addBackgroundLayerValue(clips, std::move(clip));
-        addBackgroundLayerValue(positions, std::move(position));
-        addBackgroundLayerValue(sizes, std::move(size));
+        images.push_back(std::move(image));
+        repeats.push_back(std::move(repeat));
+        attachments.push_back(std::move(attachment));
+        origins.push_back(std::move(origin));
+        clips.push_back(std::move(clip));
+        positions.push_back(std::move(position));
+        sizes.push_back(std::move(size));
     } while(input.consumeCommaIncludingWhitespace());
 
+    auto addLayerProperty = [&](CSSPropertyID id, CSSValueList&& values) {
+        auto isNull = [](const auto& value) { return value == nullptr; };
+        if(std::ranges::all_of(values, isNull)) {
+            addProperty(properties, id, important, CSSInitialValue::create());
+        } else {
+            std::ranges::replace_if(values, isNull, CSSInitialValue::create());
+            addProperty(properties, id, important, CSSListValue::create(m_heap, std::move(values)));
+        }
+    };
+
     addProperty(properties, CSSPropertyID::BackgroundColor, important, std::move(color));
-    addProperty(properties, CSSPropertyID::BackgroundImage, important, CSSListValue::create(m_heap, std::move(images)));
-    addProperty(properties, CSSPropertyID::BackgroundRepeat, important, CSSListValue::create(m_heap, std::move(repeats)));
-    addProperty(properties, CSSPropertyID::BackgroundAttachment, important, CSSListValue::create(m_heap, std::move(attachments)));
-    addProperty(properties, CSSPropertyID::BackgroundOrigin, important, CSSListValue::create(m_heap, std::move(origins)));
-    addProperty(properties, CSSPropertyID::BackgroundClip, important, CSSListValue::create(m_heap, std::move(clips)));
-    addProperty(properties, CSSPropertyID::BackgroundPosition, important, CSSListValue::create(m_heap, std::move(positions)));
-    addProperty(properties, CSSPropertyID::BackgroundSize, important, CSSListValue::create(m_heap, std::move(sizes)));
+    addLayerProperty(CSSPropertyID::BackgroundImage, std::move(images));
+    addLayerProperty(CSSPropertyID::BackgroundRepeat, std::move(repeats));
+    addLayerProperty(CSSPropertyID::BackgroundAttachment, std::move(attachments));
+    addLayerProperty(CSSPropertyID::BackgroundOrigin, std::move(origins));
+    addLayerProperty(CSSPropertyID::BackgroundClip, std::move(clips));
+    addLayerProperty(CSSPropertyID::BackgroundPosition, std::move(positions));
+    addLayerProperty(CSSPropertyID::BackgroundSize, std::move(sizes));
     return true;
 }
 
