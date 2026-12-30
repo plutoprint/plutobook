@@ -1531,8 +1531,8 @@ static int roundCalcToInteger(float value)
 
 static std::optional<int> consumeRawInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
-        return roundCalcToInteger(value.value());
+    if(auto number = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
+        return roundCalcToInteger(number.value());
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || (input->integer() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->integer();
@@ -1542,8 +1542,8 @@ static std::optional<int> consumeRawInteger(CSSTokenStream& input, bool allowNeg
 
 RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeRawInteger(input, allowNegativeValues))
-        return CSSIntegerValue::create(m_heap, value.value());
+    if(auto integer = consumeRawInteger(input, allowNegativeValues))
+        return CSSIntegerValue::create(m_heap, integer.value());
     return nullptr;
 }
 
@@ -1556,8 +1556,8 @@ RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool all
 
 RefPtr<CSSValue> CSSParser::consumePositiveInteger(CSSTokenStream& input)
 {
-    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, false))
-        return CSSIntegerValue::create(m_heap, std::max(1, roundCalcToInteger(value.value())));
+    if(auto number = consumeConstantCalc(input, CSSCalcType::Number, false))
+        return CSSIntegerValue::create(m_heap, std::max(1, roundCalcToInteger(number.value())));
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || input->integer() < 1)
         return nullptr;
     auto value = input->integer();
@@ -1581,8 +1581,8 @@ RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrNone(CSSTokenStream& input)
 
 static std::optional<float> consumeRawNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
-        return value;
+    if(auto number = consumeConstantCalc(input, CSSCalcType::Number, allowNegativeValues))
+        return number;
     if(input->type() != CSSToken::Type::Number || (input->number() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->number();
@@ -1592,15 +1592,15 @@ static std::optional<float> consumeRawNumber(CSSTokenStream& input, bool allowNe
 
 RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeRawNumber(input, allowNegativeValues))
-        return CSSNumberValue::create(m_heap, value.value());
+    if(auto number = consumeRawNumber(input, allowNegativeValues))
+        return CSSNumberValue::create(m_heap, number.value());
     return nullptr;
 }
 
 static std::optional<float> consumeRawPercent(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeConstantCalc(input, CSSCalcType::Percent, allowNegativeValues))
-        return value;
+    if(auto percent = consumeConstantCalc(input, CSSCalcType::Percent, allowNegativeValues))
+        return percent;
     if(input->type() != CSSToken::Type::Percentage || (input->number() < 0 && !allowNegativeValues))
         return std::nullopt;
     auto value = input->number();
@@ -1610,8 +1610,8 @@ static std::optional<float> consumeRawPercent(CSSTokenStream& input, bool allowN
 
 RefPtr<CSSValue> CSSParser::consumePercent(CSSTokenStream& input, bool allowNegativeValues)
 {
-    if(auto value = consumeRawPercent(input, allowNegativeValues))
-        return CSSPercentValue::create(m_heap, value.value());
+    if(auto percent = consumeRawPercent(input, allowNegativeValues))
+        return CSSPercentValue::create(m_heap, percent.value());
     return nullptr;
 }
 
@@ -1646,8 +1646,8 @@ static std::optional<double> matchAngleFactor(std::string_view name)
 
 static std::optional<float> consumeRawAngle(CSSTokenStream& input)
 {
-    if(auto radians = consumeConstantCalc(input, CSSCalcType::Angle, true))
-        return radiansToDegrees(radians.value());
+    if(auto angle = consumeConstantCalc(input, CSSCalcType::Angle, true))
+        return radiansToDegrees(angle.value());
     if(input->type() != CSSToken::Type::Dimension)
         return std::nullopt;
     auto factor = matchAngleFactor(input->data());
@@ -1665,8 +1665,8 @@ RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
         return CSSAngleValue::create(m_heap, 0.f);
     }
 
-    if(auto value = consumeRawAngle(input))
-        return CSSAngleValue::create(m_heap, value.value());
+    if(auto angle = consumeRawAngle(input))
+        return CSSAngleValue::create(m_heap, angle.value());
     return nullptr;
 }
 
@@ -3181,8 +3181,8 @@ RefPtr<CSSValue> CSSParser::consumeFontVariation(CSSTokenStream& input)
 
     GlobalString tag(input->data());
     input.consumeIncludingWhitespace();
-    if(auto value = consumeRawNumber(input, true))
-        return CSSFontVariationValue::create(m_heap, tag, value.value());
+    if(auto number = consumeRawNumber(input, true))
+        return CSSFontVariationValue::create(m_heap, tag, number.value());
     return nullptr;
 }
 
