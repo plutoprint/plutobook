@@ -788,11 +788,11 @@ CSSLengthResolver::CSSLengthResolver(const BoxStyle* style)
 {
 }
 
-float CSSLengthResolver::resolveLength(const CSSValue& value) const
+float CSSLengthResolver::resolveLength(const CSSValue& value, float available) const
 {
     if(is<CSSLengthValue>(value))
         return resolveLength(to<CSSLengthValue>(value));
-    return to<CSSCalcValue>(value).evaluate(0.f, this);
+    return to<CSSCalcValue>(value).evaluate(this, available);
 }
 
 float CSSLengthResolver::resolveLength(const CSSLengthValue& length) const
@@ -949,7 +949,7 @@ float CSSLengthResolver::viewportMax() const
     return std::max(m_document->viewportWidth(), m_document->viewportHeight());
 }
 
-static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengthResolver* resolver)
+static float evaluateCalcItem(const CSSCalc& item, const CSSLengthResolver* resolver, float available)
 {
     switch(item.type) {
     case CSSCalcType::Number:
@@ -961,7 +961,7 @@ static float evaluateCalcItem(const CSSCalc& item, float maximum, const CSSLengt
         assert(item.unit == CSSLengthUnit::Pixels);
         return item.value;
     case CSSCalcType::Percent:
-        return item.value * maximum / 100.f;
+        return item.value * available / 100.f;
     case CSSCalcType::LengthPercent:
         assert(false);
     }
@@ -1056,13 +1056,13 @@ static float evaluateCalcOperator(CSSCalcOperator op, std::vector<float>& stack)
     return 0.f;
 }
 
-float evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver)
+float evaluateCalcValues(const CSSCalcList& values, const CSSLengthResolver* resolver, float available)
 {
     std::vector<float> stack;
     stack.reserve(values.size());
     for(const auto& item : values) {
         if(item.op == CSSCalcOperator::None) {
-            stack.push_back(evaluateCalcItem(item, maximum, resolver));
+            stack.push_back(evaluateCalcItem(item, resolver, available));
         } else {
             stack.push_back(evaluateCalcOperator(item.op, stack));
         }
@@ -1075,9 +1075,9 @@ float evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLeng
     return std::clamp(result, -kCalcInfinity, kCalcInfinity);
 }
 
-float CSSCalcValue::evaluate(float maximum, const CSSLengthResolver* resolver) const
+float CSSCalcValue::evaluate(const CSSLengthResolver* resolver, float available) const
 {
-    auto result = evaluateCalcValues(m_values, maximum, resolver);
+    auto result = evaluateCalcValues(m_values, resolver, available);
     if(result < 0.f && !m_allowNegativeValues)
         return 0.f;
     return result;
@@ -1121,19 +1121,19 @@ RefPtr<const CSSValue> CSSLengthValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
         return this;
-    return CSSLengthValue::create(style->heap(), style->convertLengthValue(*this));
+    return CSSLengthValue::create(style->heap(), style->convertLength(*this), CSSLengthUnit::Pixels);
 }
 
 RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
 {
     assert(needsResolve());
     const CSSLengthResolver resolver(style);
-    auto result = evaluate(100.f, &resolver);
+    const auto result = evaluate(&resolver);
     switch(m_resultType) {
     case CSSCalcType::Number:
         return CSSLengthValue::create(style->heap(), result, CSSLengthUnit::None);
     case CSSCalcType::Length:
-        return CSSLengthValue::create(style->heap(), result);
+        return CSSLengthValue::create(style->heap(), result, CSSLengthUnit::Pixels);
     case CSSCalcType::Percent:
         return CSSPercentValue::create(style->heap(), result);
     default:

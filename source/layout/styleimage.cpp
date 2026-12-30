@@ -297,7 +297,7 @@ Size StyleGradientImage::calculateRadialRadius(const Point& center) const
 
     if(!is<CSSIdentValue>(size)) {
         assert(shape.value() == CSSValueID::Circle);
-        auto radius = m_style->convertLengthValue(size);
+        auto radius = m_style->convertLength(size);
         return Size(radius, radius);
     }
 

@@ -26,9 +26,9 @@ const Length Length::FitContent(Length::Type::FitContent);
 const Length Length::ZeroFixed(Length::Type::Fixed);
 const Length Length::ZeroPercent(Length::Type::Percent);
 
-float Length::evaluateCalc(float maximum) const
+float Length::evaluateCalc(float available) const
 {
-    return m_calc->evaluate(maximum);
+    return m_calc->evaluate(nullptr, available);
 }
 
 RefPtr<BoxStyle> BoxStyle::create(Node* node, const BoxStyle* parentStyle, PseudoType pseudoType, Display display)
@@ -524,7 +524,7 @@ float BoxStyle::borderHorizontalSpacing() const
     auto value = get(CSSPropertyID::BorderHorizontalSpacing);
     if(value == nullptr)
         return 0.0;
-    return convertLengthValue(*value);
+    return convertLength(*value);
 }
 
 float BoxStyle::borderVerticalSpacing() const
@@ -532,7 +532,7 @@ float BoxStyle::borderVerticalSpacing() const
     auto value = get(CSSPropertyID::BorderVerticalSpacing);
     if(value == nullptr)
         return 0.0;
-    return convertLengthValue(*value);
+    return convertLength(*value);
 }
 
 TextDecorationLine BoxStyle::textDecorationLine() const
@@ -640,7 +640,7 @@ float BoxStyle::tabWidth(float spaceWidth) const
     const auto& length = to<CSSLengthValue>(*value);
     if(length.unit() == CSSLengthUnit::None)
         return spaceWidth * length.value();
-    return convertLengthValue(length);
+    return convertLength(length);
 }
 
 VerticalAlign BoxStyle::verticalAlign() const
@@ -721,7 +721,7 @@ float BoxStyle::outlineOffset() const
     auto value = get(CSSPropertyID::OutlineOffset);
     if(value == nullptr)
         return 0.0;
-    return convertLengthValue(*value);
+    return convertLength(*value);
 }
 
 Color BoxStyle::outlineColor() const
@@ -879,8 +879,8 @@ PageSize BoxStyle::getPageSize(const PageSize& deviceSize) const
         }
     }
 
-    auto width = convertLengthValue(*pair.first());
-    auto height = convertLengthValue(*pair.second());
+    auto width = convertLength(*pair.first());
+    auto height = convertLength(*pair.second());
     return PageSize(width * units::px, height * units::px);
 }
 
@@ -1748,7 +1748,7 @@ void BoxStyle::inheritValue(CSSPropertyID id)
     }
 }
 
-float BoxStyle::convertLengthValue(const CSSValue& value) const
+float BoxStyle::convertLength(const CSSValue& value) const
 {
     return CSSLengthResolver(this).resolveLength(value);
 }
@@ -1769,49 +1769,38 @@ float BoxStyle::convertLineWidth(const CSSValue& value) const
         }
     }
 
-    return convertLengthValue(value);
+    return convertLength(value);
 }
 
 float BoxStyle::convertSpacing(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::Normal)
         return 0.f;
-    return convertLengthValue(value);
+    return convertLength(value);
 }
 
-float BoxStyle::convertLengthOrPercent(const CSSValue& value, float maximum) const
+float BoxStyle::convertLengthOrPercent(const CSSValue& value, float available) const
 {
     if(is<CSSPercentValue>(value)) {
         const auto& percent = to<CSSPercentValue>(value);
-        return percent.value() * maximum / 100.f;
+        return percent.value() * available / 100.f;
     }
 
-    if(is<CSSCalcValue>(value)) {
-        const CSSLengthResolver resolver(this);
-        const auto& calc = to<CSSCalcValue>(value);
-        return calc.evaluate(maximum, &resolver);
-    }
-
-    return convertLengthValue(value);
+    return CSSLengthResolver(this).resolveLength(value, available);
 }
 
 std::optional<float> BoxStyle::convertLengthOrAuto(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::Auto)
         return std::nullopt;
-    return convertLengthValue(value);
+    return convertLength(value);
 }
 
 std::optional<float> BoxStyle::convertLengthOrNormal(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::Normal)
         return std::nullopt;
-    return convertLengthValue(value);
-}
-
-Length BoxStyle::convertLength(const CSSValue& value) const
-{
-    return Length(Length::Type::Fixed, convertLengthValue(value));
+    return convertLength(value);
 }
 
 Length BoxStyle::convertLengthOrPercent(const CSSValue& value) const
@@ -1821,11 +1810,9 @@ Length BoxStyle::convertLengthOrPercent(const CSSValue& value) const
         return Length(Length::Type::Percent, percent.value());
     }
 
-    if(is<CSSCalcValue>(value)) {
+    if(is<CSSCalcValue>(value))
         return Length(to<CSSCalcValue>(value));
-    }
-
-    return convertLength(value);
+    return Length(Length::Type::Fixed, convertLength(value));
 }
 
 Length BoxStyle::convertLengthOrPercentOrAuto(const CSSValue& value) const
@@ -1862,13 +1849,14 @@ LineHeight BoxStyle::convertLineHeight(const CSSValue& value) const
 {
     if(value.id() == CSSValueID::Normal)
         return LineHeight();
-    if(is<CSSPercentValue>(value) || is<CSSCalcValue>(value))
-        return LineHeight(LineHeight::Type::Length, convertLengthOrPercent(value, fontSize()));
+    if(is<CSSLengthValue>(value)) {
+        const auto& length = to<CSSLengthValue>(value);
+        if(length.unit() == CSSLengthUnit::None) {
+            return LineHeight(LineHeight::Type::Percent, length.value() * 100.f);
+        }
+    }
 
-    const auto& length = to<CSSLengthValue>(value);
-    if(length.unit() == CSSLengthUnit::None)
-        return LineHeight(LineHeight::Type::Percent, length.value() * 100.f);
-    return LineHeight(LineHeight::Type::Length, convertLengthValue(length));
+    return LineHeight(LineHeight::Type::Length, convertLengthOrPercent(value, fontSize()));
 }
 
 float BoxStyle::convertPositionComponent(const CSSValue& value, CSSValueID farEdge, float available) const

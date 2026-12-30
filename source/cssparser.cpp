@@ -2050,7 +2050,7 @@ static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcTy
     auto resultType = consumeCalcValues(input, values);
     if(resultType != expectedType || containsRelativeLength(values))
         return std::nullopt;
-    auto result = evaluateCalcValues(values, 100.f);
+    auto result = evaluateCalcValues(values);
     guard.release();
     if(result < 0.f && !allowNegativeValues)
         return 0.f;

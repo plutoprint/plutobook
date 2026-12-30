@@ -395,35 +395,35 @@ public:
     static const Length ZeroFixed;
     static const Length ZeroPercent;
 
-    float calc(float maximum) const;
-    float calcMin(float maximum) const;
+    float calc(float available) const;
+    float calcMin(float available) const;
 
 private:
-    float evaluateCalc(float maximum) const;
+    float evaluateCalc(float available) const;
 
     Type m_type{Type::Auto};
     float m_value{0.f};
     const CSSCalcValue* m_calc{nullptr};
 };
 
-inline float Length::calc(float maximum) const
+inline float Length::calc(float available) const
 {
     switch(m_type) {
     case Type::Fixed:
         return m_value;
     case Type::Percent:
-        return m_value * maximum / 100.f;
+        return m_value * available / 100.f;
     case Type::Calc:
-        return evaluateCalc(maximum);
+        return evaluateCalc(available);
     default:
-        return maximum;
+        return available;
     }
 }
 
-inline float Length::calcMin(float maximum) const
+inline float Length::calcMin(float available) const
 {
     if(isSpecified())
-        return calc(maximum);
+        return calc(available);
     return 0.f;
 }
 
@@ -951,13 +951,12 @@ public:
     void resetValue(CSSPropertyID id);
     void inheritValue(CSSPropertyID id);
 
-    float convertLengthValue(const CSSValue& value) const;
+    float convertLength(const CSSValue& value) const;
     float convertLineWidth(const CSSValue& value) const;
     float convertSpacing(const CSSValue& value) const;
-    float convertLengthOrPercent(const CSSValue& value, float maximum) const;
+    float convertLengthOrPercent(const CSSValue& value, float available) const;
     std::optional<float> convertLengthOrAuto(const CSSValue& value) const;
     std::optional<float> convertLengthOrNormal(const CSSValue& value) const;
-    Length convertLength(const CSSValue& value) const;
     Length convertLengthOrPercent(const CSSValue& value) const;
     Length convertLengthOrPercentOrAuto(const CSSValue& value) const;
     Length convertWidthOrHeightLength(const CSSValue& value) const;

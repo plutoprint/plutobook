@@ -948,7 +948,7 @@ enum class CSSLengthUnit : uint8_t {
 
 class CSSLengthValue final : public CSSValue {
 public:
-    static RefPtr<CSSLengthValue> create(Heap* heap, float value, CSSLengthUnit unit = CSSLengthUnit::Pixels);
+    static RefPtr<CSSLengthValue> create(Heap* heap, float value, CSSLengthUnit unit);
 
     float value() const { return m_value; }
     CSSLengthUnit unit() const { return m_unit; }
@@ -982,7 +982,7 @@ public:
     explicit CSSLengthResolver(const BoxStyle* style);
     explicit CSSLengthResolver(const Document* document);
 
-    float resolveLength(const CSSValue& value) const;
+    float resolveLength(const CSSValue& value, float available = 0.f) const;
     float resolveLength(const CSSLengthValue& length) const;
     float resolveLength(float value, CSSLengthUnit unit) const;
 
@@ -1070,7 +1070,7 @@ using CSSCalcList = std::pmr::vector<CSSCalc>;
 
 constexpr float kCalcInfinity = 1e9f;
 
-float evaluateCalcValues(const CSSCalcList& values, float maximum, const CSSLengthResolver* resolver = nullptr);
+float evaluateCalcValues(const CSSCalcList& values, const CSSLengthResolver* resolver = nullptr, float available = 100.f);
 
 class CSSCalcValue final : public CSSValue {
 public:
@@ -1083,7 +1083,7 @@ public:
     bool needsResolve() const final { return true; }
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
-    float evaluate(float maximum, const CSSLengthResolver* resolver = nullptr) const;
+    float evaluate(const CSSLengthResolver* resolver, float available = 100.f) const;
 
 private:
     CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
