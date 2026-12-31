@@ -15,61 +15,14 @@
 
 namespace plutobook {
 
-StrokeData::StrokeData(float lineWidth)
-{
-    m_data.line_width = lineWidth;
-    m_data.line_cap = PLUTOGFX_LINE_CAP_BUTT;
-    m_data.line_join = PLUTOGFX_LINE_JOIN_MITER;
-    m_data.miter_limit = 10.f;
-    m_data.dash_array = nullptr;
-    m_data.dash_count = 0;
-    m_data.dash_offset = 0.f;
-}
-
-StrokeData::StrokeData(const StrokeData& strokeData)
-    : m_data(strokeData.m_data)
-    , m_dashArray(strokeData.m_dashArray)
-{
-    m_data.dash_array = m_dashArray.data();
-}
-
-StrokeData& StrokeData::operator=(const StrokeData& strokeData)
-{
-    m_data = strokeData.m_data;
-    m_dashArray = strokeData.m_dashArray;
-    m_data.dash_array = m_dashArray.data();
-    return *this;
-}
-
-void StrokeData::setDashArray(DashArray dashArray)
-{
-    m_dashArray = std::move(dashArray);
-    m_data.dash_array = m_dashArray.data();
-    m_data.dash_count = static_cast<int>(m_dashArray.size());
-}
-
-Paint::Paint()
-{
-    m_paint.color = PLUTOGFX_BLACK_COLOR;
-    m_paint.shader = NULL;
-    m_paint.opacity = 1.f;
-    m_paint.blend_mode = PLUTOGFX_BLEND_MODE_NORMAL;
-}
-
 Paint::Paint(const Color& color, float opacity, BlendMode blendMode)
+    : m_paint{color.value(), nullptr, opacity, static_cast<plutogfx_blend_mode_t>(blendMode)}
 {
-    m_paint.color = color.value();
-    m_paint.shader = nullptr;
-    m_paint.opacity = opacity;
-    m_paint.blend_mode = static_cast<plutogfx_blend_mode_t>(blendMode);
 }
 
 Paint::Paint(plutogfx_shader_t* shader, float opacity, BlendMode blendMode)
+    : m_paint{PLUTOGFX_BLACK_COLOR, shader, opacity, static_cast<plutogfx_blend_mode_t>(blendMode)}
 {
-    m_paint.color = PLUTOGFX_BLACK_COLOR;
-    m_paint.shader = shader;
-    m_paint.opacity = opacity;
-    m_paint.blend_mode = static_cast<plutogfx_blend_mode_t>(blendMode);
 }
 
 Paint::Paint(const Paint& paint)

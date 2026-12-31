@@ -69,12 +69,6 @@ class StrokeData {
 public:
     explicit StrokeData(float lineWidth = 1.f);
 
-    StrokeData(const StrokeData& strokeData);
-    StrokeData(StrokeData&& strokeData) = default;
-
-    StrokeData& operator=(const StrokeData& strokeData);
-    StrokeData& operator=(StrokeData&& strokeData) = default;
-
     void setLineWidth(float lineWidth) { m_data.line_width = lineWidth; }
     float lineWidth() const { return m_data.line_width; }
 
@@ -84,7 +78,7 @@ public:
     void setDashOffset(float dashOffset) { m_data.dash_offset = dashOffset; }
     float dashOffset() const { return m_data.dash_offset; }
 
-    void setDashArray(DashArray dashArray);
+    void setDashArray(DashArray dashArray) { m_dashArray = std::move(dashArray); }
     const DashArray& dashArray() const { return m_dashArray; }
 
     void setLineCap(LineCap lineCap) { m_data.line_cap = static_cast<plutogfx_line_cap_t>(lineCap); }
@@ -93,18 +87,32 @@ public:
     void setLineJoin(LineJoin lineJoin) { m_data.line_join = static_cast<plutogfx_line_join_t>(lineJoin); }
     LineJoin lineJoin() const { return static_cast<LineJoin>(m_data.line_join); }
 
-    const plutogfx_stroke_data_t* get() const { return &m_data; }
+    const plutogfx_stroke_data_t* get() const {
+        m_data.dash_array = m_dashArray.data();
+        m_data.dash_count = static_cast<int>(m_dashArray.size());
+        return &m_data;
+    }
 
 private:
-    plutogfx_stroke_data_t m_data;
+    mutable plutogfx_stroke_data_t m_data;
     DashArray m_dashArray;
 };
+
+inline StrokeData::StrokeData(float lineWidth)
+{
+    m_data.line_width = lineWidth;
+    m_data.line_cap = PLUTOGFX_LINE_CAP_BUTT;
+    m_data.line_join = PLUTOGFX_LINE_JOIN_MITER;
+    m_data.miter_limit = 10.f;
+    m_data.dash_array = nullptr;
+    m_data.dash_count = 0;
+    m_data.dash_offset = 0.f;
+}
 
 class Color;
 
 class Paint {
 public:
-    Paint();
     Paint(const Color& color, float opacity = 1.f, BlendMode blendMode = BlendMode::Normal);
     Paint(plutogfx_shader_t* shader, float opacity = 1.f, BlendMode blendMode = BlendMode::Normal);
 
