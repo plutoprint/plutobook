@@ -7,9 +7,6 @@ option('cairo', type : 'feature', value : 'auto',
 option('curl', type : 'feature', value : 'auto',
     description : 'Enable loading http, https and ftp resources through libcurl')
 
-option('fontconfig', type : 'feature', value : 'auto',
-    description : 'Enable system font lookup and fallback through fontconfig')
-
 option('webp', type : 'feature', value : 'auto',
     description : 'Enable WebP image loading and output')
 

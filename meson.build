@@ -73,21 +73,6 @@ harfbuzz_dep = dependency('harfbuzz',
     fallback: ['harfbuzz', 'libharfbuzz_dep']
 )
 
-fontconfig_dep = dependency('fontconfig',
-    required: get_option('fontconfig'),
-    version: '>=2.12.5',
-    default_options: [
-        'default_library=static',
-        'doc=disabled',
-        'tests=disabled',
-        'tools=disabled',
-        'xml-backend=expat',
-        'freetype2:default_library=static',
-        'freetype2:harfbuzz=disabled'
-    ],
-    fallback: ['fontconfig', 'fontconfig_dep']
-)
-
 cairo_dep = dependency('cairo',
     required: get_option('cairo'),
     version: '>=1.15.10',
@@ -152,10 +137,6 @@ if brotlidec_dep.found()
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_BROTLI']
 endif
 
-if fontconfig_dep.found()
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_FONTCONFIG']
-endif
-
 if curl_dep.found()
     plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CURL']
     if not get_option('autodetect-ca').disabled()
@@ -180,6 +161,7 @@ plutogfx_sources = [
     'plutogfx/plutogfx-color-glyph.c',
     'plutogfx/plutogfx-error.c',
     'plutogfx/plutogfx-font.c',
+    'plutogfx/plutogfx-fontdb.c',
     'plutogfx/plutogfx-font-subset.c',
     'plutogfx/plutogfx-image.c',
     'plutogfx/plutogfx-image-canvas.c',
@@ -211,7 +193,6 @@ plutogfx_dep = declare_dependency(
 plutobook_deps = [
     expat_dep,
     icuuc_dep,
-    fontconfig_dep,
     curl_dep,
     plutogfx_dep
 ]

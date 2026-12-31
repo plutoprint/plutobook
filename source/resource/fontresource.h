@@ -21,6 +21,7 @@
 
 typedef struct _plutogfx_font_face plutogfx_font_face_t;
 typedef struct _plutogfx_font plutogfx_font_t;
+typedef struct _plutogfx_fontdb plutogfx_fontdb_t;
 
 namespace plutobook {
 
@@ -376,20 +377,6 @@ inline RefPtr<SegmentedFontData> SegmentedFontData::create(const FontDataDescrip
     return adoptPtr(new SegmentedFontData(description, syntheticBold, syntheticOblique, faces));
 }
 
-struct FontMatch {
-    std::string filename;
-    int index = 0;
-    float slant = 0.f;
-    float embolden = 0.f;
-    FontFeatureList features;
-    FontVariationList variations;
-};
-
-inline bool operator<(const FontMatch& a, const FontMatch& b)
-{
-    return std::tie(a.filename, a.index, a.slant, a.embolden, a.features, a.variations) < std::tie(b.filename, b.index, b.slant, b.embolden, b.features, b.variations);
-}
-
 class FontDataCache {
 public:
     RefPtr<SimpleFontData> fontDataForFamily(const GlobalString& family, const FontDataDescription& description);
@@ -397,15 +384,22 @@ public:
 
     bool isFamilyAvailable(const GlobalString& family);
 
+    int addFontFile(const char* filename);
+    int addFontDir(const char* dirname);
+
+    bool setGenericFamily(const char* generic, const char* family);
+
     ~FontDataCache();
 
 private:
-    FontDataCache() = default;
-    RefPtr<SimpleFontData> createFontData(const FontMatch& match, const FontDataDescription& description);
+    FontDataCache();
+    plutogfx_font_face_t* matchFontFamily(const GlobalString& family, const FontSelectionRequest& request);
+    plutogfx_font_face_t* matchFontCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description);
+    RefPtr<SimpleFontData> createFontData(plutogfx_font_face_t* face, const FontDataDescription& description);
     std::mutex m_mutex;
-    std::map<std::pair<std::string, int>, plutogfx_font_face_t*> m_faces;
-    std::map<std::pair<FontMatch, FontDataDescription>, RefPtr<SimpleFontData>> m_fonts;
-    std::map<GlobalString, std::map<FontDataDescription, RefPtr<SimpleFontData>>> m_families;
+    std::map<std::pair<plutogfx_font_face_t*, FontDataDescription>, RefPtr<SimpleFontData>> m_fonts;
+    std::map<GlobalString, std::map<FontSelectionRequest, plutogfx_font_face_t*>> m_families;
+    plutogfx_fontdb_t* m_fontdb;
     friend FontDataCache* fontDataCache();
 };
 

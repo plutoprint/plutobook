@@ -1110,19 +1110,41 @@ PLUTOBOOK_API const char* plutobook_get_error_message(void);
 PLUTOBOOK_API void plutobook_clear_error_message(void);
 
 /**
- * @brief Sets the `FONTCONFIG_PATH` environment variable for the current process.
+ * @brief Adds the fonts in a file to the fonts PlutoBook can use.
  *
- * This function specifies the directory that Fontconfig should use to locate
- * its configuration files.
+ * Every face in the file is added, including each face of a font collection. The added
+ * fonts are available to `font-family`, generic families and fallback, alongside the
+ * fonts installed on the system. An added face wins over an installed face of the same
+ * family and style.
  *
- * @param path A null-terminated string specifying the directory containing Fontconfig
- * configuration files.
- *
- * @note This function must be called before creating any `plutobook_t` instance
- * to ensure that Fontconfig uses the specified configuration path. It has no effect
- * if the library was built without Fontconfig.
+ * @param filename Path to a `.ttf`, `.otf`, `.ttc` or `.otc` file.
+ * @return The number of faces added, or 0 on failure.
  */
-PLUTOBOOK_API void plutobook_set_fontconfig_path(const char* path);
+PLUTOBOOK_API int plutobook_add_font_file(const char* filename);
+
+/**
+ * @brief Adds every font file in a directory and its subdirectories.
+ *
+ * @param dirname Path to the directory.
+ * @return The number of faces added.
+ */
+PLUTOBOOK_API int plutobook_add_font_dir(const char* dirname);
+
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_SANS_SERIF "sans-serif"
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_SERIF "serif"
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_MONOSPACE "monospace"
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_CURSIVE "cursive"
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_FANTASY "fantasy"
+#define PLUTOBOOK_GENERIC_FONT_FAMILY_EMOJI "emoji"
+
+/**
+ * @brief Sets the family that a generic family stands for.
+ *
+ * @param generic One of the `PLUTOBOOK_GENERIC_FONT_FAMILY_*` names.
+ * @param family The family to use, or NULL to restore the default choice.
+ * @return false if `generic` is not a generic family.
+ */
+PLUTOBOOK_API bool plutobook_set_generic_font_family(const char* generic, const char* family);
 
 #ifdef __cplusplus
 }

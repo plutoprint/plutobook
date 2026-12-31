@@ -27,8 +27,6 @@ jobs:
             libcairo2-dev \
             libexpat1-dev \
             libicu-dev \
-            libfreetype6-dev \
-            libfontconfig1-dev \
             libharfbuzz-dev \
             libcurl4-openssl-dev \
             libturbojpeg0-dev \
@@ -62,7 +60,7 @@ jobs:
       - name: Install dependencies
         run: |
           brew update
-          brew install ccache cairo expat icu4c freetype fontconfig harfbuzz curl jpeg-turbo brotli webp ninja meson pkg-config
+          brew install ccache cairo expat icu4c harfbuzz curl jpeg-turbo brotli webp ninja meson pkg-config
       - name: Setup and Build
         run: |
           export PKG_CONFIG_PATH="/opt/homebrew/opt/icu4c/lib/pkgconfig:$PKG_CONFIG_PATH"
@@ -89,7 +87,7 @@ jobs:
           dnf -y install dnf-plugins-core epel-release
           dnf config-manager --set-enabled powertools
           dnf -y install gcc-toolset-14-gcc gcc-toolset-14-gcc-c++ gcc-toolset-14-binutils \
-            python3.12 python3.12-pip gperf \
+            python3.12 python3.12-pip \
             dejavu-sans-fonts tar gzip patch ccache
           python3.12 -m pip install meson ninja patchelf
           echo /opt/rh/gcc-toolset-14/root/usr/bin >> "$GITHUB_PATH"
@@ -119,11 +117,10 @@ jobs:
             --libdir=lib \
             --buildtype=release \
             --prefer-static \
-            --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec,libcurl,openssl \
+            --force-fallback-for=expat,icu-uc,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec,libcurl,openssl \
             -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
-            -Dfontconfig=enabled \
             -Dwebp=enabled \
             -Dtools=enabled \
             -Dc_args=-fPIC
@@ -135,14 +132,8 @@ jobs:
         run: |
           stage="$PWD/stage/usr"
           package=plutobook-linux-${{ matrix.arch }}
-          mkdir -p $package/{lib,include,tools,licenses,etc}
+          mkdir -p $package/{lib,include,tools,licenses}
           cp -R "$stage"/include/plutobook* $package/include/
-          cp -R "$PWD"/stage/etc/fonts $package/etc/
-          for conf in $package/etc/fonts/conf.d/*; do
-            [ -L "$conf" ] || continue
-            rm "$conf"
-            cp "$stage/share/fontconfig/conf.avail/$(basename "$conf")" "$conf"
-          done
           cp -R licenses/* $package/licenses/
           cp -v CREDITS LICENSE $package/
           cp -av "$stage"/lib/libplutobook.so* $package/lib/
@@ -179,8 +170,8 @@ jobs:
           done
 
           echo '<p>Hello from plutobook</p>' > hello.html
-          FONTCONFIG_PATH="$PWD/$package/etc/fonts" $package/tools/html2pdf hello.html hello.pdf
-          test -s hello.pdf
+          $package/tools/html2pdf hello.html hello.pdf
+          grep -a -q -E '/FontFile[23]?' hello.pdf
 
           tar -czvf $package.tar.gz $package/
 
@@ -230,11 +221,10 @@ jobs:
             --prefix=/usr/local \
             --buildtype=release \
             --prefer-static \
-            --force-fallback-for=expat,icu-uc,freetype2,fontconfig,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec \
+            --force-fallback-for=expat,icu-uc,harfbuzz,cairo,pixman-1,libpng,libturbojpeg,libwebp,libbrotlidec \
             -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
-            -Dfontconfig=enabled \
             -Dwebp=enabled \
             -Dtools=enabled
           meson compile -C build
@@ -244,14 +234,8 @@ jobs:
       - name: Create artifact
         run: |
           stage="$PWD/stage/usr/local"
-          mkdir -p plutobook-macos-arm64/{lib,include,tools,licenses,etc}
+          mkdir -p plutobook-macos-arm64/{lib,include,tools,licenses}
           cp -R "$stage"/include/plutobook* plutobook-macos-arm64/include/
-          cp -R "$stage"/etc/fonts plutobook-macos-arm64/etc/
-          for conf in plutobook-macos-arm64/etc/fonts/conf.d/*; do
-            [ -L "$conf" ] || continue
-            rm "$conf"
-            cp "$stage/share/fontconfig/conf.avail/$(basename "$conf")" "$conf"
-          done
           cp -R licenses/* plutobook-macos-arm64/licenses/
           cp -v CREDITS LICENSE plutobook-macos-arm64/
 
@@ -282,8 +266,8 @@ jobs:
           done
 
           echo '<p>Hello from plutobook</p>' > hello.html
-          FONTCONFIG_PATH="$PWD/plutobook-macos-arm64/etc/fonts" plutobook-macos-arm64/tools/html2pdf hello.html hello.pdf
-          test -s hello.pdf
+          plutobook-macos-arm64/tools/html2pdf hello.html hello.pdf
+          grep -a -q -E '/FontFile[23]?' hello.pdf
 
           tar -czvf plutobook-macos-arm64.tar.gz plutobook-macos-arm64/
 
@@ -322,9 +306,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ccache
             mingw-w64-ucrt-x86_64-expat
             mingw-w64-ucrt-x86_64-icu
-            mingw-w64-ucrt-x86_64-freetype
             mingw-w64-ucrt-x86_64-harfbuzz
-            mingw-w64-ucrt-x86_64-fontconfig
             mingw-w64-ucrt-x86_64-curl-winssl
             mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-libwebp
@@ -346,7 +328,6 @@ jobs:
             -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
-            -Dfontconfig=enabled \
             -Dwebp=enabled \
             -Dtools=enabled \
             -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
@@ -357,14 +338,13 @@ jobs:
 
       - name: Create artifact
         run: |
-          mkdir -p plutobook-win-x64/{licenses,bin/fonts}
-          cp -r /ucrt64/etc/fonts/* plutobook-win-x64/bin/fonts/
+          mkdir -p plutobook-win-x64/licenses
           cp -r licenses/* plutobook-win-x64/licenses/
           cp -v CREDITS LICENSE plutobook-win-x64/
 
           echo '<p>Hello from plutobook</p>' > hello.html
           plutobook-win-x64/bin/html2pdf.exe hello.html hello.pdf
-          test -s hello.pdf
+          grep -a -q -E '/FontFile[23]?' hello.pdf
 
           zip -r plutobook-win-x64.zip plutobook-win-x64/
 

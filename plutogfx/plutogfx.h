@@ -400,6 +400,37 @@ plutogfx_font_face_t* plutogfx_font_face_reference(plutogfx_font_face_t* face);
 int plutogfx_font_face_get_reference_count(const plutogfx_font_face_t* face);
 void plutogfx_font_face_destroy(plutogfx_font_face_t* face);
 
+typedef enum plutogfx_glyph_presentation {
+    PLUTOGFX_GLYPH_PRESENTATION_ANY,
+    PLUTOGFX_GLYPH_PRESENTATION_TEXT,
+    PLUTOGFX_GLYPH_PRESENTATION_EMOJI
+} plutogfx_glyph_presentation_t;
+
+typedef struct {
+    float weight;
+    float width;
+    float slope;
+} plutogfx_fontdb_request_t;
+
+typedef struct _plutogfx_fontdb plutogfx_fontdb_t;
+
+plutogfx_fontdb_t* plutogfx_fontdb_create(void);
+void plutogfx_fontdb_destroy(plutogfx_fontdb_t* db);
+
+int plutogfx_fontdb_add_file(plutogfx_fontdb_t* db, const char* filename);
+int plutogfx_fontdb_add_dir(plutogfx_fontdb_t* db, const char* dir);
+int plutogfx_fontdb_add_system_fonts(plutogfx_fontdb_t* db);
+
+bool plutogfx_fontdb_set_generic_family(plutogfx_fontdb_t* db, const char* generic, const char* family);
+bool plutogfx_fontdb_has_family(plutogfx_fontdb_t* db, const char* family);
+
+plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const char* family,
+    const plutogfx_fontdb_request_t* request);
+
+plutogfx_font_face_t* plutogfx_fontdb_match_text(plutogfx_fontdb_t* db, const uint16_t* text, int length,
+    const char* language, plutogfx_glyph_presentation_t presentation,
+    const plutogfx_fontdb_request_t* request);
+
 #define PLUTOGFX_FONT_TAG(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))
 
 typedef struct {

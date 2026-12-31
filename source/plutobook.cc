@@ -8,6 +8,7 @@
 
 #include "plutobook.hpp"
 #include "plutogfx.h"
+#include "fontresource.h"
 
 #include <atomic>
 #include <cstdarg>
@@ -87,13 +88,7 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_FEAT_WEBP "-webp"
 #endif
 
-#ifdef PLUTOBOOK_HAS_FONTCONFIG
-#define PLUTOBOOK_FEAT_FONTCONFIG "+fontconfig"
-#else
-#define PLUTOBOOK_FEAT_FONTCONFIG "-fontconfig"
-#endif
-
-#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_BROTLI " " PLUTOBOOK_FEAT_CAIRO " " PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_FONTCONFIG " " PLUTOBOOK_FEAT_WEBP
+#define PLUTOBOOK_FEATURES PLUTOBOOK_FEAT_BROTLI " " PLUTOBOOK_FEAT_CAIRO " " PLUTOBOOK_FEAT_CURL " " PLUTOBOOK_FEAT_WEBP
 
 const char* plutobook_build_info(void)
 {
@@ -858,11 +853,23 @@ void plutobook_clear_error_message(void)
     }
 }
 
-void plutobook_set_fontconfig_path(const char* path)
+int plutobook_add_font_file(const char* filename)
 {
-#ifdef _WIN32
-    _putenv_s("FONTCONFIG_PATH", path);
-#else
-    setenv("FONTCONFIG_PATH", path, 1);
-#endif
+    int num_added = plutobook::fontDataCache()->addFontFile(filename);
+    if(num_added == 0)
+        plutobook_set_error_message("Unable to add font file '%s'", filename);
+    return num_added;
+}
+
+int plutobook_add_font_dir(const char* dirname)
+{
+    return plutobook::fontDataCache()->addFontDir(dirname);
+}
+
+bool plutobook_set_generic_font_family(const char* generic, const char* family)
+{
+    if(plutobook::fontDataCache()->setGenericFamily(generic, family))
+        return true;
+    plutobook_set_error_message("Unknown generic font family '%s'", generic);
+    return false;
 }
