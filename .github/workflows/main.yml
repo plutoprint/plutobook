@@ -307,8 +307,9 @@ jobs:
             mingw-w64-ucrt-x86_64-expat
             mingw-w64-ucrt-x86_64-icu
             mingw-w64-ucrt-x86_64-harfbuzz
+            mingw-w64-ucrt-x86_64-cairo
             mingw-w64-ucrt-x86_64-curl-winssl
-            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-libjpeg-turbo
             mingw-w64-ucrt-x86_64-libwebp
             mingw-w64-ucrt-x86_64-brotli
             mingw-w64-ucrt-x86_64-meson
@@ -323,6 +324,7 @@ jobs:
           meson setup build \
             --prefix='${{ github.workspace }}/plutobook-win-x64' \
             --buildtype=release \
+            --wrap-mode=nodownload \
             --prefer-static \
             -Dbrotli=enabled \
             -Dcairo=enabled \
@@ -331,8 +333,8 @@ jobs:
             -Dtools=enabled \
             -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
             -Dcpp_args='-DCAIRO_WIN32_STATIC_BUILD -DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION'
-          meson compile -C build plutobook html2pdf html2image
-          meson install -C build --no-rebuild --skip-subprojects --strip
+          meson compile -C build
+          meson install -C build --strip
           ccache --show-stats
 
       - name: Create artifact
