@@ -116,25 +116,24 @@ curl_dep = dependency('libcurl',
 math_dep = c.find_library('m', required: false)
 
 plutogfx_c_args = []
+plutogfx_compile_args = []
 plutobook_cpp_args = ['-DPLUTOBOOK_BUILD']
+plutobook_compile_args = []
 
 if host_machine.endian() == 'big'
     plutogfx_c_args += ['-DPLUTOGFX_BIG_ENDIAN']
 endif
 
 if cairo_dep.found()
-    plutogfx_c_args += ['-DPLUTOGFX_HAS_CAIRO']
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_CAIRO']
+    plutogfx_compile_args += ['-DPLUTOGFX_HAS_CAIRO']
 endif
 
 if webp_dep.found()
-    plutogfx_c_args += ['-DPLUTOGFX_HAS_WEBP']
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_WEBP']
+    plutogfx_compile_args += ['-DPLUTOGFX_HAS_WEBP']
 endif
 
 if brotlidec_dep.found()
-    plutogfx_c_args += ['-DPLUTOGFX_HAS_BROTLI']
-    plutobook_cpp_args += ['-DPLUTOBOOK_HAS_BROTLI']
+    plutogfx_compile_args += ['-DPLUTOGFX_HAS_BROTLI']
 endif
 
 if curl_dep.found()
@@ -179,7 +178,7 @@ plutogfx_sources = [
 
 plutogfx_lib = static_library('plutogfx', plutogfx_sources,
     dependencies: plutogfx_deps,
-    c_args: plutogfx_c_args,
+    c_args: plutogfx_c_args + plutogfx_compile_args,
     override_options: ['c_std=gnu11'],
     gnu_symbol_visibility: 'hidden'
 )
@@ -187,6 +186,7 @@ plutogfx_lib = static_library('plutogfx', plutogfx_sources,
 plutogfx_dep = declare_dependency(
     link_with: plutogfx_lib,
     include_directories: include_directories('plutogfx'),
+    compile_args: plutogfx_compile_args,
     dependencies: plutogfx_deps
 )
 
@@ -295,17 +295,15 @@ else
     plutobook_link_args += cpp.get_supported_link_arguments('-Wl,--exclude-libs,ALL')
 endif
 
-plutobook_compile_args = []
 if get_option('default_library') == 'static'
     plutobook_compile_args += ['-DPLUTOBOOK_BUILD_STATIC']
-    plutobook_cpp_args += ['-DPLUTOBOOK_BUILD_STATIC']
 endif
 
 plutobook_lib = library('plutobook', plutobook_sources,
     include_directories: plutobook_include_dirs,
     version: meson.project_version(),
     dependencies: plutobook_deps,
-    cpp_args: plutobook_cpp_args,
+    cpp_args: plutobook_cpp_args + plutobook_compile_args,
     link_args: plutobook_link_args,
     gnu_symbol_visibility: 'inlineshidden',
     install: true

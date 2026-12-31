@@ -331,8 +331,9 @@ jobs:
             -Dcurl=enabled \
             -Dwebp=enabled \
             -Dtools=enabled \
-            -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread' \
-            -Dcpp_args='-DCAIRO_WIN32_STATIC_BUILD -DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION'
+            -Dc_args='-DCAIRO_WIN32_STATIC_BUILD' \
+            -Dcpp_args='-DCURL_STATICLIB -DU_STATIC_IMPLEMENTATION' \
+            -Dcpp_link_args='-static -static-libgcc -static-libstdc++ -lwinpthread'
           meson compile -C build
           meson install -C build --strip
           ccache --show-stats

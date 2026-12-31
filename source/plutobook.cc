@@ -64,13 +64,13 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_MACHINE "unknown"
 #endif
 
-#ifdef PLUTOBOOK_HAS_BROTLI
+#ifdef PLUTOGFX_HAS_BROTLI
 #define PLUTOBOOK_FEAT_BROTLI "+brotli"
 #else
 #define PLUTOBOOK_FEAT_BROTLI "-brotli"
 #endif
 
-#ifdef PLUTOBOOK_HAS_CAIRO
+#ifdef PLUTOGFX_HAS_CAIRO
 #define PLUTOBOOK_FEAT_CAIRO "+cairo"
 #else
 #define PLUTOBOOK_FEAT_CAIRO "-cairo"
@@ -82,7 +82,7 @@ const char* plutobook_version_string(void)
 #define PLUTOBOOK_FEAT_CURL "-curl"
 #endif
 
-#ifdef PLUTOBOOK_HAS_WEBP
+#ifdef PLUTOGFX_HAS_WEBP
 #define PLUTOBOOK_FEAT_WEBP "+webp"
 #else
 #define PLUTOBOOK_FEAT_WEBP "-webp"

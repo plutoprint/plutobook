@@ -44,7 +44,7 @@ bool ImageResource::supportsMimeType(std::string_view mimeType)
 {
     return equalsIgnoringCase(mimeType, "image/jpeg")
         || equalsIgnoringCase(mimeType, "image/png")
-#ifdef PLUTOBOOK_HAS_WEBP
+#ifdef PLUTOGFX_HAS_WEBP
         || equalsIgnoringCase(mimeType, "image/webp")
 #endif
         || equalsIgnoringCase(mimeType, "image/svg+xml")
