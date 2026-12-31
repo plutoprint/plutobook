@@ -18,6 +18,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <algorithm>
 #else
 #include <sys/stat.h>
 #endif

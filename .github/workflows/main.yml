@@ -324,7 +324,6 @@ jobs:
             --prefix='${{ github.workspace }}/plutobook-win-x64' \
             --buildtype=release \
             --prefer-static \
-            --force-fallback-for=cairo,libturbojpeg \
             -Dbrotli=enabled \
             -Dcairo=enabled \
             -Dcurl=enabled \
