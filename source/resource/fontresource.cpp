@@ -14,9 +14,7 @@
 #include "plutogfx.h"
 
 #include <unicode/uchar.h>
-
 #include <cmath>
-#include <optional>
 
 namespace plutobook {
 
@@ -349,21 +347,50 @@ const SimpleFontData* SegmentedFontData::fontDataForCharacter(uint32_t codepoint
     return nullptr;
 }
 
+static plutogfx_fontdb_request_t makeFontDBRequest(const FontSelectionRequest& selection)
+{
+    plutogfx_fontdb_request_t request;
+    request.weight = selection.weight;
+    request.width = selection.width;
+    request.slope = selection.slope;
+    return request;
+}
+
 RefPtr<SimpleFontData> FontDataCache::fontDataForFamily(const GlobalString& family, const FontDataDescription& description)
 {
     std::lock_guard guard(m_mutex);
     auto [entry, inserted] = m_families[family].try_emplace(description.request);
-    if(inserted)
-        entry->second = matchFontFamily(family, description.request);
+    if(inserted) {
+        const auto request = makeFontDBRequest(description.request);
+        entry->second = plutogfx_fontdb_match_family(m_fontdb, std::string(family).data(), &request);
+    }
+
     if(entry->second == nullptr)
         return nullptr;
     return createFontData(entry->second, description);
 }
 
+static plutogfx_glyph_presentation_t toGlyphPresentation(EmojiPolicy emojiPolicy)
+{
+    switch(emojiPolicy) {
+    case EmojiPolicy::RequireText:
+        return PLUTOGFX_GLYPH_PRESENTATION_TEXT;
+    case EmojiPolicy::RequireEmoji:
+        return PLUTOGFX_GLYPH_PRESENTATION_EMOJI;
+    default:
+        return PLUTOGFX_GLYPH_PRESENTATION_ANY;
+    }
+}
+
 RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
 {
     std::lock_guard guard(m_mutex);
-    if(auto face = matchFontCharacters(characters, length, emojiPolicy, description))
+
+    auto request = makeFontDBRequest(description.request);
+    auto presentation = toGlyphPresentation(emojiPolicy);
+
+    std::string lang(description.lang.value());
+    if(auto face = plutogfx_fontdb_match_text(m_fontdb, characters, length, lang.data(), presentation, &request))
         return createFontData(face, description);
     return nullptr;
 }
@@ -393,43 +420,6 @@ bool FontDataCache::setGenericFamily(const char* generic, const char* family)
     std::lock_guard guard(m_mutex);
     m_families.clear();
     return plutogfx_fontdb_set_generic_family(m_fontdb, generic, family);
-}
-
-static plutogfx_fontdb_request_t makeFontDBRequest(const FontSelectionRequest& selection)
-{
-    plutogfx_fontdb_request_t request;
-    request.weight = selection.weight;
-    request.width = selection.width;
-    request.slope = selection.slope;
-    return request;
-}
-
-static plutogfx_glyph_presentation_t toGlyphPresentation(EmojiPolicy emojiPolicy)
-{
-    switch(emojiPolicy) {
-    case EmojiPolicy::RequireText:
-        return PLUTOGFX_GLYPH_PRESENTATION_TEXT;
-    case EmojiPolicy::RequireEmoji:
-        return PLUTOGFX_GLYPH_PRESENTATION_EMOJI;
-    default:
-        return PLUTOGFX_GLYPH_PRESENTATION_ANY;
-    }
-}
-
-plutogfx_font_face_t* FontDataCache::matchFontFamily(const GlobalString& family, const FontSelectionRequest& selection)
-{
-    auto request = makeFontDBRequest(selection);
-    return plutogfx_fontdb_match_family(m_fontdb, std::string(family).data(), &request);
-}
-
-plutogfx_font_face_t* FontDataCache::matchFontCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
-{
-    auto request = makeFontDBRequest(description.request);
-    auto presentation = toGlyphPresentation(emojiPolicy);
-
-    std::string lang(description.lang.value());
-    auto language = lang.empty() ? nullptr : lang.data();
-    return plutogfx_fontdb_match_text(m_fontdb, characters, length, language, presentation, &request);
 }
 
 RefPtr<SimpleFontData> FontDataCache::createFontData(plutogfx_font_face_t* face, const FontDataDescription& description)

@@ -15,7 +15,6 @@
 #include <variant>
 #include <vector>
 #include <forward_list>
-#include <string>
 #include <map>
 #include <mutex>
 
@@ -393,12 +392,10 @@ public:
 
 private:
     FontDataCache();
-    plutogfx_font_face_t* matchFontFamily(const GlobalString& family, const FontSelectionRequest& request);
-    plutogfx_font_face_t* matchFontCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description);
     RefPtr<SimpleFontData> createFontData(plutogfx_font_face_t* face, const FontDataDescription& description);
     std::mutex m_mutex;
-    std::map<std::pair<plutogfx_font_face_t*, FontDataDescription>, RefPtr<SimpleFontData>> m_fonts;
     std::map<GlobalString, std::map<FontSelectionRequest, plutogfx_font_face_t*>> m_families;
+    std::map<std::pair<plutogfx_font_face_t*, FontDataDescription>, RefPtr<SimpleFontData>> m_fonts;
     plutogfx_fontdb_t* m_fontdb;
     friend FontDataCache* fontDataCache();
 };
