@@ -19,7 +19,7 @@
 
 namespace plutobook {
 
-class Resource : public HeapMember, public RefCounted<Resource> {
+class Resource : public HeapMember {
 public:
     enum class Type {
         Text,

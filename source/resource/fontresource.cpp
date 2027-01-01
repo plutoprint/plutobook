@@ -30,12 +30,12 @@ static plutogfx_font_face_t* createFontFace(plutobook_resource_data_t* resource)
     return face;
 }
 
-RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
+std::unique_ptr<FontResource> FontResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(!resource.isNull()) {
         if(auto face = createFontFace(resource.release())) {
-            return document->heap()->createRef<FontResource>(face);
+            return document->heap()->createUnique<FontResource>(face);
         }
     }
 

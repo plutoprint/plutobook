@@ -19,7 +19,7 @@ class Document;
 
 class TextResource final : public Resource {
 public:
-    static RefPtr<TextResource> create(Document* document, const Url& url);
+    static std::unique_ptr<TextResource> create(Document* document, const Url& url);
     static std::string_view decode(const char* data, size_t length, std::string_view mimeType, std::string_view textEncoding);
     static bool isXMLMIMEType(std::string_view mimeType);
     const std::string& text() const { return m_text; }

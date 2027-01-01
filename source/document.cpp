@@ -1121,17 +1121,17 @@ const Font* Document::getFont(const FontDescription& description)
     return font.get();
 }
 
-RefPtr<TextResource> Document::fetchTextResource(const Url& url)
+const TextResource* Document::fetchTextResource(const Url& url)
 {
     return fetchResource<TextResource>(url);
 }
 
-RefPtr<ImageResource> Document::fetchImageResource(const Url& url)
+const ImageResource* Document::fetchImageResource(const Url& url)
 {
     return fetchResource<ImageResource>(url);
 }
 
-RefPtr<FontResource> Document::fetchFontResource(const Url& url)
+const FontResource* Document::fetchFontResource(const Url& url)
 {
     return fetchResource<FontResource>(url);
 }
@@ -1237,19 +1237,20 @@ static std::string_view resourceKey(const Url& url)
 }
 
 template<typename ResourceType>
-RefPtr<ResourceType> Document::fetchResource(const Url& url)
+const ResourceType* Document::fetchResource(const Url& url)
 {
     if(!url.isValid())
         return nullptr;
     const auto key = resourceKey(url);
     auto it = m_resourceCache.find(key);
     if(it != m_resourceCache.end())
-        return to<ResourceType>(it->second);
+        return to<ResourceType>(it->second.get());
     auto resource = ResourceType::create(this, url);
-    m_resourceCache.emplace(m_book->heap()->createString(key), resource);
-    if(resource == nullptr)
+    const auto* result = resource.get();
+    m_resourceCache.emplace(m_book->heap()->createString(key), std::move(resource));
+    if(result == nullptr)
         std::cerr << "WARNING: " << plutobook_get_error_message() << std::endl;
-    return resource;
+    return result;
 }
 
 } // namespace plutobook

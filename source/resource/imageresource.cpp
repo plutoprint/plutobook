@@ -18,13 +18,13 @@
 
 namespace plutobook {
 
-RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
+std::unique_ptr<ImageResource> ImageResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(!resource.isNull()) {
         if(auto image = decode(document->book(), resource.content(), resource.contentLength(),
             resource.mimeType(), resource.textEncoding(), url.withoutFragment())) {
-            return document->heap()->createRef<ImageResource>(std::move(image));
+            return document->heap()->createUnique<ImageResource>(std::move(image));
         }
     }
 

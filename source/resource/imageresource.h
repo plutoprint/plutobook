@@ -23,7 +23,7 @@ class Book;
 
 class ImageResource final : public Resource {
 public:
-    static RefPtr<ImageResource> create(Document* document, const Url& url);
+    static std::unique_ptr<ImageResource> create(Document* document, const Url& url);
     static RefPtr<Image> decode(Book* book, const char* data, size_t size,
         std::string_view mimeType, std::string_view textEncoding, std::string_view baseUrl);
     static bool supportsMimeType(std::string_view mimeType);

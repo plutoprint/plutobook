@@ -28,7 +28,7 @@ class Document;
 
 class FontResource final : public Resource {
 public:
-    static RefPtr<FontResource> create(Document* document, const Url& url);
+    static std::unique_ptr<FontResource> create(Document* document, const Url& url);
     static bool supportsFormat(std::string_view format);
     plutogfx_font_face_t* face() const { return m_face; }
     Type type() const final { return Type::Font; }

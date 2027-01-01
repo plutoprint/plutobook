@@ -320,7 +320,7 @@ struct FontDataDescription;
 
 using DocumentElementMap = std::multimap<HeapString, Element*, std::less<>>;
 using DocumentLocaleMap = std::map<GlobalString, std::unique_ptr<LocaleData>>;
-using DocumentResourceMap = std::map<HeapString, RefPtr<Resource>, std::less<>>;
+using DocumentResourceMap = std::map<HeapString, std::unique_ptr<Resource>, std::less<>>;
 using DocumentFontMap = std::map<FontDescription, std::unique_ptr<Font>>;
 using DocumentRunningStyleMap = std::map<GlobalString, RefPtr<BoxStyle>>;
 
@@ -422,9 +422,9 @@ public:
     RefPtr<FontData> getFontData(const GlobalString& family, const FontDataDescription& description);
     const Font* getFont(const FontDescription& description);
 
-    RefPtr<TextResource> fetchTextResource(const Url& url);
-    RefPtr<ImageResource> fetchImageResource(const Url& url);
-    RefPtr<FontResource> fetchFontResource(const Url& url);
+    const TextResource* fetchTextResource(const Url& url);
+    const ImageResource* fetchImageResource(const Url& url);
+    const FontResource* fetchFontResource(const Url& url);
 
     virtual bool parse(std::string_view content) = 0;
 
@@ -452,7 +452,7 @@ public:
 
 private:
     template<typename ResourceType>
-    RefPtr<ResourceType> fetchResource(const Url& url);
+    const ResourceType* fetchResource(const Url& url);
     float m_containerWidth{0};
     float m_containerHeight{0};
     Element* m_rootElement{nullptr};
