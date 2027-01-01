@@ -13,6 +13,7 @@
 #include "geometry.h"
 
 #include <memory>
+#include <vector>
 
 namespace plutobook {
 

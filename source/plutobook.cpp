@@ -328,7 +328,6 @@ Book::Book(const PageSize& size, const PageMargins& margins, MediaType media)
     : m_pageSize(size)
     , m_pageMargins(margins)
     , m_mediaType(media)
-    , m_heap(new Heap(1024 * 32))
 {
 }
 
@@ -440,7 +439,7 @@ bool Book::loadHtml(std::string_view content, std::string_view userStyle, std::s
 void Book::clearContent()
 {
     m_document.reset();
-    m_heap->release();
+    m_heap = std::make_unique<Heap>(1024 * 32);
     m_needsBuild = true;
     m_needsLayout = true;
     m_needsPagination = true;
