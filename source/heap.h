@@ -22,12 +22,6 @@ namespace plutobook {
 
 class HeapMember;
 
-template<typename T>
-concept IsRefCounted = requires(const T& object) {
-    object.ref();
-    object.deref();
-};
-
 class Heap final {
 public:
     explicit Heap(size_t blockSize) : m_blockSize(blockSize) {}

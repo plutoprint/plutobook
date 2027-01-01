@@ -40,6 +40,12 @@ private:
 };
 
 template<typename T>
+concept IsRefCounted = requires(const T& object) {
+    object.ref();
+    object.deref();
+};
+
+template<typename T>
 inline void refIfNotNull(T* ptr)
 {
     if(ptr) {
