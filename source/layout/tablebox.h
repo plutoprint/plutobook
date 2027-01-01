@@ -11,7 +11,7 @@
 
 #include "blockbox.h"
 
-#include <list>
+#include <vector>
 #include <set>
 
 namespace plutobook {
@@ -23,8 +23,8 @@ class TableColumnBox;
 class TableColumn;
 class TableCollapsedBorderEdge;
 
-using TableCaptionBoxList = std::list<TableCaptionBox*>;
-using TableSectionBoxList = std::list<TableSectionBox*>;
+using TableCaptionBoxList = std::vector<TableCaptionBox*>;
+using TableSectionBoxList = std::vector<TableSectionBox*>;
 using TableColumnList = std::vector<TableColumn>;
 using TableCollapsedBorderEdgeList = std::set<TableCollapsedBorderEdge>;
 

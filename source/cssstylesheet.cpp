@@ -893,9 +893,9 @@ RefPtr<FontData> CSSStyleSheet::getFontData(const GlobalString& family, const Fo
 const CSSCounterStyle& CSSStyleSheet::getCounterStyle(const GlobalString& name)
 {
     auto counterStyleMap = userAgentCounterStyleMap();
-    if(m_counterStyleRules) {
+    if(!m_counterStyleRules.empty()) {
         if(m_counterStyleMap == nullptr)
-            m_counterStyleMap = CSSCounterStyleMap::create(m_document->heap(), *m_counterStyleRules, counterStyleMap);
+            m_counterStyleMap = CSSCounterStyleMap::create(m_document->heap(), m_counterStyleRules, counterStyleMap);
         counterStyleMap = m_counterStyleMap.get();
     }
 
@@ -1299,9 +1299,7 @@ void CSSStyleSheet::addFontFaceRule(CSSFontFaceRule& rule)
 void CSSStyleSheet::addCounterStyleRule(CSSCounterStyleRule& rule)
 {
     assert(m_counterStyleMap == nullptr);
-    if(m_counterStyleRules == nullptr)
-        m_counterStyleRules = std::make_unique<CSSRuleList>();
-    m_counterStyleRules->push_back(rule);
+    m_counterStyleRules.push_back(rule);
 }
 
 void CSSStyleSheet::addMediaRule(CSSMediaRule& rule)

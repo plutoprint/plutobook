@@ -490,7 +490,7 @@ void TableBox::build()
 
     if(headerSection) {
         headerSection->setIsTableHeader(true);
-        m_sections.push_front(headerSection);
+        m_sections.insert(m_sections.begin(), headerSection);
     }
 
     if(footerSection) {
