@@ -644,12 +644,44 @@ static float slope_distance(const fontdb_face_t* face, float slope)
     return range_distance(slope, face->min_slope, face->max_slope);
 }
 
-static float style_distance(const fontdb_face_t* face, const plutogfx_fontdb_request_t* request)
+static float weight_distance(const fontdb_face_t* face, float weight)
 {
-    float width = range_distance(request->width, face->min_width, face->max_width);
-    float slope = slope_distance(face, request->slope);
-    float weight = range_distance(request->weight, face->min_weight, face->max_weight);
-    return width * 100000.f + slope * 1000.f + weight;
+    if(weight < face->min_weight) {
+        float distance = face->min_weight - weight;
+        if(weight < 400.f)
+            return distance + 1000.f;
+        if(weight <= 500.f && face->min_weight > 500.f)
+            return distance + 2000.f;
+        return distance;
+    }
+
+    if(weight > face->max_weight) {
+        float distance = weight - face->max_weight;
+        if(weight < 400.f)
+            return distance;
+        return distance + 1000.f;
+    }
+
+    return 0.f;
+}
+
+static float width_distance(const fontdb_face_t* face, float width)
+{
+    return range_distance(width, face->min_width, face->max_width);
+}
+
+static bool closer_style(const fontdb_face_t* a, const fontdb_face_t* b,
+    const plutogfx_fontdb_request_t* request)
+{
+    float width_a = width_distance(a, request->width);
+    float width_b = width_distance(b, request->width);
+    if(width_a != width_b)
+        return width_a < width_b;
+    float slope_a = slope_distance(a, request->slope);
+    float slope_b = slope_distance(b, request->slope);
+    if(slope_a != slope_b)
+        return slope_a < slope_b;
+    return weight_distance(a, request->weight) <= weight_distance(b, request->weight);
 }
 
 static plutogfx_font_face_t* get_font_face(fontdb_face_t* face)
@@ -668,15 +700,12 @@ plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const 
     if(family == NULL)
         return NULL;
     fontdb_face_t* best = NULL;
-    float best_distance = 0.f;
     for(int i = 0; i < db->faces.size; i++) {
         fontdb_face_t* face = db->faces.data[i];
         if(face->broken || !face_has_family(face, family))
             continue;
-        float distance = style_distance(face, request);
-        if(best == NULL || distance <= best_distance) {
+        if(best == NULL || closer_style(face, best, request)) {
             best = face;
-            best_distance = distance;
         }
     }
 
@@ -831,17 +860,14 @@ static fontdb_face_t* closest_covering(plutogfx_fontdb_t* db, const char* family
     const plutogfx_fontdb_request_t* request)
 {
     fontdb_face_t* best = NULL;
-    float best_distance = 0.f;
     for(int i = 0; i < db->faces.size; i++) {
         fontdb_face_t* face = db->faces.data[i];
         if(!face_has_family(face, family))
             continue;
         if(!face_covers(face, unicodes, presentation))
             continue;
-        float distance = style_distance(face, request);
-        if(best == NULL || distance <= best_distance) {
+        if(best == NULL || closer_style(face, best, request)) {
             best = face;
-            best_distance = distance;
         }
     }
 
