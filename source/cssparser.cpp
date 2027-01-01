@@ -1240,6 +1240,50 @@ bool CSSParser::consumeDescriptor(CSSTokenStream& input, CSSPropertyList& proper
     return false;
 }
 
+static bool hasValidVariables(CSSTokenStream input);
+
+static bool isValidVariableRef(CSSTokenStream input)
+{
+    input.consumeWhitespace();
+    if(input->type() != CSSToken::Type::Ident || !isCustomPropertyName(input->data()))
+        return false;
+    input.consumeIncludingWhitespace();
+    if(input.consumeCommaIncludingWhitespace())
+        return hasValidVariables(input);
+    return input.empty();
+}
+
+static bool hasValidVariables(CSSTokenStream input)
+{
+    while(!input.empty()) {
+        if(input->type() == CSSToken::Type::Function && equalsIgnoringCase("var", input->data())) {
+            auto block = input.consumeBlock();
+            if(!isValidVariableRef(block))
+                return false;
+            continue;
+        }
+
+        input.consume();
+    }
+
+    return true;
+}
+
+RefPtr<CSSVariableData> CSSParser::createVariableData(const CSSTokenStream& value, bool containsVariables)
+{
+    if(containsVariables && !hasValidVariables(value))
+        return nullptr;
+    CSSVariableTokenList tokens;
+    tokens.assign(value.begin(), value.end());
+    for(auto& token : tokens) {
+        if(!token.m_data.empty()) {
+            token.m_data = m_heap->createString(token.data());
+        }
+    }
+
+    return m_heap->createRef<CSSVariableData>(containsVariables, std::move(tokens));
+}
+
 bool CSSParser::consumeDeclaration(CSSTokenStream& input, CSSPropertyList& properties, CSSRuleType ruleType)
 {
     auto stream = input.consumeComponentsUntil<CSSToken::Type::Semicolon>();
@@ -1286,14 +1330,14 @@ bool CSSParser::consumeDeclaration(CSSTokenStream& input, CSSPropertyList& prope
     if(containsVariables || id == CSSPropertyID::Custom) {
         if(ruleType == CSSRuleType::FontFace || ruleType == CSSRuleType::CounterStyle)
             return false;
-        auto data = CSSVariableData::create(m_heap, value, containsVariables);
+        auto data = createVariableData(value, containsVariables);
         if(data == nullptr)
             return false;
         if(id == CSSPropertyID::Custom) {
-            auto custom = CSSCustomPropertyValue::create(m_heap, m_heap->createString(name), std::move(data));
+            auto custom = m_heap->createRef<CSSCustomPropertyValue>(m_heap->createString(name), std::move(data));
             addProperty(properties, id, important, std::move(custom));
         } else {
-            auto variable = CSSVariableReferenceValue::create(m_heap, m_context, id, important, std::move(data));
+            auto variable = m_heap->createRef<CSSVariableReferenceValue>(m_context, id, important, std::move(data));
             addProperty(properties, id, important, std::move(variable));
         }
 
@@ -1543,7 +1587,7 @@ static std::optional<int> consumeRawInteger(CSSTokenStream& input, bool allowNeg
 RefPtr<CSSValue> CSSParser::consumeInteger(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(auto integer = consumeRawInteger(input, allowNegativeValues))
-        return CSSIntegerValue::create(m_heap, integer.value());
+        return m_heap->createRef<CSSIntegerValue>(integer.value());
     return nullptr;
 }
 
@@ -1557,12 +1601,12 @@ RefPtr<CSSValue> CSSParser::consumeIntegerOrAuto(CSSTokenStream& input, bool all
 RefPtr<CSSValue> CSSParser::consumePositiveInteger(CSSTokenStream& input)
 {
     if(auto number = consumeConstantCalc(input, CSSCalcType::Number, false))
-        return CSSIntegerValue::create(m_heap, std::max(1, roundCalcToInteger(number.value())));
+        return m_heap->createRef<CSSIntegerValue>(std::max(1, roundCalcToInteger(number.value())));
     if(input->type() != CSSToken::Type::Number || input->numberType() != CSSToken::NumberType::Integer || input->integer() < 1)
         return nullptr;
     auto value = input->integer();
     input.consumeIncludingWhitespace();
-    return CSSIntegerValue::create(m_heap, value);
+    return m_heap->createRef<CSSIntegerValue>(value);
 }
 
 RefPtr<CSSValue> CSSParser::consumePositiveIntegerOrAuto(CSSTokenStream& input)
@@ -1593,7 +1637,7 @@ static std::optional<float> consumeRawNumber(CSSTokenStream& input, bool allowNe
 RefPtr<CSSValue> CSSParser::consumeNumber(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(auto number = consumeRawNumber(input, allowNegativeValues))
-        return CSSNumberValue::create(m_heap, number.value());
+        return m_heap->createRef<CSSNumberValue>(number.value());
     return nullptr;
 }
 
@@ -1611,7 +1655,7 @@ static std::optional<float> consumeRawPercent(CSSTokenStream& input, bool allowN
 RefPtr<CSSValue> CSSParser::consumePercent(CSSTokenStream& input, bool allowNegativeValues)
 {
     if(auto percent = consumeRawPercent(input, allowNegativeValues))
-        return CSSPercentValue::create(m_heap, percent.value());
+        return m_heap->createRef<CSSPercentValue>(percent.value());
     return nullptr;
 }
 
@@ -1662,11 +1706,11 @@ RefPtr<CSSValue> CSSParser::consumeAngle(CSSTokenStream& input)
 {
     if(input->type() == CSSToken::Type::Number && input->number() == 0) {
         input.consumeIncludingWhitespace();
-        return CSSAngleValue::create(m_heap, 0.f);
+        return m_heap->createRef<CSSAngleValue>(0.f);
     }
 
     if(auto angle = consumeRawAngle(input))
-        return CSSAngleValue::create(m_heap, angle.value());
+        return m_heap->createRef<CSSAngleValue>(angle.value());
     return nullptr;
 }
 
@@ -2063,7 +2107,7 @@ RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativ
     if(resultType >= CSSCalcType::Percent && !allowPercentages)
         return nullptr;
     guard.release();
-    return CSSCalcValue::create(m_heap, resultType.value(), allowNegativeValues, std::move(values));
+    return m_heap->createRef<CSSCalcValue>(resultType.value(), allowNegativeValues, std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
@@ -2079,14 +2123,14 @@ RefPtr<CSSValue> CSSParser::consumeLength(CSSTokenStream& input, bool allowNegat
         if(value && !allowUnitlessLengths && !m_context.allowUnitlessLengths())
             return nullptr;
         input.consumeIncludingWhitespace();
-        return CSSLengthValue::create(m_heap, value, CSSLengthUnit::None);
+        return m_heap->createRef<CSSLengthValue>(value, CSSLengthUnit::None);
     }
 
     auto conversion = matchLengthConversion(input->data());
     if(conversion == std::nullopt)
         return nullptr;
     input.consumeIncludingWhitespace();
-    return CSSLengthValue::create(m_heap, value * conversion->factor, conversion->unit);
+    return m_heap->createRef<CSSLengthValue>(value * conversion->factor, conversion->unit);
 }
 
 RefPtr<CSSValue> CSSParser::consumeLengthOrPercent(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths)
@@ -2158,7 +2202,7 @@ RefPtr<CSSValue> CSSParser::consumeString(CSSTokenStream& input)
     if(input->type() == CSSToken::Type::String) {
         auto value = m_heap->createString(input->data());
         input.consumeIncludingWhitespace();
-        return CSSStringValue::create(m_heap, value);
+        return m_heap->createRef<CSSStringValue>(value);
     }
 
     return nullptr;
@@ -2176,7 +2220,7 @@ RefPtr<CSSValue> CSSParser::consumeCustomIdent(CSSTokenStream& input)
     if(input->type() == CSSToken::Type::Ident) {
         auto value = GlobalString(input->data());
         input.consumeIncludingWhitespace();
-        return CSSCustomIdentValue::create(m_heap, value);
+        return m_heap->createRef<CSSCustomIdentValue>(value);
     }
 
     return nullptr;
@@ -2229,13 +2273,13 @@ RefPtr<CSSValue> CSSParser::consumeAttr(CSSTokenStream& input)
         return nullptr;
     input.consumeWhitespace();
     guard.release();
-    return CSSAttrValue::create(m_heap, name, fallback);
+    return m_heap->createRef<CSSAttrValue>(name, fallback);
 }
 
 RefPtr<CSSValue> CSSParser::consumeLocalUrl(CSSTokenStream& input)
 {
     if(auto token = consumeUrlToken(input))
-        return CSSLocalUrlValue::create(m_heap, m_heap->createString(token->data()));
+        return m_heap->createRef<CSSLocalUrlValue>(m_heap->createString(token->data()));
     return nullptr;
 }
 
@@ -2256,7 +2300,7 @@ RefPtr<CSSValue> CSSParser::consumeLocalUrlOrNone(CSSTokenStream& input)
 RefPtr<CSSValue> CSSParser::consumeUrl(CSSTokenStream& input)
 {
     if(auto token = consumeUrlToken(input))
-        return CSSUrlValue::create(m_heap, m_context.completeUrl(token->data()));
+        return m_heap->createRef<CSSUrlValue>(m_context.completeUrl(token->data()));
     return nullptr;
 }
 
@@ -2270,7 +2314,7 @@ RefPtr<CSSValue> CSSParser::consumeUrlOrNone(CSSTokenStream& input)
 RefPtr<CSSValue> CSSParser::consumeImage(CSSTokenStream& input)
 {
     if(auto token = consumeUrlToken(input))
-        return CSSUrlImageValue::create(m_heap, m_context.completeUrl(token->data()));
+        return m_heap->createRef<CSSUrlImageValue>(m_context.completeUrl(token->data()));
     return nullptr;
 }
 
@@ -2300,7 +2344,7 @@ RefPtr<CSSValue> CSSParser::consumeLinearGradientGeometry(CSSTokenStream& input)
     }
 
     if(!consumeIdentIncludingWhitespace(input, "to"))
-        return CSSAngleValue::create(m_heap, 180.f);
+        return m_heap->createRef<CSSAngleValue>(180.f);
     RefPtr<CSSValue> horizontal;
     RefPtr<CSSValue> vertical;
     for(int index = 0; index < 2; ++index) {
@@ -2319,7 +2363,7 @@ RefPtr<CSSValue> CSSParser::consumeLinearGradientGeometry(CSSTokenStream& input)
         horizontal = CSSIdentValue::create(CSSValueID::Center);
     if(vertical == nullptr)
         vertical = CSSIdentValue::create(CSSValueID::Center);
-    return CSSPairValue::create(m_heap, std::move(horizontal), std::move(vertical));
+    return m_heap->createRef<CSSPairValue>(std::move(horizontal), std::move(vertical));
 }
 
 RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
@@ -2344,12 +2388,12 @@ RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
     if(extent == nullptr) {
         if((radius = consumeLength(input, false, false))) {
             if(auto height = consumeLengthOrPercent(input, false, false))
-                size = CSSPairValue::create(m_heap, std::move(radius), std::move(height));
+                size = m_heap->createRef<CSSPairValue>(std::move(radius), std::move(height));
         } else if(auto width = consumeLengthOrPercent(input, false, false)) {
             auto height = consumeLengthOrPercent(input, false, false);
             if(height == nullptr)
                 return nullptr;
-            size = CSSPairValue::create(m_heap, std::move(width), std::move(height));
+            size = m_heap->createRef<CSSPairValue>(std::move(width), std::move(height));
         }
     }
 
@@ -2395,14 +2439,14 @@ RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
         if(position)
             return position;
         auto center = CSSIdentValue::create(CSSValueID::Center);
-        return CSSPairValue::create(m_heap, center, center);
+        return m_heap->createRef<CSSPairValue>(center, center);
     };
 
     CSSValueList values;
     values.push_back(resolveShape());
     values.push_back(resolveSize());
     values.push_back(resolvePosition());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeGradientStops(CSSTokenStream& input)
@@ -2425,14 +2469,14 @@ RefPtr<CSSValue> CSSParser::consumeGradientStops(CSSTokenStream& input)
         auto end = consumeLengthOrPercent(input, true, false);
         if(start == nullptr)
             start = CSSIdentValue::create(CSSValueID::Auto);
-        values.push_back(CSSPairValue::create(m_heap, color, std::move(start)));
+        values.push_back(m_heap->createRef<CSSPairValue>(color, std::move(start)));
         if(end) {
-            values.push_back(CSSPairValue::create(m_heap, color, std::move(end)));
+            values.push_back(m_heap->createRef<CSSPairValue>(color, std::move(end)));
         }
     } while(input.consumeCommaIncludingWhitespace());
     if(!input.empty())
         return nullptr;
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeGradient(CSSTokenStream& input)
@@ -2471,7 +2515,7 @@ RefPtr<CSSValue> CSSParser::consumeGradient(CSSTokenStream& input)
         return nullptr;
     input.consumeWhitespace();
     guard.release();
-    return CSSGradientValue::create(m_heap, id.value(), std::move(geometry), std::move(stops));
+    return m_heap->createRef<CSSGradientValue>(id.value(), std::move(geometry), std::move(stops));
 }
 
 RefPtr<CSSValue> CSSParser::consumeBackgroundImage(CSSTokenStream& input)
@@ -2707,7 +2751,7 @@ RefPtr<CSSValue> CSSParser::consumeColor(CSSTokenStream& input)
     if(consumeIdentIncludingWhitespace(input, "currentcolor"))
         return CSSIdentValue::create(CSSValueID::CurrentColor);
     if(consumeIdentIncludingWhitespace(input, "transparent")) {
-        return CSSColorValue::create(m_heap, Color::Transparent);
+        return m_heap->createRef<CSSColorValue>(Color::Transparent);
     }
 
     CSSTokenStreamGuard guard(input);
@@ -2733,7 +2777,7 @@ RefPtr<CSSValue> CSSParser::consumeColor(CSSTokenStream& input)
     if(color == std::nullopt)
         return nullptr;
     guard.release();
-    return CSSColorValue::create(m_heap, color.value());
+    return m_heap->createRef<CSSColorValue>(color.value());
 }
 
 RefPtr<CSSValue> CSSParser::consumePaint(CSSTokenStream& input)
@@ -2748,7 +2792,7 @@ RefPtr<CSSValue> CSSParser::consumePaint(CSSTokenStream& input)
         second = consumeColor(input);
     if(second == nullptr)
         return first;
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<CSSValue> CSSParser::consumeListStyleType(CSSTokenStream& input)
@@ -2765,7 +2809,7 @@ RefPtr<CSSValue> CSSParser::consumeListStyleType(CSSTokenStream& input)
     if(auto value = consumeIdent(input, table))
         return value;
     if(auto name = consumeCounterStyleNameIdent(input, m_context))
-        return CSSCustomIdentValue::create(m_heap, name.value());
+        return m_heap->createRef<CSSCustomIdentValue>(name.value());
     return consumeString(input);
 }
 
@@ -2781,9 +2825,9 @@ RefPtr<CSSValue> CSSParser::consumeQuotes(CSSTokenStream& input)
         auto second = consumeString(input);
         if(second == nullptr)
             return nullptr;
-        values.push_back(CSSPairValue::create(m_heap, std::move(first), std::move(second)));
+        values.push_back(m_heap->createRef<CSSPairValue>(std::move(first), std::move(second)));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeContent(CSSTokenStream& input)
@@ -2829,7 +2873,7 @@ RefPtr<CSSValue> CSSParser::consumeContent(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeContentLeader(CSSTokenStream& input)
@@ -2845,7 +2889,7 @@ RefPtr<CSSValue> CSSParser::consumeContentLeader(CSSTokenStream& input)
         value = consumeIdent(input, table);
     if(value == nullptr || !input.empty())
         return nullptr;
-    return CSSUnaryFunctionValue::create(m_heap, CSSFunctionID::Leader, std::move(value));
+    return m_heap->createRef<CSSUnaryFunctionValue>(CSSFunctionID::Leader, std::move(value));
 }
 
 RefPtr<CSSValue> CSSParser::consumeContentElement(CSSTokenStream& input)
@@ -2853,7 +2897,7 @@ RefPtr<CSSValue> CSSParser::consumeContentElement(CSSTokenStream& input)
     auto value = consumeCustomIdent(input);
     if(value == nullptr || !input.empty())
         return nullptr;
-    return CSSUnaryFunctionValue::create(m_heap, CSSFunctionID::Element, std::move(value));
+    return m_heap->createRef<CSSUnaryFunctionValue>(CSSFunctionID::Element, std::move(value));
 }
 
 RefPtr<CSSValue> CSSParser::consumeContentCounter(CSSTokenStream& input, bool counters)
@@ -2882,7 +2926,7 @@ RefPtr<CSSValue> CSSParser::consumeContentCounter(CSSTokenStream& input, bool co
 
     if(!input.empty())
         return nullptr;
-    return CSSCounterValue::create(m_heap, identifier, listStyle, separator);
+    return m_heap->createRef<CSSCounterValue>(identifier, listStyle, separator);
 }
 
 RefPtr<CSSValue> CSSParser::consumeContentQrCode(CSSTokenStream& input)
@@ -2902,7 +2946,7 @@ RefPtr<CSSValue> CSSParser::consumeContentQrCode(CSSTokenStream& input)
 
     if(!input.empty())
         return nullptr;
-    return CSSFunctionValue::create(m_heap, CSSFunctionID::Qrcode, std::move(values));
+    return m_heap->createRef<CSSFunctionValue>(CSSFunctionID::Qrcode, std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeCounter(CSSTokenStream& input, bool increment)
@@ -2916,10 +2960,10 @@ RefPtr<CSSValue> CSSParser::consumeCounter(CSSTokenStream& input, bool increment
             return nullptr;
         auto value = consumeInteger(input, true);
         if(value == nullptr)
-            value = CSSIntegerValue::create(m_heap, increment ? 1 : 0);
-        values.push_back(CSSPairValue::create(m_heap, std::move(name), std::move(value)));
+            value = m_heap->createRef<CSSIntegerValue>(increment ? 1 : 0);
+        values.push_back(m_heap->createRef<CSSPairValue>(std::move(name), std::move(value)));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeSize(CSSTokenStream& input)
@@ -2930,7 +2974,7 @@ RefPtr<CSSValue> CSSParser::consumeSize(CSSTokenStream& input)
         auto height = consumeLength(input, false, false);
         if(height == nullptr)
             height = width;
-        return CSSPairValue::create(m_heap, std::move(width), std::move(height));
+        return m_heap->createRef<CSSPairValue>(std::move(width), std::move(height));
     }
 
     RefPtr<CSSValue> size;
@@ -2962,7 +3006,7 @@ RefPtr<CSSValue> CSSParser::consumeSize(CSSTokenStream& input)
         return orientation;
     if(orientation == nullptr)
         return size;
-    return CSSPairValue::create(m_heap, std::move(size), std::move(orientation));
+    return m_heap->createRef<CSSPairValue>(std::move(size), std::move(orientation));
 }
 
 RefPtr<CSSValue> CSSParser::consumeContentText(CSSTokenStream& input)
@@ -2997,7 +3041,7 @@ RefPtr<CSSValue> CSSParser::consumeBookmarkLabel(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeBookmarkState(CSSTokenStream& input)
@@ -3063,7 +3107,7 @@ RefPtr<CSSValue> CSSParser::consumeFontStyle(CSSTokenStream& input)
         return nullptr;
     if(ident->value() == CSSValueID::Oblique) {
         if(auto angle = consumeAngle(input)) {
-            return CSSPairValue::create(m_heap, std::move(ident), std::move(angle));
+            return m_heap->createRef<CSSPairValue>(std::move(ident), std::move(angle));
         }
     }
 
@@ -3082,7 +3126,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFamilyName(CSSTokenStream& input)
     if(input->type() == CSSToken::Type::String) {
         auto value = GlobalString(input->data());
         input.consumeIncludingWhitespace();
-        return CSSCustomIdentValue::create(m_heap, value);
+        return m_heap->createRef<CSSCustomIdentValue>(value);
     }
 
     std::string value;
@@ -3095,7 +3139,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFamilyName(CSSTokenStream& input)
 
     if(value.empty())
         return nullptr;
-    return CSSCustomIdentValue::create(m_heap, GlobalString(value));
+    return m_heap->createRef<CSSCustomIdentValue>(GlobalString(value));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFamily(CSSTokenStream& input)
@@ -3107,7 +3151,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFamily(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFeature(CSSTokenStream& input)
@@ -3149,7 +3193,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFeature(CSSTokenStream& input)
         input.consumeIncludingWhitespace();
     }
 
-    return CSSFontFeatureValue::create(m_heap, tag, value);
+    return m_heap->createRef<CSSFontFeatureValue>(tag, value);
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFeatureSettings(CSSTokenStream& input)
@@ -3163,7 +3207,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFeatureSettings(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontVariation(CSSTokenStream& input)
@@ -3182,7 +3226,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariation(CSSTokenStream& input)
     GlobalString tag(input->data());
     input.consumeIncludingWhitespace();
     if(auto number = consumeRawNumber(input, true))
-        return CSSFontVariationValue::create(m_heap, tag, number.value());
+        return m_heap->createRef<CSSFontVariationValue>(tag, number.value());
     return nullptr;
 }
 
@@ -3197,7 +3241,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariationSettings(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontVariantCaps(CSSTokenStream& input)
@@ -3264,7 +3308,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantEastAsian(CSSTokenStream& input)
 
         values.push_back(std::move(ident));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontVariantLigatures(CSSTokenStream& input)
@@ -3314,7 +3358,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantLigatures(CSSTokenStream& input)
 
         values.push_back(std::move(ident));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontVariantNumeric(CSSTokenStream& input)
@@ -3369,7 +3413,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantNumeric(CSSTokenStream& input)
 
         values.push_back(std::move(ident));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeLineWidth(CSSTokenStream& input)
@@ -3393,7 +3437,7 @@ RefPtr<CSSValue> CSSParser::consumeBorderRadiusValue(CSSTokenStream& input)
     auto second = consumeLengthOrPercent(input, false, false);
     if(second == nullptr)
         second = first;
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<CSSValue> CSSParser::consumeClip(CSSTokenStream& input)
@@ -3426,7 +3470,7 @@ RefPtr<CSSValue> CSSParser::consumeClip(CSSTokenStream& input)
     auto left = consumeLengthOrPercentOrAuto(block, true, false);
     if(left == nullptr || !block.empty())
         return nullptr;
-    return CSSRectValue::create(m_heap, std::move(top), std::move(right), std::move(bottom), std::move(left));
+    return m_heap->createRef<CSSRectValue>(std::move(top), std::move(right), std::move(bottom), std::move(left));
 }
 
 RefPtr<CSSValue> CSSParser::consumeDashList(CSSTokenStream& input)
@@ -3440,7 +3484,7 @@ RefPtr<CSSValue> CSSParser::consumeDashList(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumePosition(CSSTokenStream& input)
@@ -3464,7 +3508,7 @@ RefPtr<CSSValue> CSSParser::consumePosition(CSSTokenStream& input)
         return nullptr;
     input.consumeWhitespace();
     guard.release();
-    return CSSUnaryFunctionValue::create(m_heap, CSSFunctionID::Running, std::move(value));
+    return m_heap->createRef<CSSUnaryFunctionValue>(CSSFunctionID::Running, std::move(value));
 }
 
 RefPtr<CSSValue> CSSParser::consumeVerticalAlign(CSSTokenStream& input)
@@ -3541,7 +3585,7 @@ RefPtr<CSSValue> CSSParser::consumeTextDecorationLine(CSSTokenStream& input)
     } while(!input.empty());
     if(values.empty())
         return nullptr;
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 static RefPtr<CSSIdentValue> consumePositionKeyword(CSSTokenStream& input)
@@ -3598,7 +3642,7 @@ RefPtr<CSSValue> CSSParser::consumePositionCoordinate(CSSTokenStream& input)
     }
 
     guard.release();
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
@@ -3616,7 +3660,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundSize(CSSTokenStream& input)
     auto second = consumeLengthOrPercentOrAuto(input, false, false);
     if(second == nullptr)
         second = CSSIdentValue::create(CSSValueID::Auto);
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 static bool isHorizontalEdge(const CSSValue& value)
@@ -3654,17 +3698,17 @@ RefPtr<CSSValue> CSSParser::consumePositionWithOffsets(CSSTokenStream& input, bo
     if(firstOffset) {
         if(first->id() == CSSValueID::Center)
             return nullptr;
-        first = CSSPairValue::create(m_heap, std::move(first), std::move(firstOffset));
+        first = m_heap->createRef<CSSPairValue>(std::move(first), std::move(firstOffset));
     }
 
     if(secondOffset) {
         if(second->id() == CSSValueID::Center)
             return nullptr;
-        second = CSSPairValue::create(m_heap, std::move(second), std::move(secondOffset));
+        second = m_heap->createRef<CSSPairValue>(std::move(second), std::move(secondOffset));
     }
 
     guard.release();
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<CSSValue> CSSParser::consumeBackgroundPosition(CSSTokenStream& input)
@@ -3692,8 +3736,8 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundRepeat(CSSTokenStream& input)
         auto repeat = CSSIdentValue::create(CSSValueID::Repeat);
         auto noRepeat = CSSIdentValue::create(CSSValueID::NoRepeat);
         if(axis->value() == CSSValueID::RepeatX)
-            return CSSPairValue::create(m_heap, std::move(repeat), std::move(noRepeat));
-        return CSSPairValue::create(m_heap, std::move(noRepeat), std::move(repeat));
+            return m_heap->createRef<CSSPairValue>(std::move(repeat), std::move(noRepeat));
+        return m_heap->createRef<CSSPairValue>(std::move(noRepeat), std::move(repeat));
     }
 
     static constexpr CSSIdentValueEntry table[] = {
@@ -3708,7 +3752,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundRepeat(CSSTokenStream& input)
     auto second = consumeIdent(input, table);
     if(second == nullptr)
         second = first;
-    return CSSPairValue::create(m_heap, std::move(first), std::move(second));
+    return m_heap->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPropertyID id)
@@ -3759,7 +3803,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayers(CSSTokenStream& input, CSSPr
             return nullptr;
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeTransformValue(CSSTokenStream& input)
@@ -3859,7 +3903,7 @@ RefPtr<CSSValue> CSSParser::consumeTransformValue(CSSTokenStream& input)
     if(!block.empty())
         return nullptr;
     input.consumeWhitespace();
-    return CSSFunctionValue::create(m_heap, *id, std::move(values));
+    return m_heap->createRef<CSSFunctionValue>(*id, std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeTransform(CSSTokenStream& input)
@@ -3873,7 +3917,7 @@ RefPtr<CSSValue> CSSParser::consumeTransform(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumePaintOrder(CSSTokenStream& input)
@@ -3893,7 +3937,7 @@ RefPtr<CSSValue> CSSParser::consumePaintOrder(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID id)
@@ -4715,8 +4759,8 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     if(consumeIdentIncludingWhitespace(input, "none")) {
         if(!input.empty())
             return false;
-        addProperty(properties, CSSPropertyID::FlexGrow, important, CSSNumberValue::create(m_heap, 0.0));
-        addProperty(properties, CSSPropertyID::FlexShrink, important, CSSNumberValue::create(m_heap, 0.0));
+        addProperty(properties, CSSPropertyID::FlexGrow, important, m_heap->createRef<CSSNumberValue>(0.0));
+        addProperty(properties, CSSPropertyID::FlexShrink, important, m_heap->createRef<CSSNumberValue>(0.0));
         addProperty(properties, CSSPropertyID::FlexBasis, important, CSSIdentValue::create(CSSValueID::Auto));
         return true;
     }
@@ -4727,11 +4771,11 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     for(int index = 0; index < 3; ++index) {
         if(auto number = consumeRawNumber(input, false)) {
             if(grow == nullptr)
-                grow = CSSNumberValue::create(m_heap, number.value());
+                grow = m_heap->createRef<CSSNumberValue>(number.value());
             else if(shrink == nullptr)
-                shrink = CSSNumberValue::create(m_heap, number.value());
+                shrink = m_heap->createRef<CSSNumberValue>(number.value());
             else if(number.value() == 0.f)
-                basis = CSSLengthValue::create(m_heap, 0.0, CSSLengthUnit::None);
+                basis = m_heap->createRef<CSSLengthValue>(0.0, CSSLengthUnit::None);
             else
                 return false;
             continue;
@@ -4747,11 +4791,11 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
     }
 
     if(grow == nullptr)
-        grow = CSSNumberValue::create(m_heap, 1.0);
+        grow = m_heap->createRef<CSSNumberValue>(1.0);
     if(shrink == nullptr)
-        shrink = CSSNumberValue::create(m_heap, 1.0);
+        shrink = m_heap->createRef<CSSNumberValue>(1.0);
     if(basis == nullptr) {
-        basis = CSSPercentValue::create(m_heap, 0.0);
+        basis = m_heap->createRef<CSSPercentValue>(0.0);
     }
 
     if(!input.empty())
@@ -4826,7 +4870,7 @@ bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& proper
             addProperty(properties, id, important, CSSInitialValue::create());
         } else {
             std::ranges::replace_if(values, isNull, CSSInitialValue::create());
-            addProperty(properties, id, important, CSSListValue::create(m_heap, std::move(values)));
+            addProperty(properties, id, important, m_heap->createRef<CSSListValue>(std::move(values)));
         }
     };
 
@@ -4993,7 +5037,7 @@ bool CSSParser::consumeFontVariant(CSSTokenStream& input, CSSPropertyList& prope
         if(values.empty()) {
             addProperty(properties, id, important, nullptr);
         } else {
-            addProperty(properties, id, important, CSSListValue::create(m_heap, std::move(values)));
+            addProperty(properties, id, important, m_heap->createRef<CSSListValue>(std::move(values)));
         }
     };
 
@@ -5096,10 +5140,10 @@ bool CSSParser::consumeBorderRadius(CSSTokenStream& input, CSSPropertyList& prop
 
     if(!input.empty())
         return false;
-    auto tl = CSSPairValue::create(m_heap, std::move(horizontal[0]), std::move(vertical[0]));
-    auto tr = CSSPairValue::create(m_heap, std::move(horizontal[1]), std::move(vertical[1]));
-    auto br = CSSPairValue::create(m_heap, std::move(horizontal[2]), std::move(vertical[2]));
-    auto bl = CSSPairValue::create(m_heap, std::move(horizontal[3]), std::move(vertical[3]));
+    auto tl = m_heap->createRef<CSSPairValue>(std::move(horizontal[0]), std::move(vertical[0]));
+    auto tr = m_heap->createRef<CSSPairValue>(std::move(horizontal[1]), std::move(vertical[1]));
+    auto br = m_heap->createRef<CSSPairValue>(std::move(horizontal[2]), std::move(vertical[2]));
+    auto bl = m_heap->createRef<CSSPairValue>(std::move(horizontal[3]), std::move(vertical[3]));
 
     addProperty(properties, CSSPropertyID::BorderTopLeftRadius, important, std::move(tl));
     addProperty(properties, CSSPropertyID::BorderTopRightRadius, important, std::move(tr));
@@ -5187,7 +5231,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceSource(CSSTokenStream& input)
         auto value = consumeFontFamilyName(block);
         if(value == nullptr || !block.empty())
             return nullptr;
-        auto function = CSSUnaryFunctionValue::create(m_heap, CSSFunctionID::Local, std::move(value));
+        auto function = m_heap->createRef<CSSUnaryFunctionValue>(CSSFunctionID::Local, std::move(value));
         input.consumeWhitespace();
         values.push_back(std::move(function));
     } else {
@@ -5201,13 +5245,13 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceSource(CSSTokenStream& input)
             auto value = consumeStringOrCustomIdent(block);
             if(value == nullptr || !block.empty())
                 return nullptr;
-            auto format = CSSUnaryFunctionValue::create(m_heap, CSSFunctionID::Format, std::move(value));
+            auto format = m_heap->createRef<CSSUnaryFunctionValue>(CSSFunctionID::Format, std::move(value));
             input.consumeWhitespace();
             values.push_back(std::move(format));
         }
     }
 
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceSrc(CSSTokenStream& input)
@@ -5219,7 +5263,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceSrc(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceWeight(CSSTokenStream& input)
@@ -5237,7 +5281,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceWeight(CSSTokenStream& input)
     auto endWeight = consumeNumber(input, false);
     if(endWeight == nullptr)
         endWeight = startWeight;
-    return CSSPairValue::create(m_heap, std::move(startWeight), std::move(endWeight));
+    return m_heap->createRef<CSSPairValue>(std::move(startWeight), std::move(endWeight));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceStyle(CSSTokenStream& input)
@@ -5257,7 +5301,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceStyle(CSSTokenStream& input)
     values.push_back(std::move(ident));
     values.push_back(std::move(startAngle));
     values.push_back(std::move(endAngle));
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceStretch(CSSTokenStream& input)
@@ -5270,7 +5314,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceStretch(CSSTokenStream& input)
     auto endPercent = consumePercent(input, false);
     if(endPercent == nullptr)
         endPercent = startPercent;
-    return CSSPairValue::create(m_heap, std::move(startPercent), std::move(endPercent));
+    return m_heap->createRef<CSSPairValue>(std::move(startPercent), std::move(endPercent));
 }
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceUnicodeRange(CSSTokenStream& input)
@@ -5282,16 +5326,16 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceUnicodeRange(CSSTokenStream& input)
         const auto range = input->range();
         if(range.to > 0x10FFFF || range.from > range.to)
             return nullptr;
-        values.push_back(CSSUnicodeRangeValue::create(m_heap, range.from, range.to));
+        values.push_back(m_heap->createRef<CSSUnicodeRangeValue>(range.from, range.to));
         input.consumeIncludingWhitespace();
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeCounterStyleName(CSSTokenStream& input)
 {
     if(auto name = consumeCounterStyleNameIdent(input, m_context))
-        return CSSCustomIdentValue::create(m_heap, name.value());
+        return m_heap->createRef<CSSCustomIdentValue>(name.value());
     return nullptr;
 }
 
@@ -5313,15 +5357,15 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleSystem(CSSTokenStream& input)
     if(ident->value() == CSSValueID::Fixed) {
         auto fixed = consumeInteger(input, true);
         if(fixed == nullptr)
-            fixed = CSSIntegerValue::create(m_heap, 1);
-        return CSSPairValue::create(m_heap, std::move(ident), std::move(fixed));
+            fixed = m_heap->createRef<CSSIntegerValue>(1);
+        return m_heap->createRef<CSSPairValue>(std::move(ident), std::move(fixed));
     }
 
     if(ident->value() == CSSValueID::Extends) {
         auto extends = consumeCounterStyleName(input);
         if(extends == nullptr)
             return nullptr;
-        return CSSPairValue::create(m_heap, std::move(ident), std::move(extends));
+        return m_heap->createRef<CSSPairValue>(std::move(ident), std::move(extends));
     }
 
     return ident;
@@ -5333,7 +5377,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleNegative(CSSTokenStream& input)
     if(prepend == nullptr)
         return nullptr;
     if(auto append = consumeCounterStyleSymbol(input))
-        return CSSPairValue::create(m_heap, std::move(prepend), std::move(append));
+        return m_heap->createRef<CSSPairValue>(std::move(prepend), std::move(append));
     return prepend;
 }
 
@@ -5363,9 +5407,9 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleRange(CSSTokenStream& input)
         auto upperBound = consumeCounterStyleRangeBound(input);
         if(upperBound == nullptr)
             return nullptr;
-        values.push_back(CSSPairValue::create(m_heap, std::move(lowerBound), std::move(upperBound)));
+        values.push_back(m_heap->createRef<CSSPairValue>(std::move(lowerBound), std::move(upperBound)));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeCounterStylePad(CSSTokenStream& input)
@@ -5380,7 +5424,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStylePad(CSSTokenStream& input)
         return nullptr;
     }
 
-    return CSSPairValue::create(m_heap, std::move(integer), std::move(symbol));
+    return m_heap->createRef<CSSPairValue>(std::move(integer), std::move(symbol));
 }
 
 RefPtr<CSSValue> CSSParser::consumeCounterStyleSymbols(CSSTokenStream& input)
@@ -5392,7 +5436,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleSymbols(CSSTokenStream& input)
             return nullptr;
         values.push_back(std::move(symbol));
     } while(!input.empty());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 RefPtr<CSSValue> CSSParser::consumeCounterStyleAdditiveSymbols(CSSTokenStream& input)
@@ -5412,7 +5456,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleAdditiveSymbols(CSSTokenStream& i
 
         values.push_back(std::move(value));
     } while(input.consumeCommaIncludingWhitespace());
-    return CSSListValue::create(m_heap, std::move(values));
+    return m_heap->createRef<CSSListValue>(std::move(values));
 }
 
 const GlobalString& CSSParser::determineNamespace(const GlobalString& prefix) const

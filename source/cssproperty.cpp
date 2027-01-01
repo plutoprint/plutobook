@@ -18,11 +18,6 @@
 
 namespace plutobook {
 
-constexpr bool isCustomPropertyName(std::string_view name)
-{
-    return name.length() > 2 && name[0] == '-' && name[1] == '-';
-}
-
 CSSPropertyID CSSProperty::id(std::string_view name)
 {
     if(isCustomPropertyName(name))
@@ -1120,7 +1115,7 @@ RefPtr<const CSSValue> CSSLengthValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
         return this;
-    return CSSLengthValue::create(style->heap(), style->convertLength(*this), CSSLengthUnit::Pixels);
+    return style->heap()->createRef<CSSLengthValue>(style->convertLength(*this), CSSLengthUnit::Pixels);
 }
 
 RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
@@ -1137,17 +1132,17 @@ RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
             }
         }
 
-        return CSSCalcValue::create(style->heap(), m_resultType, m_allowNegativeValues, std::move(values));
+        return style->heap()->createRef<CSSCalcValue>(m_resultType, m_allowNegativeValues, std::move(values));
     }
 
     const auto result = evaluate(&resolver);
     switch(m_resultType) {
     case CSSCalcType::Number:
-        return CSSLengthValue::create(style->heap(), result, CSSLengthUnit::None);
+        return style->heap()->createRef<CSSLengthValue>(result, CSSLengthUnit::None);
     case CSSCalcType::Length:
-        return CSSLengthValue::create(style->heap(), result, CSSLengthUnit::Pixels);
+        return style->heap()->createRef<CSSLengthValue>(result, CSSLengthUnit::Pixels);
     case CSSCalcType::Percent:
-        return CSSPercentValue::create(style->heap(), result);
+        return style->heap()->createRef<CSSPercentValue>(result);
     default:
         assert(false);
     }
@@ -1161,7 +1156,7 @@ RefPtr<const CSSValue> CSSPairValue::resolve(const BoxStyle* style) const
         return this;
     auto first = m_first->resolve(style);
     auto second = m_second->resolve(style);
-    return CSSPairValue::create(style->heap(), std::move(first), std::move(second));
+    return style->heap()->createRef<CSSPairValue>(std::move(first), std::move(second));
 }
 
 RefPtr<const CSSValue> CSSRectValue::resolve(const BoxStyle* style) const
@@ -1172,7 +1167,7 @@ RefPtr<const CSSValue> CSSRectValue::resolve(const BoxStyle* style) const
     auto right = m_right->resolve(style);
     auto bottom = m_bottom->resolve(style);
     auto left = m_left->resolve(style);
-    return CSSRectValue::create(style->heap(), std::move(top), std::move(right), std::move(bottom), std::move(left));
+    return style->heap()->createRef<CSSRectValue>(std::move(top), std::move(right), std::move(bottom), std::move(left));
 }
 
 CSSValueList CSSListValue::resolveValues(const BoxStyle* style) const
@@ -1187,14 +1182,14 @@ RefPtr<const CSSValue> CSSListValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
         return this;
-    return CSSListValue::create(style->heap(), resolveValues(style));
+    return style->heap()->createRef<CSSListValue>(resolveValues(style));
 }
 
 RefPtr<const CSSValue> CSSFunctionValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
         return this;
-    return CSSFunctionValue::create(style->heap(), m_id, resolveValues(style));
+    return style->heap()->createRef<CSSFunctionValue>(m_id, resolveValues(style));
 }
 
 RefPtr<CSSIdentValue> CSSValuePool::identValue(CSSValueID id) const
@@ -1226,50 +1221,6 @@ RefPtr<CSSUnsetValue> CSSUnsetValue::create()
 RefPtr<CSSIdentValue> CSSIdentValue::create(CSSValueID value)
 {
     return cssValuePool()->identValue(value);
-}
-
-static bool hasValidVariables(CSSTokenStream input);
-
-static bool isValidVariableRef(CSSTokenStream input)
-{
-    input.consumeWhitespace();
-    if(input->type() != CSSToken::Type::Ident || !isCustomPropertyName(input->data()))
-        return false;
-    input.consumeIncludingWhitespace();
-    if(input.consumeCommaIncludingWhitespace())
-        return hasValidVariables(input);
-    return input.empty();
-}
-
-static bool hasValidVariables(CSSTokenStream input)
-{
-    while(!input.empty()) {
-        if(input->type() == CSSToken::Type::Function && equalsIgnoringCase("var", input->data())) {
-            auto block = input.consumeBlock();
-            if(!isValidVariableRef(block))
-                return false;
-            continue;
-        }
-
-        input.consume();
-    }
-
-    return true;
-}
-
-RefPtr<CSSVariableData> CSSVariableData::create(Heap* heap, const CSSTokenStream& value, bool containsVariables)
-{
-    if(containsVariables && !hasValidVariables(value))
-        return nullptr;
-    CSSVariableTokenList tokens;
-    tokens.assign(value.begin(), value.end());
-    for(auto& token : tokens) {
-        if(!token.m_data.empty()) {
-            token.m_data = heap->createString(token.data());
-        }
-    }
-
-    return adoptPtr(new (heap) CSSVariableData(containsVariables, std::move(tokens)));
 }
 
 enum class CSSVariableResult : uint8_t {
@@ -1373,11 +1324,6 @@ bool CSSVariableData::isUnset() const
     return isKeyword("unset");
 }
 
-RefPtr<CSSCustomPropertyValue> CSSCustomPropertyValue::create(Heap* heap, const HeapString& name, RefPtr<CSSVariableData> value)
-{
-    return adoptPtr(new (heap) CSSCustomPropertyValue(name, std::move(value)));
-}
-
 CSSCustomPropertyValue::CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value)
     : m_name(name), m_value(std::move(value))
 {
@@ -1389,12 +1335,7 @@ RefPtr<CSSVariableData> CSSCustomPropertyValue::resolveVariables(const BoxStyle*
     CSSVariableTokenList tokens;
     if(!m_value->substitute(style, tokens))
         return nullptr;
-    return CSSVariableData::create(style->heap(), std::move(tokens));
-}
-
-RefPtr<CSSVariableReferenceValue> CSSVariableReferenceValue::create(Heap* heap, const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value)
-{
-    return adoptPtr(new (heap) CSSVariableReferenceValue(context, id, important, std::move(value)));
+    return style->heap()->createRef<CSSVariableData>(false, std::move(tokens));
 }
 
 CSSPropertyList CSSVariableReferenceValue::resolveVariables(const BoxStyle* style) const
@@ -1426,11 +1367,6 @@ bool CSSImageValue::hasImage(const BoxStyle* style) const
     return image(style) != nullptr;
 }
 
-RefPtr<CSSUrlImageValue> CSSUrlImageValue::create(Heap* heap, Url value)
-{
-    return adoptPtr(new (heap) CSSUrlImageValue(std::move(value)));
-}
-
 RefPtr<Image> CSSUrlImageValue::image(const BoxStyle* style) const
 {
     if(m_image == nullptr) {
@@ -1447,18 +1383,13 @@ CSSUrlImageValue::CSSUrlImageValue(Url value)
 {
 }
 
-RefPtr<CSSGradientValue> CSSGradientValue::create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops)
-{
-    return adoptPtr(new (heap) CSSGradientValue(id, std::move(geometry), std::move(stops)));
-}
-
 RefPtr<const CSSValue> CSSGradientValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
         return this;
     auto geometry = m_geometry->resolve(style);
     auto stops = m_stops->resolve(style);
-    return CSSGradientValue::create(style->heap(), m_id, std::move(geometry), std::move(stops));
+    return style->heap()->createRef<CSSGradientValue>(m_id, std::move(geometry), std::move(stops));
 }
 
 RefPtr<Image> CSSGradientValue::image(const BoxStyle* style) const

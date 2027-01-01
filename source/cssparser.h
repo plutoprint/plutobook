@@ -62,6 +62,8 @@ private:
     bool consumeCounterStyleDescriptor(CSSTokenStream& input, CSSPropertyList& properties, CSSPropertyID id);
     bool consumeDescriptor(CSSTokenStream& input, CSSPropertyList& properties, CSSPropertyID id, bool important);
 
+    RefPtr<CSSVariableData> createVariableData(const CSSTokenStream& value, bool containsVariables);
+
     bool consumeDeclaration(CSSTokenStream& input, CSSPropertyList& properties, CSSRuleType ruleType);
     void consumeDeclarationList(CSSTokenStream& input, CSSPropertyList& properties, CSSRuleType ruleType);
 

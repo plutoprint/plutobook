@@ -310,6 +310,11 @@ enum class CSSStyleOrigin : uint8_t {
 
 class CSSValue;
 
+inline constexpr bool isCustomPropertyName(std::string_view name)
+{
+    return name.length() > 2 && name[0] == '-' && name[1] == '-';
+}
+
 class CSSProperty {
 public:
     CSSProperty(CSSPropertyID id, CSSStyleOrigin origin, bool important, RefPtr<const CSSValue> value)
@@ -714,33 +719,27 @@ inline CSSValueID CSSValue::id() const
 
 class CSSCustomIdentValue final : public CSSValue {
 public:
-    static RefPtr<CSSCustomIdentValue> create(Heap* heap, const GlobalString& value);
+    CSSCustomIdentValue(const GlobalString& value) : m_value(value) {}
 
     const GlobalString& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::CustomIdent; }
 
 private:
-    CSSCustomIdentValue(const GlobalString& value) : m_value(value) {}
     GlobalString m_value;
 };
-
-inline RefPtr<CSSCustomIdentValue> CSSCustomIdentValue::create(Heap* heap, const GlobalString& value)
-{
-    return adoptPtr(new (heap) CSSCustomIdentValue(value));
-}
 
 template<>
 struct is_a<CSSCustomIdentValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomIdent; }
 };
 
-
 using CSSVariableTokenList = std::vector<CSSToken>;
 
 class CSSVariableData : public HeapMember, public RefCounted<CSSVariableData> {
 public:
-    static RefPtr<CSSVariableData> create(Heap* heap, CSSVariableTokenList tokens);
-    static RefPtr<CSSVariableData> create(Heap* heap, const CSSTokenStream& value, bool containsVariables);
+    CSSVariableData(bool containsVariables, CSSVariableTokenList tokens)
+        : m_containsVariables(containsVariables), m_tokens(std::move(tokens))
+    {}
 
     bool substitute(const BoxStyle* style, CSSVariableTokenList& output) const;
     bool containsVariables() const { return m_containsVariables; }
@@ -753,22 +752,13 @@ public:
     bool isUnset() const;
 
 private:
-    CSSVariableData(bool containsVariables, CSSVariableTokenList tokens)
-        : m_containsVariables(containsVariables), m_tokens(std::move(tokens))
-    {}
-
     bool m_containsVariables;
     CSSVariableTokenList m_tokens;
 };
 
-inline RefPtr<CSSVariableData> CSSVariableData::create(Heap* heap, CSSVariableTokenList tokens)
-{
-    return adoptPtr(new (heap) CSSVariableData(false, std::move(tokens)));
-}
-
 class CSSCustomPropertyValue final : public CSSValue {
 public:
-    static RefPtr<CSSCustomPropertyValue> create(Heap* heap, const HeapString& name, RefPtr<CSSVariableData> value);
+    CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value);
 
     const HeapString& name() const { return m_name; }
     const RefPtr<CSSVariableData>& value() const { return m_value; }
@@ -777,7 +767,6 @@ public:
     RefPtr<CSSVariableData> resolveVariables(const BoxStyle* style) const;
 
 private:
-    CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value);
     HeapString m_name;
     RefPtr<CSSVariableData> m_value;
 };
@@ -814,7 +803,7 @@ private:
 
 class CSSVariableReferenceValue final : public CSSValue {
 public:
-    static RefPtr<CSSVariableReferenceValue> create(Heap* heap, const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
+    CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
 
     CSSPropertyID id() const { return m_id; }
     bool important() const { return m_important; }
@@ -824,7 +813,6 @@ public:
     CSSPropertyList resolveVariables(const BoxStyle* style) const;
 
 private:
-    CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
     Url m_baseUrl;
     CSSStyleOrigin m_origin;
     bool m_caseInsensitiveNames;
@@ -841,20 +829,14 @@ struct is_a<CSSVariableReferenceValue> {
 
 class CSSIntegerValue final : public CSSValue {
 public:
-    static RefPtr<CSSIntegerValue> create(Heap* heap, int value);
+    CSSIntegerValue(int value) : m_value(value) {}
 
     int value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::Integer; }
 
 private:
-    CSSIntegerValue(int value) : m_value(value) {}
     int m_value;
 };
-
-inline RefPtr<CSSIntegerValue> CSSIntegerValue::create(Heap* heap, int value)
-{
-    return adoptPtr(new (heap) CSSIntegerValue(value));
-}
 
 template<>
 struct is_a<CSSIntegerValue> {
@@ -863,20 +845,14 @@ struct is_a<CSSIntegerValue> {
 
 class CSSNumberValue final : public CSSValue {
 public:
-    static RefPtr<CSSNumberValue> create(Heap* heap, float value);
+    CSSNumberValue(float value) : m_value(value) {}
 
     float value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::Number; }
 
 private:
-    CSSNumberValue(float value) : m_value(value) {}
     float m_value;
 };
-
-inline RefPtr<CSSNumberValue> CSSNumberValue::create(Heap* heap, float value)
-{
-    return adoptPtr(new (heap) CSSNumberValue(value));
-}
 
 template<>
 struct is_a<CSSNumberValue> {
@@ -885,20 +861,14 @@ struct is_a<CSSNumberValue> {
 
 class CSSPercentValue final : public CSSValue {
 public:
-    static RefPtr<CSSPercentValue> create(Heap* heap, float value);
+    CSSPercentValue(float value) : m_value(value) {}
 
     float value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::Percent; }
 
 private:
-    CSSPercentValue(float value) : m_value(value) {}
     float m_value;
 };
-
-inline RefPtr<CSSPercentValue> CSSPercentValue::create(Heap* heap, float value)
-{
-    return adoptPtr(new (heap) CSSPercentValue(value));
-}
 
 template<>
 struct is_a<CSSPercentValue> {
@@ -907,20 +877,14 @@ struct is_a<CSSPercentValue> {
 
 class CSSAngleValue final : public CSSValue {
 public:
-    static RefPtr<CSSAngleValue> create(Heap* heap, float valueInDegrees);
+    CSSAngleValue(float valueInDegrees) : m_valueInDegrees(valueInDegrees) {}
 
     float valueInDegrees() const { return m_valueInDegrees; }
     CSSValueType type() const final { return CSSValueType::Angle; }
 
 private:
-    CSSAngleValue(float valueInDegrees) : m_valueInDegrees(valueInDegrees) {}
     float m_valueInDegrees;
 };
-
-inline RefPtr<CSSAngleValue> CSSAngleValue::create(Heap* heap, float valueInDegrees)
-{
-    return adoptPtr(new (heap) CSSAngleValue(valueInDegrees));
-}
 
 template<>
 struct is_a<CSSAngleValue> {
@@ -950,7 +914,9 @@ enum class CSSLengthUnit : uint8_t {
 
 class CSSLengthValue final : public CSSValue {
 public:
-    static RefPtr<CSSLengthValue> create(Heap* heap, float value, CSSLengthUnit unit);
+    CSSLengthValue(float value, CSSLengthUnit unit)
+        : m_value(value), m_unit(unit)
+    {}
 
     float value() const { return m_value; }
     CSSLengthUnit unit() const { return m_unit; }
@@ -959,18 +925,9 @@ public:
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
-    CSSLengthValue(float value, CSSLengthUnit unit)
-        : m_value(value), m_unit(unit)
-    {}
-
     float m_value;
     CSSLengthUnit m_unit;
 };
-
-inline RefPtr<CSSLengthValue> CSSLengthValue::create(Heap* heap, float value, CSSLengthUnit unit)
-{
-    return adoptPtr(new (heap) CSSLengthValue(value, unit));
-}
 
 template<>
 struct is_a<CSSLengthValue> {
@@ -1076,7 +1033,10 @@ float evaluateCalcValues(const CSSCalcList& values, const CSSLengthResolver* res
 
 class CSSCalcValue final : public CSSValue {
 public:
-    static RefPtr<CSSCalcValue> create(Heap* heap, CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values);
+    CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
+        : m_resultType(resultType), m_allowNegativeValues(allowNegativeValues)
+        , m_values(std::move(values))
+    {}
 
     CSSCalcType resultType() const { return m_resultType; }
     bool allowNegativeValues() const { return m_allowNegativeValues; }
@@ -1088,20 +1048,10 @@ public:
     float evaluate(const CSSLengthResolver* resolver, float available = 100.f) const;
 
 private:
-    CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
-        : m_resultType(resultType), m_allowNegativeValues(allowNegativeValues)
-        , m_values(std::move(values))
-    {}
-
     const CSSCalcType m_resultType;
     const bool m_allowNegativeValues;
     CSSCalcList m_values;
 };
-
-inline RefPtr<CSSCalcValue> CSSCalcValue::create(Heap* heap, CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
-{
-    return adoptPtr(new (heap) CSSCalcValue(resultType, allowNegativeValues, std::move(values)));
-}
 
 inline bool containsRelativeCalcLength(const CSSCalcList& values)
 {
@@ -1124,25 +1074,18 @@ struct is_a<CSSCalcValue> {
 
 class CSSAttrValue final : public CSSValue {
 public:
-    static RefPtr<CSSAttrValue> create(Heap* heap, const GlobalString& name, const HeapString& fallback);
+    CSSAttrValue(const GlobalString& name, const HeapString& fallback)
+        : m_name(name), m_fallback(fallback)
+    {}
 
     const GlobalString& name() const { return m_name; }
     const HeapString& fallback() const { return m_fallback; }
     CSSValueType type() const final { return CSSValueType::Attr; }
 
 private:
-    CSSAttrValue(const GlobalString& name, const HeapString& fallback)
-        : m_name(name), m_fallback(fallback)
-    {}
-
     GlobalString m_name;
     HeapString m_fallback;
 };
-
-inline RefPtr<CSSAttrValue> CSSAttrValue::create(Heap* heap, const GlobalString& name, const HeapString& fallback)
-{
-    return adoptPtr(new (heap) CSSAttrValue(name, fallback));
-}
 
 template<>
 struct is_a<CSSAttrValue> {
@@ -1151,20 +1094,14 @@ struct is_a<CSSAttrValue> {
 
 class CSSStringValue final : public CSSValue {
 public:
-    static RefPtr<CSSStringValue> create(Heap* heap, const HeapString& value);
+    CSSStringValue(const HeapString& value) : m_value(value) {}
 
     const HeapString& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::String; }
 
 private:
-    CSSStringValue(const HeapString& value) : m_value(value) {}
     HeapString m_value;
 };
-
-inline RefPtr<CSSStringValue> CSSStringValue::create(Heap* heap, const HeapString& value)
-{
-    return adoptPtr(new (heap) CSSStringValue(value));
-}
 
 template<>
 struct is_a<CSSStringValue> {
@@ -1173,20 +1110,14 @@ struct is_a<CSSStringValue> {
 
 class CSSLocalUrlValue final : public CSSValue {
 public:
-    static RefPtr<CSSLocalUrlValue> create(Heap* heap, const HeapString& value);
+    CSSLocalUrlValue(const HeapString& value) : m_value(value) {}
 
     const HeapString& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::LocalUrl; }
 
 private:
-    CSSLocalUrlValue(const HeapString& value) : m_value(value) {}
     HeapString m_value;
 };
-
-inline RefPtr<CSSLocalUrlValue> CSSLocalUrlValue::create(Heap* heap, const HeapString& value)
-{
-    return adoptPtr(new (heap) CSSLocalUrlValue(value));
-}
 
 template<>
 struct is_a<CSSLocalUrlValue> {
@@ -1195,20 +1126,14 @@ struct is_a<CSSLocalUrlValue> {
 
 class CSSUrlValue final : public CSSValue {
 public:
-    static RefPtr<CSSUrlValue> create(Heap* heap, Url value);
+    CSSUrlValue(Url value) : m_value(std::move(value)) {}
 
     const Url& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::Url; }
 
 private:
-    CSSUrlValue(Url value) : m_value(std::move(value)) {}
     Url m_value;
 };
-
-inline RefPtr<CSSUrlValue> CSSUrlValue::create(Heap* heap, Url value)
-{
-    return adoptPtr(new (heap) CSSUrlValue(std::move(value)));
-}
 
 template<>
 struct is_a<CSSUrlValue> {
@@ -1231,33 +1156,26 @@ struct is_a<CSSImageValue> {
 
 class CSSUrlImageValue final : public CSSImageValue {
 public:
-    static RefPtr<CSSUrlImageValue> create(Heap* heap, Url value);
+    CSSUrlImageValue(Url value);
 
     const Url& value() const { return m_value; }
     RefPtr<Image> image(const BoxStyle* style) const final;
 
 private:
-    CSSUrlImageValue(Url value);
     const Url m_value;
     mutable RefPtr<Image> m_image;
 };
 
 class CSSColorValue final : public CSSValue {
 public:
-    static RefPtr<CSSColorValue> create(Heap* heap, const Color& value);
+    CSSColorValue(Color value) : m_value(value) {}
 
     const Color& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::Color; }
 
 private:
-    CSSColorValue(Color value) : m_value(value) {}
     Color m_value;
 };
-
-inline RefPtr<CSSColorValue> CSSColorValue::create(Heap* heap, const Color& value)
-{
-    return adoptPtr(new (heap) CSSColorValue(value));
-}
 
 template<>
 struct is_a<CSSColorValue> {
@@ -1266,7 +1184,9 @@ struct is_a<CSSColorValue> {
 
 class CSSCounterValue final : public CSSValue {
 public:
-    static RefPtr<CSSCounterValue> create(Heap* heap, const GlobalString& identifier, const GlobalString& listStyle, const HeapString& separator);
+    CSSCounterValue(const GlobalString& identifier, const GlobalString& listStyle, const HeapString& separator)
+        : m_identifier(identifier), m_listStyle(listStyle), m_separator(separator)
+    {}
 
     const GlobalString& identifier() const { return m_identifier; }
     const GlobalString& listStyle() const { return m_listStyle; }
@@ -1274,19 +1194,10 @@ public:
     CSSValueType type() const final { return CSSValueType::Counter; }
 
 private:
-    CSSCounterValue(const GlobalString& identifier, const GlobalString& listStyle, const HeapString& separator)
-        : m_identifier(identifier), m_listStyle(listStyle), m_separator(separator)
-    {}
-
     GlobalString m_identifier;
     GlobalString m_listStyle;
     HeapString m_separator;
 };
-
-inline RefPtr<CSSCounterValue> CSSCounterValue::create(Heap* heap, const GlobalString& identifier, const GlobalString& listStyle, const HeapString& separator)
-{
-    return adoptPtr(new (heap) CSSCounterValue(identifier, listStyle, separator));
-}
 
 template<>
 struct is_a<CSSCounterValue> {
@@ -1295,25 +1206,18 @@ struct is_a<CSSCounterValue> {
 
 class CSSFontFeatureValue final : public CSSValue {
 public:
-    static RefPtr<CSSFontFeatureValue> create(Heap* heap, const GlobalString& tag, int value);
+    CSSFontFeatureValue(const GlobalString& tag, int value)
+        : m_tag(tag), m_value(value)
+    {}
 
     const GlobalString& tag() const { return m_tag; }
     int value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::FontFeature; }
 
 private:
-    CSSFontFeatureValue(const GlobalString& tag, int value)
-        : m_tag(tag), m_value(value)
-    {}
-
     GlobalString m_tag;
     int m_value;
 };
-
-inline RefPtr<CSSFontFeatureValue> CSSFontFeatureValue::create(Heap* heap, const GlobalString& tag, int value)
-{
-    return adoptPtr(new (heap) CSSFontFeatureValue(tag, value));
-}
 
 template<>
 struct is_a<CSSFontFeatureValue> {
@@ -1322,25 +1226,18 @@ struct is_a<CSSFontFeatureValue> {
 
 class CSSFontVariationValue final : public CSSValue {
 public:
-    static RefPtr<CSSFontVariationValue> create(Heap* heap, const GlobalString& tag, float value);
+    CSSFontVariationValue(const GlobalString& tag, float value)
+        : m_tag(tag), m_value(value)
+    {}
 
     const GlobalString& tag() const { return m_tag; }
     float value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::FontVariation; }
 
 private:
-    CSSFontVariationValue(const GlobalString& tag, float value)
-        : m_tag(tag), m_value(value)
-    {}
-
     GlobalString m_tag;
     float m_value;
 };
-
-inline RefPtr<CSSFontVariationValue> CSSFontVariationValue::create(Heap* heap, const GlobalString& tag, float value)
-{
-    return adoptPtr(new (heap) CSSFontVariationValue(tag, value));
-}
 
 template<>
 struct is_a<CSSFontVariationValue> {
@@ -1349,25 +1246,18 @@ struct is_a<CSSFontVariationValue> {
 
 class CSSUnicodeRangeValue final : public CSSValue {
 public:
-    static RefPtr<CSSUnicodeRangeValue> create(Heap* heap, uint32_t from, uint32_t to);
+    CSSUnicodeRangeValue(uint32_t from, uint32_t to)
+        : m_from(from), m_to(to)
+    {}
 
     uint32_t from() const { return m_from; }
     uint32_t to() const { return m_to; }
     CSSValueType type() const final { return CSSValueType::UnicodeRange; }
 
 private:
-    CSSUnicodeRangeValue(uint32_t from, uint32_t to)
-        : m_from(from), m_to(to)
-    {}
-
     uint32_t m_from;
     uint32_t m_to;
 };
-
-inline RefPtr<CSSUnicodeRangeValue> CSSUnicodeRangeValue::create(Heap* heap, uint32_t from, uint32_t to)
-{
-    return adoptPtr(new (heap) CSSUnicodeRangeValue(from, to));
-}
 
 template<>
 struct is_a<CSSUnicodeRangeValue> {
@@ -1376,7 +1266,9 @@ struct is_a<CSSUnicodeRangeValue> {
 
 class CSSPairValue final : public CSSValue {
 public:
-    static RefPtr<CSSPairValue> create(Heap* heap, RefPtr<const CSSValue> first, RefPtr<const CSSValue> second);
+    CSSPairValue(RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
+        : m_first(std::move(first)), m_second(std::move(second))
+    {}
 
     const RefPtr<const CSSValue>& first() const { return m_first; }
     const RefPtr<const CSSValue>& second() const { return m_second; }
@@ -1385,18 +1277,9 @@ public:
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
-    CSSPairValue(RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
-        : m_first(std::move(first)), m_second(std::move(second))
-    {}
-
     RefPtr<const CSSValue> m_first;
     RefPtr<const CSSValue> m_second;
 };
-
-inline RefPtr<CSSPairValue> CSSPairValue::create(Heap* heap, RefPtr<const CSSValue> first, RefPtr<const CSSValue> second)
-{
-    return adoptPtr(new (heap) CSSPairValue(std::move(first), std::move(second)));
-}
 
 template<>
 struct is_a<CSSPairValue> {
@@ -1405,7 +1288,9 @@ struct is_a<CSSPairValue> {
 
 class CSSRectValue final : public CSSValue {
 public:
-    static RefPtr<CSSRectValue> create(Heap* heap, RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left);
+    CSSRectValue(RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
+        : m_top(std::move(top)), m_right(std::move(right)), m_bottom(std::move(bottom)), m_left(std::move(left))
+    {}
 
     const RefPtr<const CSSValue>& top() const { return m_top; }
     const RefPtr<const CSSValue>& right() const { return m_right; }
@@ -1416,10 +1301,6 @@ public:
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
-    CSSRectValue(RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
-        : m_top(std::move(top)), m_right(std::move(right)), m_bottom(std::move(bottom)), m_left(std::move(left))
-    {}
-
     RefPtr<const CSSValue> m_top;
     RefPtr<const CSSValue> m_right;
     RefPtr<const CSSValue> m_bottom;
@@ -1432,11 +1313,6 @@ inline bool CSSRectValue::needsResolve() const
         || m_bottom->needsResolve() || m_left->needsResolve();
 }
 
-inline RefPtr<CSSRectValue> CSSRectValue::create(Heap* heap, RefPtr<const CSSValue> top, RefPtr<const CSSValue> right, RefPtr<const CSSValue> bottom, RefPtr<const CSSValue> left)
-{
-    return adoptPtr(new (heap) CSSRectValue(std::move(top), std::move(right), std::move(bottom), std::move(left)));
-}
-
 template<>
 struct is_a<CSSRectValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Rect; }
@@ -1444,7 +1320,7 @@ struct is_a<CSSRectValue> {
 
 class CSSListValue : public CSSValue {
 public:
-    static RefPtr<CSSListValue> create(Heap* heap, CSSValueList values);
+    CSSListValue(CSSValueList values) : m_values(std::move(values)) {}
 
     using Iterator = CSSValueList::const_iterator;
     Iterator begin() const { return m_values.begin(); }
@@ -1461,15 +1337,9 @@ public:
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const override;
 
 protected:
-    CSSListValue(CSSValueList values) : m_values(std::move(values)) {}
     CSSValueList resolveValues(const BoxStyle* style) const;
     CSSValueList m_values;
 };
-
-inline RefPtr<CSSListValue> CSSListValue::create(Heap* heap, CSSValueList values)
-{
-    return adoptPtr(new (heap) CSSListValue(std::move(values)));
-}
 
 inline bool CSSListValue::needsResolve() const
 {
@@ -1510,25 +1380,18 @@ enum class CSSFunctionID {
 
 class CSSFunctionValue final : public CSSListValue {
 public:
-    static RefPtr<CSSFunctionValue> create(Heap* heap, CSSFunctionID id, CSSValueList values);
+    CSSFunctionValue(CSSFunctionID id, CSSValueList values)
+        : CSSListValue(std::move(values))
+        , m_id(id)
+    {}
 
     CSSFunctionID id() const { return m_id; }
     CSSValueType type() const final { return CSSValueType::Function; }
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
-    CSSFunctionValue(CSSFunctionID id, CSSValueList values)
-        : CSSListValue(std::move(values))
-        , m_id(id)
-    {}
-
     CSSFunctionID m_id;
 };
-
-inline RefPtr<CSSFunctionValue> CSSFunctionValue::create(Heap* heap, CSSFunctionID id, CSSValueList values)
-{
-    return adoptPtr(new (heap) CSSFunctionValue(id, std::move(values)));
-}
 
 template<>
 struct is_a<CSSFunctionValue> {
@@ -1537,7 +1400,7 @@ struct is_a<CSSFunctionValue> {
 
 class CSSGradientValue final : public CSSImageValue {
 public:
-    static RefPtr<CSSGradientValue> create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
+    CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
 
     CSSFunctionID id() const { return m_id; }
     const RefPtr<const CSSValue>& geometry() const { return m_geometry; }
@@ -1548,7 +1411,6 @@ public:
     RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
 
 private:
-    CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
     CSSFunctionID m_id;
     RefPtr<const CSSValue> m_geometry;
     RefPtr<const CSSValue> m_stops;
@@ -1556,25 +1418,18 @@ private:
 
 class CSSUnaryFunctionValue final : public CSSValue {
 public:
-    static RefPtr<CSSUnaryFunctionValue> create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> value);
+    CSSUnaryFunctionValue(CSSFunctionID id, RefPtr<const CSSValue> value)
+        : m_id(id), m_value(std::move(value))
+    {}
 
     CSSFunctionID id() const { return m_id; }
     const RefPtr<const CSSValue>& value() const { return m_value; }
     CSSValueType type() const final { return CSSValueType::UnaryFunction; }
 
 private:
-    CSSUnaryFunctionValue(CSSFunctionID id, RefPtr<const CSSValue> value)
-        : m_id(id), m_value(std::move(value))
-    {}
-
     CSSFunctionID m_id;
     RefPtr<const CSSValue> m_value;
 };
-
-inline RefPtr<CSSUnaryFunctionValue> CSSUnaryFunctionValue::create(Heap* heap, CSSFunctionID id, RefPtr<const CSSValue> value)
-{
-    return adoptPtr(new (heap) CSSUnaryFunctionValue(id, std::move(value)));
-}
 
 template<>
 struct is_a<CSSUnaryFunctionValue> {

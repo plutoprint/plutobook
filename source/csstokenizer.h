@@ -135,7 +135,7 @@ private:
     };
 
     std::string_view m_data{};
-    friend class CSSVariableData;
+    friend class CSSParser;
 };
 
 using CSSTokenList = std::vector<CSSToken>;
