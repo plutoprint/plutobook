@@ -870,6 +870,6 @@ bool plutobook_set_generic_font_family(const char* generic, const char* family)
 {
     if(plutobook::fontDataCache()->setGenericFamily(generic, family))
         return true;
-    plutobook_set_error_message("Unknown generic font family '%s'", generic);
+    plutobook_set_error_message("Unknown generic font family '%s'", generic ? generic : "");
     return false;
 }
