@@ -73,11 +73,11 @@ typedef struct {
     plutogfx_font_face_t* font_face;
 } fontdb_face_t;
 
-PLUTOGFX_ARRAY_TYPEDEF(fontdb_face_t, fontdb_face_array_t);
+PLUTOGFX_ARRAY_TYPEDEF(fontdb_face_t*, fontdb_face_array_t);
 
 struct _plutogfx_fontdb {
     fontdb_face_array_t faces;
-    plutogfx_int_array_t order;
+    fontdb_face_array_t order;
     char* generics[GENERIC_COUNT];
 };
 
@@ -164,7 +164,7 @@ plutogfx_fontdb_t* plutogfx_fontdb_create(void)
     return db;
 }
 
-static void fontdb_face_finish(fontdb_face_t* face)
+static void fontdb_face_destroy(fontdb_face_t* face)
 {
     for(int i = 0; i < face->num_families; i++)
         free(face->families[i]);
@@ -174,6 +174,8 @@ static void fontdb_face_finish(fontdb_face_t* face)
     if(face->font_face) {
         plutogfx_font_face_destroy(face->font_face);
     }
+
+    free(face);
 }
 
 void plutogfx_fontdb_destroy(plutogfx_fontdb_t* db)
@@ -181,7 +183,7 @@ void plutogfx_fontdb_destroy(plutogfx_fontdb_t* db)
     if(db == NULL)
         return;
     for(int i = 0; i < db->faces.size; i++)
-        fontdb_face_finish(&db->faces.data[i]);
+        fontdb_face_destroy(db->faces.data[i]);
     for(int i = 0; i < GENERIC_COUNT; i++)
         free(db->generics[i]);
     plutogfx_array_destroy(&db->faces);
@@ -333,16 +335,16 @@ static bool add_face(plutogfx_fontdb_t* db, hb_blob_t* blob, const char* filenam
         return false;
     }
 
-    fontdb_face_t face = {0};
-    face.filename = strdup(filename);
-    face.index = index;
-    face.has_color = has_color_tables(hb);
-    collect_style(&face, hb);
-    collect_families(&face, hb);
+    fontdb_face_t* face = calloc(1, sizeof(fontdb_face_t));
+    face->filename = strdup(filename);
+    face->index = index;
+    face->has_color = has_color_tables(hb);
+    collect_style(face, hb);
+    collect_families(face, hb);
     hb_face_destroy(hb);
 
-    if(face.num_families == 0) {
-        fontdb_face_finish(&face);
+    if(face->num_families == 0) {
+        fontdb_face_destroy(face);
         return false;
     }
 
@@ -523,7 +525,7 @@ bool plutogfx_fontdb_set_generic_family(plutogfx_fontdb_t* db, const char* gener
 static bool db_has_family(const plutogfx_fontdb_t* db, const char* family)
 {
     for(int i = 0; i < db->faces.size; i++) {
-        if(face_has_family(&db->faces.data[i], family)) {
+        if(face_has_family(db->faces.data[i], family)) {
             return true;
         }
     }
@@ -628,7 +630,7 @@ plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const 
     fontdb_face_t* best = NULL;
     float best_distance = 0.f;
     for(int i = 0; i < db->faces.size; i++) {
-        fontdb_face_t* face = &db->faces.data[i];
+        fontdb_face_t* face = db->faces.data[i];
         if(face->broken || !face_has_family(face, family))
             continue;
         float distance = style_distance(face, request);
@@ -714,12 +716,12 @@ static void update_fallback_order(plutogfx_fontdb_t* db)
     plutogfx_int_array_t ranks;
     plutogfx_array_init(&ranks);
     for(int i = 0; i < db->faces.size; i++)
-        plutogfx_array_push(&ranks, fallback_rank(&db->faces.data[i], sans_serif, serif));
+        plutogfx_array_push(&ranks, fallback_rank(db->faces.data[i], sans_serif, serif));
     plutogfx_array_clear(&db->order);
     for(int rank = 0; rank < RANK_COUNT; rank++) {
         for(int i = 0; i < db->faces.size; i++) {
             if(ranks.data[i] == rank) {
-                plutogfx_array_push(&db->order, i);
+                plutogfx_array_push(&db->order, db->faces.data[i]);
             }
         }
     }
@@ -791,7 +793,7 @@ static fontdb_face_t* closest_covering(plutogfx_fontdb_t* db, const char* family
     fontdb_face_t* best = NULL;
     float best_distance = 0.f;
     for(int i = 0; i < db->faces.size; i++) {
-        fontdb_face_t* face = &db->faces.data[i];
+        fontdb_face_t* face = db->faces.data[i];
         if(!face_has_family(face, family))
             continue;
         if(!face_covers(face, unicodes, presentation))
@@ -811,7 +813,7 @@ static fontdb_face_t* match_fallback(plutogfx_fontdb_t* db, const plutogfx_uint3
 {
     update_fallback_order(db);
     for(int i = 0; i < db->order.size; i++) {
-        fontdb_face_t* face = &db->faces.data[db->order.data[i]];
+        fontdb_face_t* face = db->order.data[i];
         if(face_covers(face, unicodes, presentation)) {
             return closest_covering(db, face->families[0], unicodes, presentation, request);
         }
