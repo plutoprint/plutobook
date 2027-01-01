@@ -209,18 +209,18 @@ constexpr float kSyntheticBoldStrength = 1.f / 24.f;
 
 RefPtr<SimpleFontData> SimpleFontFace::getFontData(const FontDataDescription& description, bool syntheticBold, bool syntheticOblique)
 {
-    while(m_resource == nullptr && !m_sources.empty()) {
+    while(m_face == nullptr && !m_sources.empty()) {
         const auto& source = m_sources.front();
-        if(auto family = std::get_if<GlobalString>(&source)) {
-            return fontDataCache()->fontDataForFamily(*family, description);
+        if(auto face = std::get_if<plutogfx_font_face_t*>(&source)) {
+            m_face = *face;
+        } else if(auto resource = m_document->fetchFontResource(std::get<Url>(source))) {
+            m_face = resource->face();
         }
 
-        const auto& url = std::get<Url>(source);
-        m_resource = m_document->fetchFontResource(url);
         m_sources.pop_front();
     }
 
-    if(m_resource == nullptr) {
+    if(m_face == nullptr) {
         return nullptr;
     }
 
@@ -228,7 +228,7 @@ RefPtr<SimpleFontData> SimpleFontFace::getFontData(const FontDataDescription& de
     const auto embolden = syntheticBold ? kSyntheticBoldStrength : 0.f;
     const auto variations = buildVariationSettings(description, m_variations);
 
-    auto font = plutogfx_font_create(m_resource->face(), description.size, slant, embolden, variations.data(), variations.size());
+    auto font = plutogfx_font_create(m_face, description.size, slant, embolden, variations.data(), variations.size());
     if(font == nullptr)
         return nullptr;
     return SimpleFontData::create(font, m_features);
@@ -415,10 +415,10 @@ RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* char
     return nullptr;
 }
 
-bool FontDataCache::isFamilyAvailable(const GlobalString& family)
+plutogfx_font_face_t* FontDataCache::matchLocal(const GlobalString& name)
 {
     std::lock_guard guard(m_mutex);
-    return plutogfx_fontdb_has_family(m_fontdb, std::string(family).data());
+    return plutogfx_fontdb_match_local(m_fontdb, std::string(name).data());
 }
 
 int FontDataCache::addFile(const char* filename)

@@ -422,11 +422,10 @@ int plutogfx_fontdb_add_dir(plutogfx_fontdb_t* db, const char* dir);
 int plutogfx_fontdb_add_system_fonts(plutogfx_fontdb_t* db);
 
 bool plutogfx_fontdb_set_generic_family(plutogfx_fontdb_t* db, const char* generic, const char* family);
-bool plutogfx_fontdb_has_family(plutogfx_fontdb_t* db, const char* family);
 
+plutogfx_font_face_t* plutogfx_fontdb_match_local(plutogfx_fontdb_t* db, const char* name);
 plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const char* family,
     const plutogfx_fontdb_request_t* request);
-
 plutogfx_font_face_t* plutogfx_fontdb_match_text(plutogfx_fontdb_t* db, const uint16_t* text, int length,
     const char* generic, const char* language, plutogfx_glyph_presentation_t presentation,
     const plutogfx_fontdb_request_t* request);

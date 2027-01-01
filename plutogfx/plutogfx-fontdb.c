@@ -58,9 +58,11 @@ PLUTOGFX_ARRAY_TYPEDEF(fontdb_range_t, fontdb_range_array_t);
 
 typedef struct {
     char* filename;
-    int index;
+    char* full_name;
+    char* postscript_name;
     char** families;
     int num_families;
+    int index;
     float min_weight;
     float max_weight;
     float min_width;
@@ -266,6 +268,8 @@ static void fontdb_face_destroy(fontdb_face_t* face)
     for(int i = 0; i < face->num_families; i++)
         free(face->families[i]);
     free(face->families);
+    free(face->full_name);
+    free(face->postscript_name);
     free(face->filename);
     plutogfx_array_destroy(&face->ranges);
     if(face->font_face) {
@@ -426,6 +430,8 @@ static bool add_face(plutogfx_fontdb_t* db, hb_blob_t* blob, const char* filenam
     fontdb_face_t* face = calloc(1, sizeof(fontdb_face_t));
     face->filename = strdup(filename);
     face->index = index;
+    face->full_name = get_name(hb, HB_OT_NAME_ID_FULL_NAME, HB_LANGUAGE_INVALID);
+    face->postscript_name = get_name(hb, HB_OT_NAME_ID_POSTSCRIPT_NAME, HB_LANGUAGE_INVALID);
     face->has_color = has_color_tables(hb);
     collect_style(face, hb);
     collect_families(face, hb);
@@ -642,7 +648,7 @@ bool plutogfx_fontdb_set_generic_family(plutogfx_fontdb_t* db, const char* gener
     return true;
 }
 
-bool plutogfx_fontdb_has_family(plutogfx_fontdb_t* db, const char* family)
+static bool fontdb_has_family(plutogfx_fontdb_t* db, const char* family)
 {
     for(int i = 0; i < db->faces.size; i++) {
         fontdb_face_t* face = db->faces.data[i];
@@ -657,7 +663,7 @@ bool plutogfx_fontdb_has_family(plutogfx_fontdb_t* db, const char* family)
 static const char* first_installed(plutogfx_fontdb_t* db, const char** families)
 {
     for(int i = 0; families[i]; i++) {
-        if(plutogfx_fontdb_has_family(db, families[i])) {
+        if(fontdb_has_family(db, families[i])) {
             return families[i];
         }
     }
@@ -679,7 +685,7 @@ static const char* metric_equivalent(plutogfx_fontdb_t* db, const char* family)
 
 static const char* resolve_family(plutogfx_fontdb_t* db, const char* family)
 {
-    if(plutogfx_fontdb_has_family(db, family))
+    if(fontdb_has_family(db, family))
         return family;
     const char* equivalent = metric_equivalent(db, family);
     if(equivalent)
@@ -688,7 +694,7 @@ static const char* resolve_family(plutogfx_fontdb_t* db, const char* family)
     if(id == GENERIC_UNKNOWN)
         return NULL;
     const char* override = db->generics[id];
-    if(override && plutogfx_fontdb_has_family(db, override))
+    if(override && fontdb_has_family(db, override))
         return override;
     return first_installed(db, default_generics[id]);
 }
@@ -758,9 +764,35 @@ static plutogfx_font_face_t* get_font_face(fontdb_face_t* face)
     return face->font_face;
 }
 
+static bool face_has_name(const fontdb_face_t* face, const char* name)
+{
+    if(face->full_name && equals_ignoring_case(face->full_name, name))
+        return true;
+    return face->postscript_name && equals_ignoring_case(face->postscript_name, name);
+}
+
+plutogfx_font_face_t* plutogfx_fontdb_match_local(plutogfx_fontdb_t* db, const char* name)
+{
+    if(name == NULL)
+        return NULL;
+    for(int i = 0; i < db->faces.size; i++) {
+        fontdb_face_t* face = db->faces.data[i];
+        if(face->hidden || !face_has_name(face, name))
+            continue;
+        plutogfx_font_face_t* font_face = get_font_face(face);
+        if(font_face) {
+            return font_face;
+        }
+    }
+
+    return NULL;
+}
+
 plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const char* family,
     const plutogfx_fontdb_request_t* request)
 {
+    if(family == NULL)
+        return NULL;
     family = resolve_family(db, family);
     if(family == NULL)
         return NULL;

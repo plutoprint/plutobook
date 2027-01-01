@@ -226,7 +226,7 @@ inline bool operator<(const FontDescription& a, const FontDescription& b)
 using UnicodeRange = std::pair<uint32_t, uint32_t>;
 using UnicodeRangeList = std::forward_list<UnicodeRange>;
 
-using FontFaceSource = std::variant<Url, GlobalString>;
+using FontFaceSource = std::variant<Url, plutogfx_font_face_t*>;
 using FontFaceSourceList = std::forward_list<FontFaceSource>;
 
 class FontData;
@@ -254,7 +254,7 @@ private:
     FontVariationList m_variations;
     UnicodeRangeList m_ranges;
     FontFaceSourceList m_sources;
-    RefPtr<FontResource> m_resource;
+    plutogfx_font_face_t* m_face = nullptr;
 };
 
 inline RefPtr<SimpleFontFace> SimpleFontFace::create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
@@ -381,7 +381,7 @@ public:
     RefPtr<SimpleFontData> fontDataForFamily(const GlobalString& family, const FontDataDescription& description);
     RefPtr<SimpleFontData> fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDescription& description);
 
-    bool isFamilyAvailable(const GlobalString& family);
+    plutogfx_font_face_t* matchLocal(const GlobalString& name);
 
     int addFile(const char* filename);
     int addDir(const char* dirname);

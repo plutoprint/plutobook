@@ -1265,9 +1265,9 @@ RefPtr<SimpleFontFace> CSSFontFaceBuilder::build(Document* document) const
         const auto& list = to<CSSListValue>(*value);
         if(auto function = to<CSSUnaryFunctionValue>(list.at(0))) {
             assert(function->id() == CSSFunctionID::Local);
-            const auto& family = to<CSSCustomIdentValue>(*function->value());
-            if(fontDataCache()->isFamilyAvailable(family.value())) {
-                sources.emplace_front(family.value());
+            const auto& name = to<CSSCustomIdentValue>(*function->value());
+            if(auto face = fontDataCache()->matchLocal(name.value())) {
+                sources.emplace_front(face);
                 break;
             }
         } else {
