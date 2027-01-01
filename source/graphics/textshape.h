@@ -10,7 +10,7 @@
 #define PLUTOBOOK_TEXTSHAPE_H
 
 #include "pointer.h"
-#include "heapstring.h"
+#include "heap.h"
 #include "ustring.h"
 #include "plutogfx.h"
 

@@ -9,7 +9,7 @@
 #ifndef PLUTOBOOK_BOXLAYER_H
 #define PLUTOBOOK_BOXLAYER_H
 
-#include "heapstring.h"
+#include "heap.h"
 #include "geometry.h"
 
 #include <memory>

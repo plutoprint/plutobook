@@ -7,6 +7,7 @@
  */
 
 #include "globalstring.h"
+#include "heap.h"
 #include "stringutils.h"
 
 #include <mutex>

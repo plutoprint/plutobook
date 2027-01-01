@@ -10,6 +10,7 @@
 #define PLUTOBOOK_CSSSTYLESHEET_H
 
 #include "pointer.h"
+#include "heap.h"
 #include "globalstring.h"
 #include "url.h"
 
