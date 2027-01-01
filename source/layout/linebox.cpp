@@ -143,6 +143,7 @@ private:
     float m_fontSize = 0.f;
     float m_ascent = 0.f;
     float m_thickness = 0.f;
+    float m_underlineOffset = 0.f;
     TextDecorationLine m_decorations;
     TextDecorationStyle m_style = TextDecorationStyle::Solid;
     Color m_color;
@@ -156,6 +157,8 @@ TextDecorationPainter::TextDecorationPainter(const BoxStyle* style)
     m_fontSize = style->fontSize();
     m_ascent = style->fontAscent();
     m_thickness = std::ceil(m_fontSize / 16.f);
+    if(auto offset = style->textUnderlineOffset(); !offset.isAuto())
+        m_underlineOffset = offset.calc(m_fontSize);
     m_style = style->textDecorationStyle();
     m_color = style->textDecorationColor();
 }
@@ -165,7 +168,7 @@ void TextDecorationPainter::paintBackgroundDecorations(GraphicsContext& context,
     auto wavyOffset = m_style == TextDecorationStyle::Wavy ? 1.f : 0.f;
     if(m_decorations.contains(TextDecorationLine::Underline)) {
         auto gap = std::max(1.f, std::ceil(m_fontSize / 16.f / 2.f));
-        paintDecoration(context, Rect(offset.x, offset.y + m_ascent + gap + wavyOffset, width, m_thickness));
+        paintDecoration(context, Rect(offset.x, offset.y + m_ascent + gap + m_underlineOffset + wavyOffset, width, m_thickness));
     }
 
     if(m_decorations.contains(TextDecorationLine::Overline)) {

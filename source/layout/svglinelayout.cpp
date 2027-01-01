@@ -692,7 +692,10 @@ static void paintTextFragment(const SVGRenderState& state, const SVGTextFragment
 
         auto decorations = style->textDecorationLine();
         if(decorations.contains(TextDecorationLine::Underline)) {
-            paintDecoration(origin.y + 1.5f * thickness);
+            auto underlineY = origin.y + 1.5f * thickness;
+            if(auto offset = style->textUnderlineOffset(); !offset.isAuto())
+                underlineY += offset.calc(style->fontSize());
+            paintDecoration(underlineY);
         }
 
         auto ascent = style->fontAscent();

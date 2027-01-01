@@ -3970,6 +3970,7 @@ RefPtr<CSSValue> CSSParser::consumeLonghand(CSSTokenStream& input, CSSPropertyID
     case CSSPropertyID::MarginInlineStart:
     case CSSPropertyID::MarginBlockEnd:
     case CSSPropertyID::MarginBlockStart:
+    case CSSPropertyID::TextUnderlineOffset:
         return consumeLengthOrPercentOrAuto(input, true, false);
     case CSSPropertyID::Width:
     case CSSPropertyID::Height:
