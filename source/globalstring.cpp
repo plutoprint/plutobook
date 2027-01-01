@@ -28,7 +28,7 @@ private:
 };
 
 GlobalStringTable::GlobalStringTable()
-    : m_heap(1024 * 24)
+    : m_heap(1024 * 8)
 {
 }
 

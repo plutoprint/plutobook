@@ -1312,7 +1312,7 @@ void CSSStyleSheet::addMediaRule(CSSMediaRule& rule)
 static const CSSRuleList& userAgentRules()
 {
     static CSSRuleList rules = []() {
-        static Heap heap(1024 * 96);
+        static Heap heap(1024 * 16);
         CSSParserContext context(CSSStyleOrigin::UserAgent);
         CSSParser parser(context, &heap);
         return parser.parseSheet(kUserAgentStyle);

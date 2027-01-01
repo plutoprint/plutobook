@@ -1282,7 +1282,7 @@ CSSCounterStyleMap::CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, con
 const CSSCounterStyleMap* userAgentCounterStyleMap()
 {
     static std::unique_ptr<CSSCounterStyleMap> counterStyleMap = []() {
-        static Heap heap(1024 * 96);
+        static Heap heap(1024 * 64);
         CSSParserContext context(CSSStyleOrigin::UserAgent);
         CSSParser parser(context, &heap);
         CSSRuleList rules(parser.parseSheet(kUserAgentCounterStyle));
