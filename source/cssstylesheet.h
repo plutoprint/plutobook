@@ -111,6 +111,8 @@ private:
 
     void addUserAgentRules();
 
+    friend class Document;
+
     Document* m_document;
     uint32_t m_ruleCount{0};
     uint32_t m_importDepth{0};
@@ -124,11 +126,9 @@ private:
     CSSRuleDataList m_universalRules;
     CSSPageRuleDataList m_pageRules;
     CSSFontFaceMap m_fontFaces;
-    CSSRuleList m_counterStyleRules;
+    CSSRuleList m_counterRules;
 
-    std::unique_ptr<CSSCounterStyleScope> m_counterStyleScope;
-
-    friend class Document;
+    std::unique_ptr<CSSCounterStyleScope> m_counterStyles;
 };
 
 } // namespace plutobook

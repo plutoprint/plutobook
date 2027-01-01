@@ -892,14 +892,14 @@ RefPtr<FontData> CSSStyleSheet::getFontData(const GlobalString& family, const Fo
 
 const CSSCounterStyle& CSSStyleSheet::getCounterStyle(const GlobalString& name)
 {
-    auto scope = userAgentCounterStyles();
-    if(m_counterStyleScope == nullptr && !m_counterStyleRules.empty())
-        m_counterStyleScope = CSSCounterStyleScope::create(m_document->heap(), scope, std::move(m_counterStyleRules));
-    if(m_counterStyleScope) {
-        scope = m_counterStyleScope.get();
+    const auto* scope = userAgentCounterStyles();
+    if(m_counterStyles == nullptr && !m_counterRules.empty())
+        m_counterStyles = CSSCounterStyleScope::create(m_document->heap(), scope, std::move(m_counterRules));
+    if(m_counterStyles) {
+        scope = m_counterStyles.get();
     }
 
-    if(auto counterStyle = scope->findCounterStyle(name))
+    if(auto counterStyle = scope->findStyle(name))
         return *counterStyle;
     return CSSCounterStyle::defaultStyle();
 }
@@ -1298,8 +1298,8 @@ void CSSStyleSheet::addFontFaceRule(CSSFontFaceRule& rule)
 
 void CSSStyleSheet::addCounterStyleRule(CSSCounterStyleRule& rule)
 {
-    assert(m_counterStyleScope == nullptr);
-    m_counterStyleRules.push_back(rule);
+    assert(m_counterStyles == nullptr);
+    m_counterRules.push_back(rule);
 }
 
 void CSSStyleSheet::addMediaRule(CSSMediaRule& rule)

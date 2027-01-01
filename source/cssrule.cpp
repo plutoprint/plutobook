@@ -1135,7 +1135,7 @@ void CSSCounterStyle::extend(const CSSCounterStyle& extended)
 
 CSSCounterStyle& CSSCounterStyle::defaultStyle()
 {
-    static auto* defaultStyle = userAgentCounterStyles()->findCounterStyle(decimalGlo);
+    static auto* defaultStyle = userAgentCounterStyles()->findStyle(decimalGlo);
     assert(defaultStyle && !defaultStyle->fallbackStyle());
     return *defaultStyle;
 }
@@ -1201,14 +1201,14 @@ std::unique_ptr<CSSCounterStyleScope> CSSCounterStyleScope::create(Heap* heap, c
     return heap->createUnique<CSSCounterStyleScope>(parent, std::move(styles));
 }
 
-CSSCounterStyle* CSSCounterStyleScope::findCounterStyle(const GlobalString& name) const
+CSSCounterStyle* CSSCounterStyleScope::findStyle(const GlobalString& name) const
 {
     auto it = m_styles.find(name);
     if(it != m_styles.end())
         return it->second.get();
     if(m_parent == nullptr)
         return nullptr;
-    return m_parent->findCounterStyle(name);
+    return m_parent->findStyle(name);
 }
 
 CSSCounterStyleScope::CSSCounterStyleScope(const CSSCounterStyleScope* parent, CSSCounterStyleMap styles)
@@ -1223,7 +1223,7 @@ CSSCounterStyleScope::CSSCounterStyleScope(const CSSCounterStyleScope* parent, C
             do {
                 extendsStyles.push_back(currentStyle);
                 unresolvedStyles.insert(currentStyle);
-                currentStyle = findCounterStyle(currentStyle->extendsName());
+                currentStyle = findStyle(currentStyle->extendsName());
             } while(currentStyle && currentStyle->system() == CSSValueID::Extends && !unresolvedStyles.contains(currentStyle));
 
             extendsStyles.push_back(currentStyle);
@@ -1248,7 +1248,7 @@ CSSCounterStyleScope::CSSCounterStyleScope(const CSSCounterStyleScope* parent, C
             }
         }
 
-        style->setFallbackStyle(findCounterStyle(style->fallbackName()));
+        style->setFallbackStyle(findStyle(style->fallbackName()));
     }
 
     for(const auto& [name, style] : m_styles) {

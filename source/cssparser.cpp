@@ -415,7 +415,7 @@ static std::optional<GlobalString> consumeCounterStyleNameIdent(CSSTokenStream& 
     auto predefinedName = name.foldCase();
     if(isPredefinedSymbolMarkerName(predefinedName))
         return predefinedName;
-    if(userAgentCounterStyles()->findCounterStyle(predefinedName))
+    if(userAgentCounterStyles()->findStyle(predefinedName))
         return predefinedName;
     return name;
 }

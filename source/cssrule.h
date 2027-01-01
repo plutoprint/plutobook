@@ -569,7 +569,7 @@ class CSSCounterStyleScope : public HeapMember {
 public:
     static std::unique_ptr<CSSCounterStyleScope> create(Heap* heap, const CSSCounterStyleScope* parent, CSSRuleList rules);
 
-    CSSCounterStyle* findCounterStyle(const GlobalString& name) const;
+    CSSCounterStyle* findStyle(const GlobalString& name) const;
 
 private:
     CSSCounterStyleScope(const CSSCounterStyleScope* parent, CSSCounterStyleMap styles);
