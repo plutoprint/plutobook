@@ -113,6 +113,7 @@ private:
     TextShapeView m_shape;
     float m_shapeWidth;
     float m_expansion;
+    friend class Heap;
 };
 
 template<>
@@ -136,6 +137,7 @@ public:
 
 private:
     ReplacedLineBox(BoxFrame* box);
+    friend class Heap;
 };
 
 template<>
@@ -217,6 +219,7 @@ protected:
     float m_overflowBottom{0};
     float m_overflowLeft{0};
     float m_overflowRight{0};
+    friend class Heap;
 };
 
 template<>
@@ -251,6 +254,7 @@ private:
     float m_lineBottom{0};
     float m_lineBoxTop{0};
     float m_lineBoxBottom{0};
+    friend class Heap;
 };
 
 template<>

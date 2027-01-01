@@ -403,6 +403,7 @@ private:
     LineItemsData m_data;
     uint32_t m_orphans;
     uint32_t m_widows;
+    friend class Heap;
 };
 
 } // namespace plutobook

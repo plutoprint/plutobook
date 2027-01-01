@@ -112,7 +112,7 @@ LineBox::LineBox(Box* box, float width)
 
 std::unique_ptr<TextLineBox> TextLineBox::create(TextBox* box, const TextShapeView& shape, float width, float expansion)
 {
-    return std::unique_ptr<TextLineBox>(new (box->heap()) TextLineBox(box, shape, width, expansion));
+    return box->heap()->createUnique<TextLineBox>(box, shape, width, expansion);
 }
 
 float TextLineBox::lineHeight() const
@@ -273,7 +273,7 @@ TextLineBox::TextLineBox(TextBox* box, const TextShapeView& shape, float width, 
 
 std::unique_ptr<ReplacedLineBox> ReplacedLineBox::create(BoxFrame* box)
 {
-    return std::unique_ptr<ReplacedLineBox>(new (box->heap()) ReplacedLineBox(box));
+    return box->heap()->createUnique<ReplacedLineBox>(box);
 }
 
 float ReplacedLineBox::lineHeight() const
@@ -317,7 +317,7 @@ ReplacedLineBox::ReplacedLineBox(BoxFrame* box)
 
 std::unique_ptr<FlowLineBox> FlowLineBox::create(BoxModel* box)
 {
-    return std::unique_ptr<FlowLineBox>(new (box->heap()) FlowLineBox(box));
+    return box->heap()->createUnique<FlowLineBox>(box);
 }
 
 float FlowLineBox::lineHeight() const
@@ -706,7 +706,7 @@ FlowLineBox::FlowLineBox(BoxModel* box)
 
 std::unique_ptr<RootLineBox> RootLineBox::create(BlockFlowBox* box)
 {
-    return std::unique_ptr<RootLineBox>(new (box->heap()) RootLineBox(box));
+    return box->heap()->createUnique<RootLineBox>(box);
 }
 
 BlockFlowBox* RootLineBox::box() const

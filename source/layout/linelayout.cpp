@@ -1694,7 +1694,7 @@ void LineBuilder::handleReplaced(const LineItemRun& run)
 
 std::unique_ptr<LineLayout> LineLayout::create(BlockFlowBox* block)
 {
-    return std::unique_ptr<LineLayout>(new (block->heap()) LineLayout(block));
+    return block->heap()->createUnique<LineLayout>(block);
 }
 
 void LineLayout::updateWidth()
