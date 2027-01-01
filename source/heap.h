@@ -10,11 +10,23 @@
 #define PLUTOBOOK_HEAP_H
 
 #include "heapstring.h"
+#include "refptr.h"
 
 #include <memory>
+#include <new>
+#include <utility>
+#include <type_traits>
 #include <cstddef>
 
 namespace plutobook {
+
+class HeapMember;
+
+template<typename T>
+concept IsRefCounted = requires(const T& object) {
+    object.ref();
+    object.deref();
+};
 
 class Heap final {
 public:
@@ -26,10 +38,22 @@ public:
 
     void* allocate(size_t size, size_t alignment = alignof(std::max_align_t));
 
+    template<typename T, typename... Args>
+    T* create(Args&&... args);
+
+    template<typename T, typename... Args>
+    std::unique_ptr<T> createUnique(Args&&... args);
+
+    template<typename T, typename... Args>
+    RefPtr<T> createRef(Args&&... args);
+
     HeapString createString(std::string_view value);
     HeapString concatenateString(std::string_view a, std::string_view b);
 
 private:
+    template<typename T, typename... Args>
+    T* construct(Args&&... args);
+
     void addBlock(size_t size);
 
     struct alignas(std::max_align_t) Block {
@@ -61,6 +85,36 @@ inline void* Heap::allocate(size_t size, size_t alignment)
     m_data = static_cast<char*>(m_data) + size;
     m_available -= size;
     return data;
+}
+
+template<typename T, typename... Args>
+T* Heap::construct(Args&&... args)
+{
+    static_assert(std::is_base_of_v<HeapMember, T>);
+    static_assert(alignof(T) <= alignof(std::max_align_t));
+    auto data = allocate(sizeof(T), alignof(T));
+    return ::new (data) T(std::forward<Args>(args)...);
+}
+
+template<typename T, typename... Args>
+T* Heap::create(Args&&... args)
+{
+    static_assert(!IsRefCounted<T>, "use createRef<T>() for ref counted types");
+    return construct<T>(std::forward<Args>(args)...);
+}
+
+template<typename T, typename... Args>
+std::unique_ptr<T> Heap::createUnique(Args&&... args)
+{
+    static_assert(!IsRefCounted<T>, "use createRef<T>() for ref counted types");
+    return std::unique_ptr<T>(construct<T>(std::forward<Args>(args)...));
+}
+
+template<typename T, typename... Args>
+RefPtr<T> Heap::createRef(Args&&... args)
+{
+    static_assert(IsRefCounted<T>, "use create<T>() for non ref counted types");
+    return adoptPtr(construct<T>(std::forward<Args>(args)...));
 }
 
 inline void Heap::addBlock(size_t size)
