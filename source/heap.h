@@ -30,8 +30,6 @@ public:
     Heap(const Heap&) = delete;
     Heap& operator=(const Heap&) = delete;
 
-    void* allocate(size_t size, size_t alignment = alignof(std::max_align_t));
-
     template<typename T, typename... Args>
     T* create(Args&&... args);
 
@@ -48,6 +46,8 @@ public:
     HeapString concatenateString(std::string_view a, std::string_view b);
 
 private:
+    void* allocate(size_t size, size_t alignment);
+
     template<typename T, typename... Args>
     T* construct(Args&&... args);
 
@@ -161,14 +161,10 @@ public:
     HeapMember(const HeapMember&) = delete;
     HeapMember& operator=(const HeapMember&) = delete;
 
-    static void* operator new(size_t size, Heap* heap) = delete;
-    static void* operator new[](size_t size, Heap* heap) = delete;
+    static void* operator new(size_t) = delete;
+    static void* operator new[](size_t) = delete;
 
-    static void operator delete(void* data, Heap* heap) {}
-    static void operator delete[](void* data, Heap* heap) {}
-
-    static void operator delete(void* data) {}
-    static void operator delete[](void* data) {}
+    static void operator delete(void*) {}
 };
 
 } // namespace plutobook
