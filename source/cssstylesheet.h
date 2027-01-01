@@ -79,7 +79,7 @@ struct FontSelectionDescription;
 enum class PseudoType : uint8_t;
 enum class PageMarginType : uint8_t;
 
-using CSSFontFaceMap = std::map<GlobalString, std::map<FontSelectionDescription, RefPtr<SegmentedFontFace>>>;
+using CSSFontFaceMap = std::map<GlobalString, std::map<FontSelectionDescription, std::unique_ptr<SegmentedFontFace>>>;
 
 class CSSStyleSheet {
 public:

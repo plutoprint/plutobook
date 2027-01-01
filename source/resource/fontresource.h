@@ -233,7 +233,7 @@ using FontFaceSourceList = std::forward_list<FontFaceSource>;
 class FontData;
 class SimpleFontData;
 
-class SimpleFontFace : public RefCounted<SimpleFontFace> {
+class SimpleFontFace : public HeapMember, public RefCounted<SimpleFontFace> {
 public:
     static RefPtr<SimpleFontFace> create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources);
 
@@ -256,36 +256,26 @@ private:
     UnicodeRangeList m_ranges;
     FontFaceSourceList m_sources;
     plutogfx_font_face_t* m_face = nullptr;
+    friend class Heap;
 };
-
-inline RefPtr<SimpleFontFace> SimpleFontFace::create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
-{
-    return adoptPtr(new SimpleFontFace(document, std::move(features), std::move(variations), std::move(ranges), std::move(sources)));
-}
 
 using SimpleFontFaceList = std::forward_list<RefPtr<SimpleFontFace>>;
 
 class SegmentedFontData;
 
-class SegmentedFontFace : public RefCounted<SegmentedFontFace> {
+class SegmentedFontFace : public HeapMember {
 public:
-    static RefPtr<SegmentedFontFace> create(const FontSelectionDescription& description);
+    SegmentedFontFace(const FontSelectionDescription& description) : m_description(description) {}
 
     const FontSelectionDescription& description() const { return m_description; }
     RefPtr<FontData> getFontData(const FontDataDescription& description);
     void add(RefPtr<SimpleFontFace> face) { m_faces.push_front(std::move(face)); }
 
 private:
-    SegmentedFontFace(const FontSelectionDescription& description) : m_description(description) {}
     std::map<FontDataDescription, RefPtr<SegmentedFontData>> m_table;
     FontSelectionDescription m_description;
     SimpleFontFaceList m_faces;
 };
-
-inline RefPtr<SegmentedFontFace> SegmentedFontFace::create(const FontSelectionDescription& description)
-{
-    return adoptPtr(new SegmentedFontFace(description));
-}
 
 enum class EmojiPolicy : uint8_t {
     NoPreference,
@@ -405,9 +395,9 @@ FontDataCache* fontDataCache();
 
 class LocaleData;
 
-class Font : public HeapMember, public RefCounted<Font> {
+class Font : public HeapMember {
 public:
-    static RefPtr<Font> create(Document* document, const FontDescription& description);
+    static std::unique_ptr<Font> create(Document* document, const FontDescription& description);
 
     Heap* heap() const;
     Document* document() const { return m_document; }

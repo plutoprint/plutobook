@@ -247,6 +247,11 @@ bool SimpleFontFace::contains(uint32_t codepoint) const
     return false;
 }
 
+RefPtr<SimpleFontFace> SimpleFontFace::create(Document* document, FontFeatureList features, FontVariationList variations, UnicodeRangeList ranges, FontFaceSourceList sources)
+{
+    return document->heap()->createRef<SimpleFontFace>(document, std::move(features), std::move(variations), std::move(ranges), std::move(sources));
+}
+
 RefPtr<FontData> SegmentedFontFace::getFontData(const FontDataDescription& description)
 {
     auto [entry, inserted] = m_table.try_emplace(description);
@@ -478,9 +483,9 @@ FontDataCache* fontDataCache()
     return &fontCache;
 }
 
-RefPtr<Font> Font::create(Document* document, const FontDescription& description)
+std::unique_ptr<Font> Font::create(Document* document, const FontDescription& description)
 {
-    return document->heap()->createRef<Font>(document, description);
+    return document->heap()->createUnique<Font>(document, description);
 }
 
 Heap* Font::heap() const

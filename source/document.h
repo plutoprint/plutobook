@@ -321,7 +321,7 @@ struct FontDataDescription;
 using DocumentElementMap = std::multimap<HeapString, Element*, std::less<>>;
 using DocumentLocaleMap = std::map<GlobalString, std::unique_ptr<LocaleData>>;
 using DocumentResourceMap = std::map<HeapString, RefPtr<Resource>, std::less<>>;
-using DocumentFontMap = std::map<FontDescription, RefPtr<Font>>;
+using DocumentFontMap = std::map<FontDescription, std::unique_ptr<Font>>;
 using DocumentRunningStyleMap = std::map<GlobalString, RefPtr<BoxStyle>>;
 
 struct Bookmark {
@@ -420,7 +420,7 @@ public:
     const LocaleData* getLocaleData(const GlobalString& lang);
 
     RefPtr<FontData> getFontData(const GlobalString& family, const FontDataDescription& description);
-    RefPtr<Font> createFont(const FontDescription& description);
+    const Font* getFont(const FontDescription& description);
 
     RefPtr<TextResource> fetchTextResource(const Url& url);
     RefPtr<ImageResource> fetchImageResource(const Url& url);

@@ -880,13 +880,14 @@ RefPtr<FontData> CSSStyleSheet::getFontData(const GlobalString& family, const Fo
         algorithm.addCandidate(item.first);
     }
 
-    RefPtr<SegmentedFontFace> face;
+    SegmentedFontFace* face = nullptr;
     for(const auto& item : it->second) {
         if(face == nullptr || algorithm.isCandidateBetter(item.first, face->description())) {
-            face = item.second;
+            face = item.second.get();
         }
     }
 
+    assert(face != nullptr);
     return face->getFontData(description);
 }
 
@@ -1291,7 +1292,7 @@ void CSSStyleSheet::addFontFaceRule(CSSFontFaceRule& rule)
         const auto description = builder.description();
         auto& fontFace = m_fontFaces[family][description];
         if(fontFace == nullptr)
-            fontFace = SegmentedFontFace::create(description);
+            fontFace = m_document->heap()->createUnique<SegmentedFontFace>(description);
         fontFace->add(std::move(face));
     }
 }

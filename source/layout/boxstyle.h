@@ -666,7 +666,7 @@ public:
     PseudoType pseudoType() const { return m_pseudoType; }
     const CSSPropertyMap& properties() const { return m_properties; }
     const CSSCustomPropertyMap* customProperties() const { return m_customProperties.get(); }
-    Font* font() const { return m_font.get(); }
+    const Font* font() const { return m_font; }
 
     const FontDescription& fontDescription() const;
     void setFontDescription(const FontDescription& description);
@@ -1040,7 +1040,7 @@ private:
     const BoxStyle* m_parentStyle;
     CSSPropertyMap m_properties;
     std::unique_ptr<CSSCustomPropertyMap> m_customProperties;
-    RefPtr<Font> m_font;
+    const Font* m_font{nullptr};
 
     Display m_display : 5;
     Display m_originalDisplay : 5;

@@ -1113,12 +1113,12 @@ RefPtr<FontData> Document::getFontData(const GlobalString& family, const FontDat
     return m_styleSheet.getFontData(family, description);
 }
 
-RefPtr<Font> Document::createFont(const FontDescription& description)
+const Font* Document::getFont(const FontDescription& description)
 {
     auto& font = m_fontCache[description];
     if(font == nullptr)
         font = Font::create(this, description);
-    return font;
+    return font.get();
 }
 
 RefPtr<TextResource> Document::fetchTextResource(const Url& url)
