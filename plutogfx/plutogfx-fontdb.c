@@ -81,7 +81,7 @@ struct _plutogfx_fontdb {
     char* generics[GENERIC_COUNT];
 };
 
-static const char* const default_generics[GENERIC_COUNT][6] = {
+static const char* default_generics[GENERIC_COUNT][6] = {
     { NULL },
     { "DejaVu Sans", "Noto Sans", "Liberation Sans", "Arial", "Helvetica", NULL },
     { "DejaVu Serif", "Noto Serif", "Liberation Serif", "Times New Roman", "Times", NULL },
@@ -91,7 +91,7 @@ static const char* const default_generics[GENERIC_COUNT][6] = {
     { "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Twemoji", NULL }
 };
 
-static const char* const metric_equivalents[][7] = {
+static const char* metric_equivalents[][7] = {
     {
         "Arial", "Helvetica", "Liberation Sans",
         "Arimo", "Albany AMT", "Albany", NULL
@@ -109,7 +109,7 @@ static const char* const metric_equivalents[][7] = {
     { "Symbol", "Symbol Neu", NULL }
 };
 
-static const char* const cjk_families[][7] = {
+static const char* cjk_families[][7] = {
     { NULL },
     {
         "Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans",
@@ -538,7 +538,7 @@ bool plutogfx_fontdb_has_family(plutogfx_fontdb_t* db, const char* family)
     return db_has_family(db, family);
 }
 
-static const char* first_installed(const plutogfx_fontdb_t* db, const char* const* families)
+static const char* first_installed(const plutogfx_fontdb_t* db, const char** families)
 {
     for(int i = 0; families[i]; i++) {
         if(db_has_family(db, families[i])) {
@@ -549,7 +549,7 @@ static const char* first_installed(const plutogfx_fontdb_t* db, const char* cons
     return NULL;
 }
 
-static bool in_list(const char* const* families, const char* family)
+static bool in_list(const char** families, const char* family)
 {
     for(int i = 0; families[i]; i++) {
         if(equals_ignoring_case(families[i], family)) {
@@ -905,7 +905,7 @@ static fontdb_face_t* match_language(plutogfx_fontdb_t* db, const plutogfx_uint3
     cjk_id_t id = parse_cjk_language(language);
     if(id == CJK_UNKNOWN || !cjk_writes(id, unicodes->data[0]))
         return NULL;
-    const char* const* families = cjk_families[id];
+    const char** families = cjk_families[id];
     for(int i = 0; families[i]; i++) {
         fontdb_face_t* face = closest_covering(db, families[i], unicodes, presentation, request);
         if(face) {
