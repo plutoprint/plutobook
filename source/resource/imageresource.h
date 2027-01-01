@@ -33,6 +33,7 @@ public:
 private:
     ImageResource(RefPtr<Image> image) : m_image(std::move(image)) {}
     RefPtr<Image> m_image;
+    friend class Heap;
 };
 
 template<>
@@ -82,6 +83,7 @@ public:
 private:
     BitmapImage(plutogfx_image_t* image);
     plutogfx_image_t* m_image;
+    friend class Heap;
 };
 
 template<>
@@ -116,6 +118,7 @@ private:
     plutogfx_picture_t* picture();
     std::unique_ptr<SVGDocument> m_document;
     SizeAndPictureList m_pictures;
+    friend class Heap;
 };
 
 template<>

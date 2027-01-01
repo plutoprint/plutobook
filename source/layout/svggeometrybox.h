@@ -53,6 +53,7 @@ private:
     const SVGResourceMarkerBox* m_start;
     const SVGResourceMarkerBox* m_mid;
     const SVGResourceMarkerBox* m_end;
+    friend class Heap;
 };
 
 class SVGGeometryBox : public SVGBoxModel {

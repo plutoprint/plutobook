@@ -1106,6 +1106,7 @@ private:
 
     Color m_color{Color::Black};
     LineHeight m_lineHeight;
+    friend class Heap;
 };
 
 inline bool BoxStyle::isRowFlexDirection() const

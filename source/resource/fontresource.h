@@ -38,6 +38,7 @@ public:
 private:
     FontResource(plutogfx_font_face_t* face) : m_face(face) {}
     plutogfx_font_face_t* m_face;
+    friend class Heap;
 };
 
 template<>
@@ -433,6 +434,7 @@ private:
     mutable FontDataList m_fonts;
     const SimpleFontData* m_primaryFont{nullptr};
     mutable const LocaleData* m_locale{nullptr};
+    friend class Heap;
 };
 
 } // namespace plutobook

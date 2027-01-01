@@ -24,7 +24,7 @@ RefPtr<ImageResource> ImageResource::create(Document* document, const Url& url)
     if(!resource.isNull()) {
         if(auto image = decode(document->book(), resource.content(), resource.contentLength(),
             resource.mimeType(), resource.textEncoding(), url.withoutFragment())) {
-            return adoptPtr(new (document->heap()) ImageResource(std::move(image)));
+            return document->heap()->createRef<ImageResource>(std::move(image));
         }
     }
 
@@ -60,7 +60,7 @@ RefPtr<BitmapImage> BitmapImage::create(Book* book, const char* data, size_t siz
         return nullptr;
     }
 
-    return adoptPtr(new (book->heap()) BitmapImage(image));
+    return book->heap()->createRef<BitmapImage>(image);
 }
 
 void Image::drawTiled(GraphicsContext& context, const Rect& destRect, const Rect& tileRect)
@@ -205,7 +205,7 @@ RefPtr<SVGImage> SVGImage::create(Book* book, std::string_view content, std::str
         return nullptr;
     }
 
-    return adoptPtr(new (book->heap()) SVGImage(std::move(document)));
+    return book->heap()->createRef<SVGImage>(std::move(document));
 }
 
 void SVGImage::draw(GraphicsContext& context, const Rect& dstRect, const Rect& srcRect)

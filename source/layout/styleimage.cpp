@@ -176,7 +176,7 @@ static void clipGradientStops(std::vector<plutogfx_gradient_stop_t>& stops)
 
 RefPtr<StyleGradientImage> StyleGradientImage::create(const BoxStyle* style, const CSSGradientValue& value)
 {
-    return adoptPtr(new (style->heap()) StyleGradientImage(style, value));
+    return style->heap()->createRef<StyleGradientImage>(style, value);
 }
 
 StyleGradientImage::~StyleGradientImage() = default;

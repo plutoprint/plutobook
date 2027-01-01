@@ -141,6 +141,7 @@ public:
 private:
     FixedTableLayoutAlgorithm(TableBox* table);
     FixedTableColumnWidthList m_columnWidths;
+    friend class Heap;
 };
 
 struct AutoTableColumnWidth {
@@ -170,6 +171,7 @@ private:
     AutoTableLayoutAlgorithm(TableBox* table);
     AutoTableColumnWidthList m_columnWidths;
     TableCellBoxList m_spanningCells;
+    friend class Heap;
 };
 
 class TableRowBox;
@@ -473,6 +475,7 @@ private:
     TableCollapsedBorderEdge m_bottomEdge;
     TableCollapsedBorderEdge m_leftEdge;
     TableCollapsedBorderEdge m_rightEdge;
+    friend class Heap;
 };
 
 class TableCellBox final : public BlockFlowBox {

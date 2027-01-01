@@ -42,6 +42,7 @@ private:
     RefPtr<const BoxStyle> m_style;
     RefPtr<const CSSGradientValue> m_value;
     Size m_size;
+    friend class Heap;
 };
 
 } // namespace plutobook

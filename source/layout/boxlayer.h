@@ -70,6 +70,7 @@ private:
     Transform m_transform;
     Rect m_borderRect;
     Rect m_overflowRect;
+    friend class Heap;
 };
 
 } // namespace plutobook

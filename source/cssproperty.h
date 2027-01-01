@@ -653,6 +653,7 @@ public:
 private:
     CSSInitialValue() = default;
     friend class CSSValuePool;
+    friend class Heap;
 };
 
 template<>
@@ -669,6 +670,7 @@ public:
 private:
     CSSInheritValue() = default;
     friend class CSSValuePool;
+    friend class Heap;
 };
 
 template<>
@@ -685,6 +687,7 @@ public:
 private:
     CSSUnsetValue() = default;
     friend class CSSValuePool;
+    friend class Heap;
 };
 
 template<>
@@ -703,6 +706,7 @@ private:
     CSSIdentValue(CSSValueID value) : m_value(value) {}
     CSSValueID m_value;
     friend class CSSValuePool;
+    friend class Heap;
 };
 
 template<>

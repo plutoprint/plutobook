@@ -33,7 +33,7 @@ std::unique_ptr<SVGMarker> SVGMarker::create(const SVGGeometryBox* box)
     auto end = element->getMarker(style->markerEnd());
     if(start == nullptr && mid == nullptr && end == nullptr)
         return nullptr;
-    return std::unique_ptr<SVGMarker>(new (box->heap()) SVGMarker(start, mid, end));
+    return box->heap()->createUnique<SVGMarker>(start, mid, end);
 }
 
 void SVGMarker::updatePositions(const Path& path)

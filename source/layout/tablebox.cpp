@@ -623,7 +623,7 @@ std::unique_ptr<TableLayoutAlgorithm> TableLayoutAlgorithm::create(TableBox* tab
 
 std::unique_ptr<FixedTableLayoutAlgorithm> FixedTableLayoutAlgorithm::create(TableBox* table)
 {
-    return std::unique_ptr<FixedTableLayoutAlgorithm>(new (table->heap()) FixedTableLayoutAlgorithm(table));
+    return table->heap()->createUnique<FixedTableLayoutAlgorithm>(table);
 }
 
 constexpr auto kMaxTableWidth = 1000000.f;
@@ -759,7 +759,7 @@ FixedTableLayoutAlgorithm::FixedTableLayoutAlgorithm(TableBox* table)
 
 std::unique_ptr<AutoTableLayoutAlgorithm> AutoTableLayoutAlgorithm::create(TableBox* table)
 {
-    return std::unique_ptr<AutoTableLayoutAlgorithm>(new (table->heap()) AutoTableLayoutAlgorithm(table));
+    return table->heap()->createUnique<AutoTableLayoutAlgorithm>(table);
 }
 
 static std::vector<float> distributeWidthToColumns(float availableWidth, std::span<AutoTableColumnWidth> columns, bool constrained)
@@ -1902,7 +1902,7 @@ bool TableCollapsedBorderEdge::isLessThan(const TableCollapsedBorderEdge& edge) 
 
 std::unique_ptr<TableCollapsedBorderEdges> TableCollapsedBorderEdges::create(const TableCellBox* cellBox)
 {
-    return std::unique_ptr<TableCollapsedBorderEdges>(new (cellBox->heap()) TableCollapsedBorderEdges(cellBox));
+    return cellBox->heap()->createUnique<TableCollapsedBorderEdges>(cellBox);
 }
 
 TableCollapsedBorderEdge TableCollapsedBorderEdges::chooseEdge(const TableCollapsedBorderEdge& a, const TableCollapsedBorderEdge& b)

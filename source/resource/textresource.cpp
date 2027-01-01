@@ -18,7 +18,7 @@ RefPtr<TextResource> TextResource::create(Document* document, const Url& url)
 {
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(!resource.isNull()) {
-        return adoptPtr(new (document->heap()) TextResource(decode(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding())));
+        return document->heap()->createRef<TextResource>(decode(resource.content(), resource.contentLength(), resource.mimeType(), resource.textEncoding()));
     }
 
     plutobook_set_error_message("Unable to load resource '%s': %s", ellipsize(url.value()).data(), plutobook_get_error_message());

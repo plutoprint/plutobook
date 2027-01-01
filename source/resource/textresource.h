@@ -28,6 +28,7 @@ public:
 private:
     TextResource(std::string_view text) : m_text(text) {}
     std::string m_text;
+    friend class Heap;
 };
 
 template<>

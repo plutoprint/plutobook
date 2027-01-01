@@ -24,14 +24,9 @@
 namespace plutobook {
 
 TextShapeRunGlyphDataList::TextShapeRunGlyphDataList(Heap* heap, size_t size)
-    : m_data(new (heap) TextShapeRunGlyphData[size])
+    : m_data(heap->createArray<TextShapeRunGlyphData>(size))
     , m_size(size)
 {
-}
-
-std::unique_ptr<TextShapeRun> TextShapeRun::create(Heap* heap, const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs)
-{
-    return std::unique_ptr<TextShapeRun>(new (heap) TextShapeRun(fontData, offset, length, width, std::move(glyphs)));
 }
 
 TextShapeRun::TextShapeRun(const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs)
@@ -568,7 +563,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
                 runWidth += glyphData.advance;
             }
 
-            auto run = TextShapeRun::create(heap, fontData, runOffset, runLength, runWidth, std::move(glyphs));
+            auto run = heap->createUnique<TextShapeRun>(fontData, runOffset, runLength, runWidth, std::move(glyphs));
             totalWidth += runWidth;
             runOffset += runLength;
             itemLength -= runLength;
@@ -578,7 +573,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
 
     if(direction == Direction::Rtl)
         std::reverse(textRuns.begin(), textRuns.end());
-    return adoptPtr(new (heap) TextShape(text, direction, totalWidth, std::move(textRuns)));
+    return heap->createRef<TextShape>(text, direction, totalWidth, std::move(textRuns));
 }
 
 RefPtr<TextShape> TextShape::createForTabs(const UString& text, Direction direction, const BoxStyle* style)
@@ -607,7 +602,7 @@ RefPtr<TextShape> TextShape::createForTabs(const UString& text, Direction direct
                 glyphData.advance = tabWidth;
             }
 
-            auto run = TextShapeRun::create(heap, fontData, startIndex, numGlyphs, numGlyphs * tabWidth, std::move(glyphs));
+            auto run = heap->createUnique<TextShapeRun>(fontData, startIndex, numGlyphs, numGlyphs * tabWidth, std::move(glyphs));
             totalWidth += run->width();
             startIndex += numGlyphs;
             totalLength -= numGlyphs;
@@ -617,7 +612,7 @@ RefPtr<TextShape> TextShape::createForTabs(const UString& text, Direction direct
 
     if(direction == Direction::Rtl)
         std::reverse(runs.begin(), runs.end());
-    return adoptPtr(new (heap) TextShape(text, direction, totalWidth, std::move(runs)));
+    return heap->createRef<TextShape>(text, direction, totalWidth, std::move(runs));
 }
 
 TextShapeView TextShape::subShape(uint32_t startOffset, uint32_t endOffset) const

@@ -27,7 +27,7 @@ std::unique_ptr<BoxLayer> BoxLayer::create(BoxModel* box)
         }
     }
 
-    return std::unique_ptr<BoxLayer>(new (box->heap()) BoxLayer(box, parent));
+    return box->heap()->createUnique<BoxLayer>(box, parent);
 }
 
 BoxLayer* BoxLayer::containingLayer() const

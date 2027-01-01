@@ -33,7 +33,7 @@ float Length::evaluateCalc(float available) const
 
 RefPtr<BoxStyle> BoxStyle::create(Node* node, const BoxStyle* parentStyle, PseudoType pseudoType, Display display)
 {
-    return adoptPtr(new (node->heap()) BoxStyle(node, parentStyle, pseudoType, display));
+    return node->heap()->createRef<BoxStyle>(node, parentStyle, pseudoType, display);
 }
 
 RefPtr<BoxStyle> BoxStyle::create(const BoxStyle* parentStyle, PseudoType pseudoType, Display display)

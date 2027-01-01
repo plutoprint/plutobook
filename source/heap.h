@@ -47,6 +47,9 @@ public:
     template<typename T, typename... Args>
     RefPtr<T> createRef(Args&&... args);
 
+    template<typename T>
+    T* createArray(size_t count);
+
     HeapString createString(std::string_view value);
     HeapString concatenateString(std::string_view a, std::string_view b);
 
@@ -117,6 +120,15 @@ RefPtr<T> Heap::createRef(Args&&... args)
     return adoptPtr(construct<T>(std::forward<Args>(args)...));
 }
 
+template<typename T>
+T* Heap::createArray(size_t count)
+{
+    static_assert(std::is_trivially_destructible_v<T>);
+    auto data = static_cast<T*>(allocate(sizeof(T) * count, alignof(T)));
+    std::uninitialized_default_construct_n(data, count);
+    return data;
+}
+
 inline void Heap::addBlock(size_t size)
 {
     auto blockSize = m_blockSize;
@@ -152,18 +164,17 @@ class HeapMember {
 public:
     HeapMember() = default;
 
-    static void* operator new(size_t size, Heap* heap) { return heap->allocate(size); }
-    static void* operator new[](size_t size, Heap* heap) { return heap->allocate(size); }
+    HeapMember(const HeapMember&) = delete;
+    HeapMember& operator=(const HeapMember&) = delete;
+
+    static void* operator new(size_t size, Heap* heap) = delete;
+    static void* operator new[](size_t size, Heap* heap) = delete;
 
     static void operator delete(void* data, Heap* heap) {}
     static void operator delete[](void* data, Heap* heap) {}
 
     static void operator delete(void* data) {}
     static void operator delete[](void* data) {}
-
-private:
-    HeapMember(const HeapMember&) = delete;
-    HeapMember& operator=(const HeapMember&) = delete;
 };
 
 } // namespace plutobook

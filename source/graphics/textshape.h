@@ -20,7 +20,7 @@
 
 namespace plutobook {
 
-struct TextShapeRunGlyphData : public HeapMember {
+struct TextShapeRunGlyphData {
     uint16_t glyphIndex;
     uint16_t characterIndex;
     float xOffset;
@@ -38,11 +38,11 @@ public:
     const TextShapeRunGlyphData& operator[](size_t index) const { return m_data[index]; }
     size_t size() const { return m_size; }
 
-    const TextShapeRunGlyphData* begin() const { return m_data.get(); }
-    const TextShapeRunGlyphData* end() const { return m_data.get() + m_size; }
+    const TextShapeRunGlyphData* begin() const { return m_data; }
+    const TextShapeRunGlyphData* end() const { return m_data + m_size; }
 
 private:
-    std::unique_ptr<TextShapeRunGlyphData[]> m_data;
+    TextShapeRunGlyphData* m_data;
     size_t m_size;
 };
 
@@ -52,7 +52,7 @@ enum class Direction : uint8_t;
 
 class TextShapeRun : public HeapMember {
 public:
-    static std::unique_ptr<TextShapeRun> create(Heap* heap, const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs);
+    TextShapeRun(const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs);
 
     const SimpleFontData* fontData() const { return m_fontData; }
     uint32_t offset() const { return m_offset; }
@@ -67,7 +67,6 @@ public:
     TextShapeRunGlyphDataRange findGlyphDataRange(uint32_t startOffset, uint32_t endOffset, Direction direction) const;
 
 private:
-    TextShapeRun(const SimpleFontData* fontData, uint32_t offset, uint32_t length, float width, TextShapeRunGlyphDataList glyphs);
     const SimpleFontData* m_fontData;
     uint32_t m_offset;
     uint32_t m_length;
@@ -104,6 +103,7 @@ private:
     Direction m_direction;
     float m_width;
     TextShapeRunList m_runs;
+    friend class Heap;
 };
 
 class GraphicsContext;

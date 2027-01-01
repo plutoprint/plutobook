@@ -1099,15 +1099,15 @@ private:
 
 CSSValuePool::CSSValuePool()
     : m_heap(1024 * 8)
-    , m_initialValue(adoptPtr(new (&m_heap) CSSInitialValue))
-    , m_inheritValue(adoptPtr(new (&m_heap) CSSInheritValue))
-    , m_unsetValue(adoptPtr(new (&m_heap) CSSUnsetValue))
+    , m_initialValue(m_heap.createRef<CSSInitialValue>())
+    , m_inheritValue(m_heap.createRef<CSSInheritValue>())
+    , m_unsetValue(m_heap.createRef<CSSUnsetValue>())
     , m_identValues(kNumCSSValueIDs)
 {
     assert(CSSValueID::Unknown == static_cast<CSSValueID>(0));
     for(int i = 1; i < kNumCSSValueIDs; ++i) {
         const auto id = static_cast<CSSValueID>(i);
-        m_identValues[i] = adoptPtr(new (&m_heap) CSSIdentValue(id));
+        m_identValues[i] = m_heap.createRef<CSSIdentValue>(id);
     }
 }
 

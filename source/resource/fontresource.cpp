@@ -35,7 +35,7 @@ RefPtr<FontResource> FontResource::create(Document* document, const Url& url)
     auto resource = ResourceLoader::loadUrl(url, document->customResourceFetcher());
     if(!resource.isNull()) {
         if(auto face = createFontFace(resource.release())) {
-            return adoptPtr(new (document->heap()) FontResource(face));
+            return document->heap()->createRef<FontResource>(face);
         }
     }
 
@@ -480,7 +480,7 @@ FontDataCache* fontDataCache()
 
 RefPtr<Font> Font::create(Document* document, const FontDescription& description)
 {
-    return adoptPtr(new (document->heap()) Font(document, description));
+    return document->heap()->createRef<Font>(document, description);
 }
 
 Heap* Font::heap() const
