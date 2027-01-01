@@ -41,6 +41,7 @@ typedef enum {
     RANK_NOTO,
     RANK_OTHER,
     RANK_MONOSPACE,
+    RANK_BROAD,
     RANK_COLOR,
     RANK_LAST_RESORT,
     RANK_COUNT
@@ -70,6 +71,7 @@ typedef struct {
     bool serif;
     bool has_ranges;
     bool broken;
+    rank_id_t rank;
     fontdb_range_array_t ranges;
     plutogfx_font_face_t* font_face;
 } fontdb_face_t;
@@ -90,6 +92,10 @@ static const char* default_generics[GENERIC_COUNT][6] = {
     { "Comic Sans MS", "Comic Neue", "URW Chancery L", NULL },
     { "Impact", "Papyrus", NULL },
     { "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Twemoji", NULL }
+};
+
+static const char* broad_families[] = {
+    "FreeSans", "FreeSerif", "FreeMono", "Arial Unicode MS", "Code2000", NULL
 };
 
 static const char* metric_equivalents[][7] = {
@@ -758,6 +764,17 @@ static void collect_text(plutogfx_uint32_array_t* unicodes, const uint16_t* text
     }
 }
 
+static bool face_in_list(const fontdb_face_t* face, const char** families)
+{
+    for(int i = 0; families[i]; i++) {
+        if(face_has_family(face, families[i])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static rank_id_t fallback_rank(const fontdb_face_t* face, const char* sans_serif, const char* serif)
 {
     if(sans_serif && face_has_family(face, sans_serif))
@@ -768,6 +785,8 @@ static rank_id_t fallback_rank(const fontdb_face_t* face, const char* sans_serif
         return RANK_LAST_RESORT;
     if(face->has_color)
         return RANK_COLOR;
+    if(face_in_list(face, broad_families))
+        return RANK_BROAD;
     if(face->monospace)
         return RANK_MONOSPACE;
     if(face_has_family_prefix(face, "Noto "))
@@ -782,20 +801,19 @@ static void update_fallback_order(plutogfx_fontdb_t* db)
     const char* sans_serif = resolve_family(db, "sans-serif");
     const char* serif = resolve_family(db, "serif");
 
-    plutogfx_int_array_t ranks;
-    plutogfx_array_init(&ranks);
-    for(int i = 0; i < db->faces.size; i++)
-        plutogfx_array_push(&ranks, fallback_rank(db->faces.data[i], sans_serif, serif));
+    for(int i = 0; i < db->faces.size; i++) {
+        fontdb_face_t* face = db->faces.data[i];
+        face->rank = fallback_rank(face, sans_serif, serif);
+    }
+
     plutogfx_array_clear(&db->order);
     for(int rank = 0; rank < RANK_COUNT; rank++) {
         for(int i = 0; i < db->faces.size; i++) {
-            if(ranks.data[i] == rank) {
+            if(db->faces.data[i]->rank == rank) {
                 plutogfx_array_push(&db->order, db->faces.data[i]);
             }
         }
     }
-
-    plutogfx_array_destroy(&ranks);
 }
 
 static bool face_presents(const fontdb_face_t* face, plutogfx_glyph_presentation_t presentation)
@@ -883,30 +901,29 @@ static bool face_fits(const fontdb_face_t* face, generic_id_t generic)
     return true;
 }
 
-static fontdb_face_t* first_covering(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
-    generic_id_t generic, plutogfx_glyph_presentation_t presentation)
-{
-    for(int i = 0; i < db->order.size; i++) {
-        fontdb_face_t* face = db->order.data[i];
-        if(face_fits(face, generic) && face_covers(face, unicodes, presentation)) {
-            return face;
-        }
-    }
-
-    return NULL;
-}
-
 static fontdb_face_t* match_fallback(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
     generic_id_t generic, plutogfx_glyph_presentation_t presentation,
     const plutogfx_fontdb_request_t* request)
 {
     update_fallback_order(db);
-    fontdb_face_t* face = first_covering(db, unicodes, generic, presentation);
-    if(face == NULL)
-        face = first_covering(db, unicodes, GENERIC_UNKNOWN, presentation);
-    if(face == NULL)
+    fontdb_face_t* best = NULL;
+    for(int i = 0; i < db->order.size; i++) {
+        fontdb_face_t* face = db->order.data[i];
+        if(best && face->rank != best->rank)
+            break;
+        if(!face_covers(face, unicodes, presentation))
+            continue;
+        if(best == NULL)
+            best = face;
+        if(face_fits(face, generic)) {
+            best = face;
+            break;
+        }
+    }
+
+    if(best == NULL)
         return NULL;
-    return closest_covering(db, face->families[0], unicodes, presentation, request);
+    return closest_covering(db, best->families[0], unicodes, presentation, request);
 }
 
 #define MAX_SUBTAG 8
