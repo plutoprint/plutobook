@@ -855,7 +855,7 @@ void plutobook_clear_error_message(void)
 
 int plutobook_add_font_file(const char* filename)
 {
-    int num_added = plutobook::fontDataCache()->addFontFile(filename);
+    int num_added = plutobook::fontDataCache()->addFile(filename);
     if(num_added == 0)
         plutobook_set_error_message("Unable to add font file '%s'", filename);
     return num_added;
@@ -863,7 +863,7 @@ int plutobook_add_font_file(const char* filename)
 
 int plutobook_add_font_dir(const char* dirname)
 {
-    return plutobook::fontDataCache()->addFontDir(dirname);
+    return plutobook::fontDataCache()->addDir(dirname);
 }
 
 bool plutobook_set_generic_font_family(const char* generic, const char* family)

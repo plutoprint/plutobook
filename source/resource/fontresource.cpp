@@ -401,14 +401,14 @@ bool FontDataCache::isFamilyAvailable(const GlobalString& family)
     return plutogfx_fontdb_has_family(m_fontdb, std::string(family).data());
 }
 
-int FontDataCache::addFontFile(const char* filename)
+int FontDataCache::addFile(const char* filename)
 {
     std::lock_guard guard(m_mutex);
     m_families.clear();
     return plutogfx_fontdb_add_file(m_fontdb, filename);
 }
 
-int FontDataCache::addFontDir(const char* dirname)
+int FontDataCache::addDir(const char* dirname)
 {
     std::lock_guard guard(m_mutex);
     m_families.clear();

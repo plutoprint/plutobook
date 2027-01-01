@@ -383,8 +383,8 @@ public:
 
     bool isFamilyAvailable(const GlobalString& family);
 
-    int addFontFile(const char* filename);
-    int addFontDir(const char* dirname);
+    int addFile(const char* filename);
+    int addDir(const char* dirname);
 
     bool setGenericFamily(const char* generic, const char* family);
 
