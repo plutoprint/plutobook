@@ -779,11 +779,6 @@ bool CSSPageRuleData::match(uint32_t pageIndex, Direction direction) const
     return true;
 }
 
-RefPtr<CSSCounterStyle> CSSCounterStyle::create(Heap* heap, RefPtr<CSSCounterStyleRule> rule)
-{
-    return adoptPtr(new (heap) CSSCounterStyle(std::move(rule)));
-}
-
 template std::string CSSCounterStyle::generateDecimalRepresentation<false>(int);
 template std::string CSSCounterStyle::generateDecimalRepresentation<true>(int);
 
@@ -1140,7 +1135,7 @@ void CSSCounterStyle::extend(const CSSCounterStyle& extended)
 
 CSSCounterStyle& CSSCounterStyle::defaultStyle()
 {
-    static auto* defaultStyle = userAgentCounterStyleMap()->findCounterStyle(decimalGlo);
+    static auto* defaultStyle = userAgentCounterStyles()->findCounterStyle(decimalGlo);
     assert(defaultStyle && !defaultStyle->fallbackStyle());
     return *defaultStyle;
 }
@@ -1195,30 +1190,31 @@ CSSCounterStyle::CSSCounterStyle(RefPtr<CSSCounterStyleRule> rule)
     }
 }
 
-std::unique_ptr<CSSCounterStyleMap> CSSCounterStyleMap::create(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent)
+std::unique_ptr<CSSCounterStyleScope> CSSCounterStyleScope::create(Heap* heap, const CSSCounterStyleScope* parent, CSSRuleList rules)
 {
-    return std::unique_ptr<CSSCounterStyleMap>(new (heap) CSSCounterStyleMap(heap, rules, parent));
+    CSSCounterStyleMap styles;
+    for(const auto& rule : rules) {
+        auto style = heap->createRef<CSSCounterStyle>(to<CSSCounterStyleRule>(*rule));
+        styles[style->name()] = std::move(style);
+    }
+
+    return heap->createUnique<CSSCounterStyleScope>(parent, std::move(styles));
 }
 
-CSSCounterStyle* CSSCounterStyleMap::findCounterStyle(const GlobalString& name) const
+CSSCounterStyle* CSSCounterStyleScope::findCounterStyle(const GlobalString& name) const
 {
-    auto it = m_counterStyles.find(name);
-    if(it != m_counterStyles.end())
+    auto it = m_styles.find(name);
+    if(it != m_styles.end())
         return it->second.get();
     if(m_parent == nullptr)
         return nullptr;
     return m_parent->findCounterStyle(name);
 }
 
-CSSCounterStyleMap::CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent)
-    : m_parent(parent)
+CSSCounterStyleScope::CSSCounterStyleScope(const CSSCounterStyleScope* parent, CSSCounterStyleMap styles)
+    : m_parent(parent), m_styles(std::move(styles))
 {
-    for(const auto& rule : rules) {
-        auto counterStyle = CSSCounterStyle::create(heap, to<CSSCounterStyleRule>(*rule));
-        m_counterStyles[counterStyle->name()] = std::move(counterStyle);
-    }
-
-    for(const auto& [name, style] : m_counterStyles) {
+    for(const auto& [name, style] : m_styles) {
         if(style->system() == CSSValueID::Extends) {
             std::set<CSSCounterStyle*> unresolvedStyles;
             std::vector<CSSCounterStyle*> extendsStyles;
@@ -1255,7 +1251,7 @@ CSSCounterStyleMap::CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, con
         style->setFallbackStyle(findCounterStyle(style->fallbackName()));
     }
 
-    for(const auto& [name, style] : m_counterStyles) {
+    for(const auto& [name, style] : m_styles) {
         auto slow = style.get();
         auto fast = style->fallbackStyle();
         while(fast && fast != slow) {
@@ -1279,17 +1275,17 @@ CSSCounterStyleMap::CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, con
     }
 }
 
-const CSSCounterStyleMap* userAgentCounterStyleMap()
+const CSSCounterStyleScope* userAgentCounterStyles()
 {
-    static std::unique_ptr<CSSCounterStyleMap> counterStyleMap = []() {
+    static std::unique_ptr<CSSCounterStyleScope> counterStyles = []() {
         static Heap heap(1024 * 64);
         CSSParserContext context(CSSStyleOrigin::UserAgent);
         CSSParser parser(context, &heap);
         CSSRuleList rules(parser.parseSheet(kUserAgentCounterStyle));
-        return CSSCounterStyleMap::create(&heap, rules, nullptr);
+        return CSSCounterStyleScope::create(&heap, nullptr, std::move(rules));
     }();
 
-    return counterStyleMap.get();
+    return counterStyles.get();
 }
 
 } // namespace plutobook

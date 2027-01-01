@@ -292,7 +292,7 @@ RefPtr<CSSStyleRule> CSSParser::consumeStyleRule(CSSTokenStream& input)
         return nullptr;
     CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::Style);
-    return CSSStyleRule::create(m_heap, std::move(selectors), std::move(properties));
+    return m_heap->createRef<CSSStyleRule>(std::move(selectors), std::move(properties));
 }
 
 static const CSSToken* consumeUrlToken(CSSTokenStream& input)
@@ -340,7 +340,7 @@ RefPtr<CSSImportRule> CSSParser::consumeImportRule(CSSTokenStream& input)
         return nullptr;
     CSSMediaQueryList queries;
     consumeMediaQueries(input, queries);
-    return CSSImportRule::create(m_heap, m_context.origin(), m_context.completeUrl(token->data()), std::move(queries));
+    return m_heap->createRef<CSSImportRule>(m_context.origin(), m_context.completeUrl(token->data()), std::move(queries));
 }
 
 RefPtr<CSSNamespaceRule> CSSParser::consumeNamespaceRule(CSSTokenStream& input)
@@ -361,7 +361,7 @@ RefPtr<CSSNamespaceRule> CSSParser::consumeNamespaceRule(CSSTokenStream& input)
         m_namespaces.insert_or_assign(prefix, uri);
     }
 
-    return CSSNamespaceRule::create(m_heap, prefix, uri);
+    return m_heap->createRef<CSSNamespaceRule>(prefix, uri);
 }
 
 RefPtr<CSSMediaRule> CSSParser::consumeMediaRule(CSSTokenStream& prelude, CSSTokenStream& block)
@@ -371,7 +371,7 @@ RefPtr<CSSMediaRule> CSSParser::consumeMediaRule(CSSTokenStream& prelude, CSSTok
 
     CSSRuleList rules;
     consumeRuleList(block, rules);
-    return CSSMediaRule::create(m_heap, std::move(queries), std::move(rules));
+    return m_heap->createRef<CSSMediaRule>(std::move(queries), std::move(rules));
 }
 
 RefPtr<CSSFontFaceRule> CSSParser::consumeFontFaceRule(CSSTokenStream& prelude, CSSTokenStream& block)
@@ -380,7 +380,7 @@ RefPtr<CSSFontFaceRule> CSSParser::consumeFontFaceRule(CSSTokenStream& prelude, 
         return nullptr;
     CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::FontFace);
-    return CSSFontFaceRule::create(m_heap, std::move(properties));
+    return m_heap->createRef<CSSFontFaceRule>(std::move(properties));
 }
 
 static bool isPredefinedSymbolMarkerName(const GlobalString& name)
@@ -415,7 +415,7 @@ static std::optional<GlobalString> consumeCounterStyleNameIdent(CSSTokenStream& 
     auto predefinedName = name.foldCase();
     if(isPredefinedSymbolMarkerName(predefinedName))
         return predefinedName;
-    if(userAgentCounterStyleMap()->findCounterStyle(predefinedName))
+    if(userAgentCounterStyles()->findCounterStyle(predefinedName))
         return predefinedName;
     return name;
 }
@@ -433,7 +433,7 @@ RefPtr<CSSCounterStyleRule> CSSParser::consumeCounterStyleRule(CSSTokenStream& p
         return nullptr;
     CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::CounterStyle);
-    return CSSCounterStyleRule::create(m_heap, name.value(), std::move(properties));
+    return m_heap->createRef<CSSCounterStyleRule>(name.value(), std::move(properties));
 }
 
 RefPtr<CSSPageRule> CSSParser::consumePageRule(CSSTokenStream& prelude, CSSTokenStream& block)
@@ -459,7 +459,7 @@ RefPtr<CSSPageRule> CSSParser::consumePageRule(CSSTokenStream& prelude, CSSToken
         }
     }
 
-    return CSSPageRule::create(m_heap, std::move(selectors), std::move(margins), std::move(properties));
+    return m_heap->createRef<CSSPageRule>(std::move(selectors), std::move(margins), std::move(properties));
 }
 
 static void consumeErroneousAtRule(CSSTokenStream& input)
@@ -509,7 +509,7 @@ RefPtr<CSSPageMarginRule> CSSParser::consumePageMarginRule(CSSTokenStream& input
     auto block = input.consumeBlock();
     CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::PageMargin);
-    return CSSPageMarginRule::create(m_heap, marginType.value(), std::move(properties));
+    return m_heap->createRef<CSSPageMarginRule>(marginType.value(), std::move(properties));
 }
 
 void CSSParser::consumeRuleList(CSSTokenStream& input, CSSRuleList& rules)

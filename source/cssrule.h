@@ -178,26 +178,19 @@ using CSSRuleList = std::vector<RefPtr<CSSRule>>;
 
 class CSSStyleRule final : public CSSRule {
 public:
-    static RefPtr<CSSStyleRule> create(Heap* heap, CSSSelectorList selectors, CSSPropertyList properties);
+    CSSStyleRule(CSSSelectorList selectors, CSSPropertyList properties)
+        : m_selectors(std::move(selectors))
+        , m_properties(std::move(properties))
+    {}
 
     const CSSSelectorList& selectors() const { return m_selectors; }
     const CSSPropertyList& properties() const { return m_properties; }
     CSSRuleType type() const final { return CSSRuleType::Style; }
 
 private:
-    CSSStyleRule(CSSSelectorList selectors, CSSPropertyList properties)
-        : m_selectors(std::move(selectors))
-        , m_properties(std::move(properties))
-    {}
-
     CSSSelectorList m_selectors;
     CSSPropertyList m_properties;
 };
-
-inline RefPtr<CSSStyleRule> CSSStyleRule::create(Heap* heap, CSSSelectorList selectors, CSSPropertyList properties)
-{
-    return adoptPtr(new (heap) CSSStyleRule(std::move(selectors), std::move(properties)));
-}
 
 template<>
 struct is_a<CSSStyleRule> {
@@ -258,25 +251,18 @@ using CSSMediaQueryList = std::forward_list<CSSMediaQuery>;
 
 class CSSMediaRule final : public CSSRule {
 public:
-    static RefPtr<CSSMediaRule> create(Heap* heap, CSSMediaQueryList queries, CSSRuleList rules);
+    CSSMediaRule(CSSMediaQueryList queries, CSSRuleList rules)
+        : m_queries(std::move(queries)), m_rules(std::move(rules))
+    {}
 
     const CSSMediaQueryList& queries() const { return m_queries; }
     const CSSRuleList& rules() const { return m_rules; }
     CSSRuleType type() const final { return CSSRuleType::Media; }
 
 private:
-    CSSMediaRule(CSSMediaQueryList queries, CSSRuleList rules)
-        : m_queries(std::move(queries)), m_rules(std::move(rules))
-    {}
-
     CSSMediaQueryList m_queries;
     CSSRuleList m_rules;
 };
-
-inline RefPtr<CSSMediaRule> CSSMediaRule::create(Heap* heap, CSSMediaQueryList queries, CSSRuleList rules)
-{
-    return adoptPtr(new (heap) CSSMediaRule(std::move(queries), std::move(rules)));
-}
 
 template<>
 struct is_a<CSSMediaRule> {
@@ -285,7 +271,9 @@ struct is_a<CSSMediaRule> {
 
 class CSSImportRule final : public CSSRule {
 public:
-    static RefPtr<CSSImportRule> create(Heap* heap, CSSStyleOrigin origin, Url href, CSSMediaQueryList queries);
+    CSSImportRule(CSSStyleOrigin origin, Url href, CSSMediaQueryList queries)
+        : m_origin(origin), m_href(std::move(href)), m_queries(std::move(queries))
+    {}
 
     CSSStyleOrigin origin() const { return m_origin; }
     const Url& href() const { return m_href; }
@@ -293,19 +281,10 @@ public:
     CSSRuleType type() const final { return CSSRuleType::Import; }
 
 private:
-    CSSImportRule(CSSStyleOrigin origin, Url href, CSSMediaQueryList queries)
-        : m_origin(origin), m_href(std::move(href)), m_queries(std::move(queries))
-    {}
-
     CSSStyleOrigin m_origin;
     Url m_href;
     CSSMediaQueryList m_queries;
 };
-
-inline RefPtr<CSSImportRule> CSSImportRule::create(Heap* heap, CSSStyleOrigin origin, Url href, CSSMediaQueryList queries)
-{
-    return adoptPtr(new (heap) CSSImportRule(origin, std::move(href), std::move(queries)));
-}
 
 template<>
 struct is_a<CSSImportRule> {
@@ -314,25 +293,18 @@ struct is_a<CSSImportRule> {
 
 class CSSNamespaceRule final : public CSSRule {
 public:
-    static RefPtr<CSSNamespaceRule> create(Heap* heap, const GlobalString& prefix, const GlobalString& uri);
+    CSSNamespaceRule(const GlobalString& prefix, const GlobalString& uri)
+        : m_prefix(prefix), m_uri(uri)
+    {}
 
     const GlobalString& prefix() const { return m_prefix; }
     const GlobalString& uri() const { return m_uri; }
     CSSRuleType type() const final { return CSSRuleType::Namespace; }
 
 private:
-    CSSNamespaceRule(const GlobalString& prefix, const GlobalString& uri)
-        : m_prefix(prefix), m_uri(uri)
-    {}
-
     GlobalString m_prefix;
     GlobalString m_uri;
 };
-
-inline RefPtr<CSSNamespaceRule> CSSNamespaceRule::create(Heap* heap, const GlobalString& prefix, const GlobalString& uri)
-{
-    return adoptPtr(new (heap) CSSNamespaceRule(prefix, uri));
-}
 
 template<>
 struct is_a<CSSNamespaceRule> {
@@ -341,23 +313,16 @@ struct is_a<CSSNamespaceRule> {
 
 class CSSFontFaceRule final : public CSSRule {
 public:
-    static RefPtr<CSSFontFaceRule> create(Heap* heap, CSSPropertyList properties);
+    CSSFontFaceRule(CSSPropertyList properties)
+        : m_properties(std::move(properties))
+    {}
 
     const CSSPropertyList& properties() const { return m_properties; }
     CSSRuleType type() const final { return CSSRuleType::FontFace; }
 
 private:
-    CSSFontFaceRule(CSSPropertyList properties)
-        : m_properties(std::move(properties))
-    {}
-
     CSSPropertyList m_properties;
 };
-
-inline RefPtr<CSSFontFaceRule> CSSFontFaceRule::create(Heap* heap, CSSPropertyList properties)
-{
-    return adoptPtr(new (heap) CSSFontFaceRule(std::move(properties)));
-}
 
 template<>
 struct is_a<CSSFontFaceRule> {
@@ -366,25 +331,18 @@ struct is_a<CSSFontFaceRule> {
 
 class CSSCounterStyleRule final : public CSSRule {
 public:
-    static RefPtr<CSSCounterStyleRule> create(Heap* heap, const GlobalString& name, CSSPropertyList properties);
+    CSSCounterStyleRule(const GlobalString& name, CSSPropertyList properties)
+        : m_name(name), m_properties(std::move(properties))
+    {}
 
     const GlobalString& name() const { return m_name; }
     const CSSPropertyList& properties() const { return m_properties; }
     CSSRuleType type() const final { return CSSRuleType::CounterStyle; }
 
 private:
-    CSSCounterStyleRule(const GlobalString& name, CSSPropertyList properties)
-        : m_name(name), m_properties(std::move(properties))
-    {}
-
     GlobalString m_name;
     CSSPropertyList m_properties;
 };
-
-inline RefPtr<CSSCounterStyleRule> CSSCounterStyleRule::create(Heap* heap, const GlobalString& name, CSSPropertyList properties)
-{
-    return adoptPtr(new (heap) CSSCounterStyleRule(name, std::move(properties)));
-}
 
 template<>
 struct is_a<CSSCounterStyleRule> {
@@ -413,25 +371,18 @@ enum class PageMarginType : uint8_t {
 
 class CSSPageMarginRule final : public CSSRule {
 public:
-    static RefPtr<CSSPageMarginRule> create(Heap* heap, PageMarginType marginType, CSSPropertyList properties);
+    CSSPageMarginRule(PageMarginType marginType, CSSPropertyList properties)
+        : m_marginType(marginType), m_properties(std::move(properties))
+    {}
 
     PageMarginType marginType() const { return m_marginType; }
     const CSSPropertyList& properties() const { return m_properties; }
     CSSRuleType type() const final { return CSSRuleType::PageMargin; }
 
 private:
-    CSSPageMarginRule(PageMarginType marginType, CSSPropertyList properties)
-        : m_marginType(marginType), m_properties(std::move(properties))
-    {}
-
     PageMarginType m_marginType;
     CSSPropertyList m_properties;
 };
-
-inline RefPtr<CSSPageMarginRule> CSSPageMarginRule::create(Heap* heap, PageMarginType marginType, CSSPropertyList properties)
-{
-    return adoptPtr(new (heap) CSSPageMarginRule(marginType, std::move(properties)));
-}
 
 template<>
 struct is_a<CSSPageMarginRule> {
@@ -442,7 +393,11 @@ using CSSPageMarginRuleList = std::vector<RefPtr<CSSPageMarginRule>>;
 
 class CSSPageRule final : public CSSRule {
 public:
-    static RefPtr<CSSPageRule> create(Heap* heap, CSSPageSelectorList selectors, CSSPageMarginRuleList margins, CSSPropertyList properties);
+    CSSPageRule(CSSPageSelectorList selectors, CSSPageMarginRuleList margins, CSSPropertyList properties)
+        : m_selectors(std::move(selectors))
+        , m_margins(std::move(margins))
+        , m_properties(std::move(properties))
+    {}
 
     const CSSPageSelectorList& selectors() const { return m_selectors; }
     const CSSPageMarginRuleList& margins() const { return m_margins; }
@@ -450,21 +405,10 @@ public:
     CSSRuleType type() const final { return CSSRuleType::Page; }
 
 private:
-    CSSPageRule(CSSPageSelectorList selectors, CSSPageMarginRuleList margins, CSSPropertyList properties)
-        : m_selectors(std::move(selectors))
-        , m_margins(std::move(margins))
-        , m_properties(std::move(properties))
-    {}
-
     CSSPageSelectorList m_selectors;
     CSSPageMarginRuleList m_margins;
     CSSPropertyList m_properties;
 };
-
-inline RefPtr<CSSPageRule> CSSPageRule::create(Heap* heap, CSSPageSelectorList selectors, CSSPageMarginRuleList margins, CSSPropertyList properties)
-{
-    return adoptPtr(new (heap) CSSPageRule(std::move(selectors), std::move(margins), std::move(properties)));
-}
 
 template<>
 struct is_a<CSSPageRule> {
@@ -576,7 +520,7 @@ private:
 
 class CSSCounterStyle : public HeapMember, public RefCounted<CSSCounterStyle> {
 public:
-    static RefPtr<CSSCounterStyle> create(Heap* heap, RefPtr<CSSCounterStyleRule> rule);
+    explicit CSSCounterStyle(RefPtr<CSSCounterStyleRule> rule);
 
     template<bool isMarker>
     static std::string generateDecimalRepresentation(int value);
@@ -604,7 +548,6 @@ public:
     static CSSCounterStyle& defaultStyle();
 
 private:
-    explicit CSSCounterStyle(RefPtr<CSSCounterStyleRule> rule);
     RefPtr<CSSCounterStyleRule> m_rule;
     RefPtr<const CSSIdentValue> m_system;
     RefPtr<const CSSCustomIdentValue> m_extends;
@@ -620,19 +563,22 @@ private:
     CSSCounterStyle* m_fallbackStyle = nullptr;
 };
 
-class CSSCounterStyleMap : public HeapMember {
+using CSSCounterStyleMap = std::map<GlobalString, RefPtr<CSSCounterStyle>>;
+
+class CSSCounterStyleScope : public HeapMember {
 public:
-    static std::unique_ptr<CSSCounterStyleMap> create(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent);
+    static std::unique_ptr<CSSCounterStyleScope> create(Heap* heap, const CSSCounterStyleScope* parent, CSSRuleList rules);
 
     CSSCounterStyle* findCounterStyle(const GlobalString& name) const;
 
 private:
-    CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent);
-    const CSSCounterStyleMap* m_parent;
-    std::map<GlobalString, RefPtr<CSSCounterStyle>> m_counterStyles;
+    CSSCounterStyleScope(const CSSCounterStyleScope* parent, CSSCounterStyleMap styles);
+    const CSSCounterStyleScope* m_parent;
+    CSSCounterStyleMap m_styles;
+    friend class Heap;
 };
 
-const CSSCounterStyleMap* userAgentCounterStyleMap();
+const CSSCounterStyleScope* userAgentCounterStyles();
 
 } // namespace plutobook
 

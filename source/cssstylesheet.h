@@ -29,7 +29,7 @@ class CSSPageRule;
 class CSSPageRuleData;
 class CSSFontFaceRule;
 class CSSCounterStyleRule;
-class CSSCounterStyleMap;
+class CSSCounterStyleScope;
 class CSSCounterStyle;
 class CSSMediaRule;
 
@@ -126,7 +126,7 @@ private:
     CSSFontFaceMap m_fontFaces;
     CSSRuleList m_counterStyleRules;
 
-    std::unique_ptr<CSSCounterStyleMap> m_counterStyleMap;
+    std::unique_ptr<CSSCounterStyleScope> m_counterStyleScope;
 
     friend class Document;
 };
