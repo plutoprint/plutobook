@@ -9,7 +9,7 @@
 #ifndef PLUTOBOOK_RESOURCE_H
 #define PLUTOBOOK_RESOURCE_H
 
-#include "pointer.h"
+#include "refptr.h"
 #include "heap.h"
 #include "url.h"
 

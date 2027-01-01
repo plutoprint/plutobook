@@ -9,7 +9,7 @@
 #ifndef PLUTOBOOK_CSSPROPERTY_H
 #define PLUTOBOOK_CSSPROPERTY_H
 
-#include "pointer.h"
+#include "refptr.h"
 #include "heap.h"
 #include "globalstring.h"
 #include "csstokenizer.h"

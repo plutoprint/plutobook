@@ -10,6 +10,7 @@
 #define PLUTOBOOK_LINEBOX_H
 
 #include "textshape.h"
+#include "typecast.h"
 
 namespace plutobook {
 

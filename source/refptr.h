@@ -6,8 +6,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#ifndef PLUTOBOOK_POINTER_H
-#define PLUTOBOOK_POINTER_H
+#ifndef PLUTOBOOK_REFPTR_H
+#define PLUTOBOOK_REFPTR_H
+
+#include "typecast.h"
 
 #include <utility>
 #include <cstdint>
@@ -172,32 +174,6 @@ inline void swap(RefPtr<T>& a, RefPtr<T>& b)
     a.swap(b);
 }
 
-template<typename T>
-struct is_a {
-    template<typename U>
-    static bool check(const U& value);
-};
-
-template<typename T, typename U>
-inline bool is(U& value) {
-    return is_a<T>::check(value);
-}
-
-template<typename T, typename U>
-inline bool is(const U& value) {
-    return is_a<T>::check(value);
-}
-
-template<typename T, typename U>
-inline bool is(U* value) {
-    return value && is_a<T>::check(*value);
-}
-
-template<typename T, typename U>
-inline bool is(const U* value) {
-    return value && is_a<T>::check(*value);
-}
-
 template<typename T, typename U>
 inline bool is(RefPtr<U>& value) {
     return value && is_a<T>::check(*value);
@@ -206,32 +182,6 @@ inline bool is(RefPtr<U>& value) {
 template<typename T, typename U>
 inline bool is(const RefPtr<U>& value) {
     return value && is_a<T>::check(*value);
-}
-
-template<typename T, typename U>
-inline T& to(U& value) {
-    assert(is<T>(value));
-    return static_cast<T&>(value);
-}
-
-template<typename T, typename U>
-inline const T& to(const U& value) {
-    assert(is<T>(value));
-    return static_cast<const T&>(value);
-}
-
-template<typename T, typename U>
-inline T* to(U* value) {
-    if(!is<T>(value))
-        return nullptr;
-    return static_cast<T*>(value);
-}
-
-template<typename T, typename U>
-inline const T* to(const U* value) {
-    if(!is<T>(value))
-        return nullptr;
-    return static_cast<const T*>(value);
 }
 
 template<typename T, typename U>
@@ -264,4 +214,4 @@ inline RefPtr<const T> to(RefPtr<const U>& value) {
 
 } // namespace plutobook
 
-#endif // PLUTOBOOK_POINTER_H
+#endif // PLUTOBOOK_REFPTR_H

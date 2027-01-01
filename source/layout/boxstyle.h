@@ -9,7 +9,7 @@
 #ifndef PLUTOBOOK_BOXSTYLE_H
 #define PLUTOBOOK_BOXSTYLE_H
 
-#include "pointer.h"
+#include "refptr.h"
 #include "heap.h"
 #include "writingmode.h"
 #include "color.h"

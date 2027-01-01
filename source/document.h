@@ -10,6 +10,7 @@
 #define PLUTOBOOK_DOCUMENT_H
 
 #include "cssstylesheet.h"
+#include "typecast.h"
 
 #include <forward_list>
 

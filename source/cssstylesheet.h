@@ -9,7 +9,7 @@
 #ifndef PLUTOBOOK_CSSSTYLESHEET_H
 #define PLUTOBOOK_CSSSTYLESHEET_H
 
-#include "pointer.h"
+#include "refptr.h"
 #include "heap.h"
 #include "globalstring.h"
 #include "url.h"
