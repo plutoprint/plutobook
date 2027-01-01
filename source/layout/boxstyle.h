@@ -637,8 +637,8 @@ using FontFamilyList = std::forward_list<GlobalString>;
 class CSSValue;
 class CSSVariableData;
 
-using CSSPropertyMap = std::pmr::unordered_map<CSSPropertyID, RefPtr<const CSSValue>>;
-using CSSCustomPropertyMap = std::pmr::map<HeapString, RefPtr<CSSVariableData>, std::less<>>;
+using CSSPropertyMap = std::unordered_map<CSSPropertyID, RefPtr<const CSSValue>>;
+using CSSCustomPropertyMap = std::map<HeapString, RefPtr<CSSVariableData>, std::less<>>;
 
 enum class PseudoType : uint8_t {
     None,

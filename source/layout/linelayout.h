@@ -93,13 +93,9 @@ private:
     mutable RefPtr<TextShape> m_hyphenShape;
 };
 
-using LineItems = std::pmr::vector<LineItem>;
+using LineItems = std::vector<LineItem>;
 
 struct LineItemsData {
-    explicit LineItemsData(Heap* heap)
-        : items(heap)
-    {}
-
     LineItems items;
     UString text;
     bool isBidiEnabled{false};
@@ -344,7 +340,7 @@ class LineBox;
 class FlowLineBox;
 class RootLineBox;
 
-using RootLineBoxList = std::pmr::vector<std::unique_ptr<RootLineBox>>;
+using RootLineBoxList = std::vector<std::unique_ptr<RootLineBox>>;
 
 class LineBuilder {
 public:

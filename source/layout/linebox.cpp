@@ -701,7 +701,6 @@ void FlowLineBox::serialize(std::ostream& o, int indent) const
 
 FlowLineBox::FlowLineBox(BoxModel* box)
     : LineBox(box, 0.f)
-    , m_children(box->heap())
 {
 }
 

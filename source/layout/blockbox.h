@@ -13,7 +13,7 @@
 
 namespace plutobook {
 
-using PositionedBoxList = std::pmr::vector<BoxFrame*>;
+using PositionedBoxList = std::vector<BoxFrame*>;
 
 class BlockBox : public BoxFrame {
 public:
@@ -116,7 +116,7 @@ private:
     float m_height{0};
 };
 
-using FloatingBoxList = std::pmr::vector<FloatingBox>;
+using FloatingBoxList = std::vector<FloatingBox>;
 
 class MarginInfo;
 class LineLayout;

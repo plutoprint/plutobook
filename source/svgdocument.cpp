@@ -20,7 +20,6 @@ namespace plutobook {
 
 SVGElement::SVGElement(Document* document, const GlobalString& tagName)
     : Element(document, svgNs, tagName)
-    , m_properties(document->heap())
 {
 }
 

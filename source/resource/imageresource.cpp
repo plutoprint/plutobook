@@ -266,7 +266,6 @@ SVGImage::~SVGImage()
 
 SVGImage::SVGImage(std::unique_ptr<SVGDocument> document)
     : m_document(std::move(document))
-    , m_pictures(m_document->heap())
 {
     m_document->build();
 }

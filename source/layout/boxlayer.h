@@ -20,7 +20,7 @@ class GraphicsContext;
 class BoxModel;
 class BoxLayer;
 
-using BoxLayerList = std::pmr::vector<BoxLayer*>;
+using BoxLayerList = std::vector<BoxLayer*>;
 
 class BoxLayer : public HeapMember {
 public:

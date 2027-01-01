@@ -1082,7 +1082,7 @@ float CSSCalcValue::evaluate(const CSSLengthResolver* resolver, float available)
     return result;
 }
 
-using CSSIdentValueList = std::pmr::vector<RefPtr<CSSIdentValue>>;
+using CSSIdentValueList = std::vector<RefPtr<CSSIdentValue>>;
 
 class CSSValuePool {
 public:
@@ -1107,7 +1107,7 @@ CSSValuePool::CSSValuePool()
     , m_initialValue(adoptPtr(new (&m_heap) CSSInitialValue))
     , m_inheritValue(adoptPtr(new (&m_heap) CSSInheritValue))
     , m_unsetValue(adoptPtr(new (&m_heap) CSSUnsetValue))
-    , m_identValues(kNumCSSValueIDs, &m_heap)
+    , m_identValues(kNumCSSValueIDs)
 {
     assert(CSSValueID::Unknown == static_cast<CSSValueID>(0));
     for(int i = 1; i < kNumCSSValueIDs; ++i) {
@@ -1129,7 +1129,7 @@ RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
         return this;
     const CSSLengthResolver resolver(style);
     if(m_resultType == CSSCalcType::LengthPercent) {
-        CSSCalcList values(m_values, style->heap());
+        CSSCalcList values(m_values);
         for(auto& item : values) {
             if(item.type == CSSCalcType::Length) {
                 item.value = resolver.resolveLength(item.value, item.unit);
@@ -1177,7 +1177,7 @@ RefPtr<const CSSValue> CSSRectValue::resolve(const BoxStyle* style) const
 
 CSSValueList CSSListValue::resolveValues(const BoxStyle* style) const
 {
-    CSSValueList values(style->heap());
+    CSSValueList values;
     for(const auto& value : m_values)
         values.push_back(value->resolve(style));
     return values;
@@ -1261,7 +1261,7 @@ RefPtr<CSSVariableData> CSSVariableData::create(Heap* heap, const CSSTokenStream
 {
     if(containsVariables && !hasValidVariables(value))
         return nullptr;
-    CSSVariableTokenList tokens(heap);
+    CSSVariableTokenList tokens;
     tokens.assign(value.begin(), value.end());
     for(auto& token : tokens) {
         if(!token.m_data.empty()) {

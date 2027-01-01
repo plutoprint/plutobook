@@ -75,7 +75,7 @@ private:
     TextShapeRunGlyphDataList m_glyphs;
 };
 
-using TextShapeRunList = std::pmr::vector<std::unique_ptr<TextShapeRun>>;
+using TextShapeRunList = std::vector<std::unique_ptr<TextShapeRun>>;
 
 class BoxStyle;
 class TextShapeView;

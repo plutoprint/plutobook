@@ -88,7 +88,7 @@ inline Transform SVGTextFragment::transform() const
     return lengthAdjustTransform * Transform::makeRotate(angle, x + xShift, y + yShift);
 }
 
-using SVGTextFragmentList = std::pmr::vector<SVGTextFragment>;
+using SVGTextFragmentList = std::vector<SVGTextFragment>;
 
 class SVGTextFragmentsBuilder {
 public:

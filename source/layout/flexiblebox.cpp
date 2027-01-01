@@ -227,7 +227,6 @@ float FlexItem::marginAfter() const
 
 FlexibleBox::FlexibleBox(Node* node, const RefPtr<BoxStyle>& style)
     : BlockBox(node, style)
-    , m_items(style->heap())
 {
 }
 

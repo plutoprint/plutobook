@@ -23,10 +23,10 @@ class TableColumnBox;
 class TableColumn;
 class TableCollapsedBorderEdge;
 
-using TableCaptionBoxList = std::pmr::list<TableCaptionBox*>;
-using TableSectionBoxList = std::pmr::list<TableSectionBox*>;
-using TableColumnList = std::pmr::vector<TableColumn>;
-using TableCollapsedBorderEdgeList = std::pmr::set<TableCollapsedBorderEdge>;
+using TableCaptionBoxList = std::list<TableCaptionBox*>;
+using TableSectionBoxList = std::list<TableSectionBox*>;
+using TableColumnList = std::vector<TableColumn>;
+using TableCollapsedBorderEdgeList = std::set<TableCollapsedBorderEdge>;
 
 class TableLayoutAlgorithm;
 
@@ -128,7 +128,7 @@ struct FixedTableColumnWidth {
     bool isAuto() const { return !isPercent() && !isFixed(); }
 };
 
-using FixedTableColumnWidthList = std::pmr::vector<FixedTableColumnWidth>;
+using FixedTableColumnWidthList = std::vector<FixedTableColumnWidth>;
 
 class FixedTableLayoutAlgorithm final : public TableLayoutAlgorithm {
 public:
@@ -154,9 +154,9 @@ struct AutoTableColumnWidth {
     bool isFixed() const { return !isPercent() && maxFixedWidth >= 0.f; }
 };
 
-using AutoTableColumnWidthList = std::pmr::vector<AutoTableColumnWidth>;
+using AutoTableColumnWidthList = std::vector<AutoTableColumnWidth>;
 
-using TableCellBoxList = std::pmr::vector<TableCellBox*>;
+using TableCellBoxList = std::vector<TableCellBox*>;
 
 class AutoTableLayoutAlgorithm final : public TableLayoutAlgorithm {
 public:
@@ -174,7 +174,7 @@ private:
 
 class TableRowBox;
 
-using TableRowBoxList = std::pmr::vector<TableRowBox*>;
+using TableRowBoxList = std::vector<TableRowBox*>;
 
 class TableSectionBox final : public BoxFrame {
 public:
@@ -254,7 +254,7 @@ private:
     uint32_t m_rowOffset{0};
 };
 
-using TableCellList = std::pmr::vector<TableCell>;
+using TableCellList = std::vector<TableCell>;
 
 class TableRowBox final : public BoxFrame {
 public:

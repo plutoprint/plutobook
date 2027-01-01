@@ -112,7 +112,7 @@ private:
     float m_maxMainSize{0};
 };
 
-using FlexItemList = std::pmr::vector<FlexItem>;
+using FlexItemList = std::vector<FlexItem>;
 
 class FlexibleBox final : public BlockBox {
 public:

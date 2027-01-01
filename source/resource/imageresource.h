@@ -93,7 +93,7 @@ class SVGDocument;
 class SVGSVGElement;
 
 using SizeAndPicture = std::pair<Size, plutogfx_picture_t*>;
-using SizeAndPictureList = std::pmr::forward_list<SizeAndPicture>;
+using SizeAndPictureList = std::forward_list<SizeAndPicture>;
 
 class SVGImage final : public Image {
 public:

@@ -24,7 +24,7 @@ BlockBox::BlockBox(Node* node, const RefPtr<BoxStyle>& style)
 void BlockBox::insertPositionedBox(BoxFrame* box)
 {
     if(m_positionedBoxes == nullptr)
-        m_positionedBoxes = std::make_unique<PositionedBoxList>(heap());
+        m_positionedBoxes = std::make_unique<PositionedBoxList>();
     for(auto positionedBox : *m_positionedBoxes) {
         if(box == positionedBox) {
             return;
@@ -726,7 +726,7 @@ void BlockFlowBox::addIntrudingFloats(const BlockFlowBox* block, float offsetX, 
             floatingBox.setIsIntruding(true);
             floatingBox.setIsPlaced(true);
             if(m_floatingBoxes == nullptr)
-                m_floatingBoxes = std::make_unique<FloatingBoxList>(heap());
+                m_floatingBoxes = std::make_unique<FloatingBoxList>();
             m_floatingBoxes->push_back(floatingBox);
         }
     }
@@ -830,7 +830,7 @@ void BlockFlowBox::positionNewFloats(FragmentBuilder* fragmentainer)
 FloatingBox& BlockFlowBox::insertFloatingBox(BoxFrame* box)
 {
     if(m_floatingBoxes == nullptr)
-        m_floatingBoxes = std::make_unique<FloatingBoxList>(heap());
+        m_floatingBoxes = std::make_unique<FloatingBoxList>();
     for(auto& floatingBox : *m_floatingBoxes) {
         if(box == floatingBox.box()) {
             return floatingBox;

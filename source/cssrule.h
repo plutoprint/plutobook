@@ -22,11 +22,11 @@ namespace plutobook {
 class CSSSimpleSelector;
 class CSSComplexSelector;
 
-using CSSCompoundSelector = std::pmr::forward_list<CSSSimpleSelector>;
-using CSSSelector = std::pmr::forward_list<CSSComplexSelector>;
+using CSSCompoundSelector = std::forward_list<CSSSimpleSelector>;
+using CSSSelector = std::forward_list<CSSComplexSelector>;
 
-using CSSCompoundSelectorList = std::pmr::forward_list<CSSCompoundSelector>;
-using CSSSelectorList = std::pmr::forward_list<CSSSelector>;
+using CSSCompoundSelectorList = std::forward_list<CSSCompoundSelector>;
+using CSSSelectorList = std::forward_list<CSSSelector>;
 
 using CSSPageSelector = CSSCompoundSelector;
 using CSSPageSelectorList = CSSCompoundSelectorList;
@@ -174,7 +174,7 @@ public:
     virtual CSSRuleType type() const = 0;
 };
 
-using CSSRuleList = std::pmr::vector<RefPtr<CSSRule>>;
+using CSSRuleList = std::vector<RefPtr<CSSRule>>;
 
 class CSSStyleRule final : public CSSRule {
 public:
@@ -218,7 +218,7 @@ private:
     RefPtr<const CSSValue> m_value;
 };
 
-using CSSMediaFeatureList = std::pmr::forward_list<CSSMediaFeature>;
+using CSSMediaFeatureList = std::forward_list<CSSMediaFeature>;
 
 class CSSMediaQuery {
 public:
@@ -254,7 +254,7 @@ private:
     CSSMediaFeatureList m_features;
 };
 
-using CSSMediaQueryList = std::pmr::forward_list<CSSMediaQuery>;
+using CSSMediaQueryList = std::forward_list<CSSMediaQuery>;
 
 class CSSMediaRule final : public CSSRule {
 public:
@@ -438,7 +438,7 @@ struct is_a<CSSPageMarginRule> {
     static bool check(const CSSRule& value) { return value.type() == CSSRuleType::PageMargin; }
 };
 
-using CSSPageMarginRuleList = std::pmr::vector<RefPtr<CSSPageMarginRule>>;
+using CSSPageMarginRuleList = std::vector<RefPtr<CSSPageMarginRule>>;
 
 class CSSPageRule final : public CSSRule {
 public:
@@ -629,7 +629,7 @@ public:
 private:
     CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent);
     const CSSCounterStyleMap* m_parent;
-    std::pmr::map<GlobalString, RefPtr<CSSCounterStyle>> m_counterStyles;
+    std::map<GlobalString, RefPtr<CSSCounterStyle>> m_counterStyles;
 };
 
 const CSSCounterStyleMap* userAgentCounterStyleMap();

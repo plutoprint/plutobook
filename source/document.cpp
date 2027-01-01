@@ -315,8 +315,6 @@ Element::Element(Document* document, const GlobalString& namespaceURI, const Glo
     : ContainerNode(document)
     , m_namespaceURI(namespaceURI)
     , m_tagName(tagName)
-    , m_classNames(document->heap())
-    , m_attributes(document->heap())
 {
 }
 
@@ -658,13 +656,6 @@ Document::Document(Book* book, std::string_view baseUrl)
     : ContainerNode(this)
     , m_book(book)
     , m_baseUrl(resolveBaseUrl(baseUrl))
-    , m_pages(book->heap())
-    , m_idCache(book->heap())
-    , m_localeCache(book->heap())
-    , m_resourceCache(book->heap())
-    , m_fontCache(book->heap())
-    , m_runningStyles(book->heap())
-    , m_bookmarks(book->heap())
     , m_styleSheet(this)
 {
 }

@@ -14,7 +14,6 @@ namespace plutobook {
 
 TextBox::TextBox(Node* node, const RefPtr<BoxStyle>& style)
     : Box(node, style)
-    , m_lines(style->heap())
 {
     setIsInline(true);
 }

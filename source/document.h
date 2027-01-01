@@ -185,9 +185,9 @@ private:
 
 inline bool operator==(const Attribute& a, const Attribute& b) { return a.name() == b.name() && a.value() == b.value(); }
 
-using AttributeList = std::pmr::forward_list<Attribute>;
-using ClassNameList = std::pmr::forward_list<HeapString>;
-using CSSPropertyList = std::pmr::vector<CSSProperty>;
+using AttributeList = std::forward_list<Attribute>;
+using ClassNameList = std::forward_list<HeapString>;
+using CSSPropertyList = std::vector<CSSProperty>;
 
 class Element : public ContainerNode {
 public:
@@ -302,8 +302,8 @@ inline const GlobalString& Node::tagName() const
 class CSSMediaQuery;
 class CSSMediaFeature;
 
-using CSSMediaQueryList = std::pmr::forward_list<CSSMediaQuery>;
-using CSSMediaFeatureList = std::pmr::forward_list<CSSMediaFeature>;
+using CSSMediaQueryList = std::forward_list<CSSMediaQuery>;
+using CSSMediaFeatureList = std::forward_list<CSSMediaFeature>;
 
 class Resource;
 class ResourceData;
@@ -317,11 +317,11 @@ class Font;
 struct FontDescription;
 struct FontDataDescription;
 
-using DocumentElementMap = std::pmr::multimap<HeapString, Element*, std::less<>>;
-using DocumentLocaleMap = std::pmr::map<GlobalString, std::unique_ptr<LocaleData>>;
-using DocumentResourceMap = std::pmr::map<HeapString, RefPtr<Resource>, std::less<>>;
-using DocumentFontMap = std::pmr::map<FontDescription, RefPtr<Font>>;
-using DocumentRunningStyleMap = std::pmr::map<GlobalString, RefPtr<BoxStyle>>;
+using DocumentElementMap = std::multimap<HeapString, Element*, std::less<>>;
+using DocumentLocaleMap = std::map<GlobalString, std::unique_ptr<LocaleData>>;
+using DocumentResourceMap = std::map<HeapString, RefPtr<Resource>, std::less<>>;
+using DocumentFontMap = std::map<FontDescription, RefPtr<Font>>;
+using DocumentRunningStyleMap = std::map<GlobalString, RefPtr<BoxStyle>>;
 
 struct Bookmark {
     HeapString title;
@@ -330,7 +330,7 @@ struct Bookmark {
     int order;
 };
 
-using DocumentBookmarkMap = std::pmr::map<const Element*, Bookmark>;
+using DocumentBookmarkMap = std::map<const Element*, Bookmark>;
 
 class BoxView;
 class GraphicsContext;
@@ -343,7 +343,7 @@ class PageSize;
 class PageMargins;
 class PageBox;
 
-using PageBoxList = std::pmr::vector<std::unique_ptr<PageBox>>;
+using PageBoxList = std::vector<std::unique_ptr<PageBox>>;
 
 class Document : public ContainerNode {
 public:

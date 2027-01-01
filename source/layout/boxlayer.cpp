@@ -243,7 +243,6 @@ void BoxLayer::paintLayerColumnContents(BoxLayer* rootLayer, GraphicsContext& co
 BoxLayer::BoxLayer(BoxModel* box, BoxLayer* parent)
     : m_box(box)
     , m_parent(parent)
-    , m_children(box->heap())
     , m_zIndex(box->style()->zIndex())
     , m_opacity(box->style()->opacity())
 {

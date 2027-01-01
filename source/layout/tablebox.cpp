@@ -18,9 +18,6 @@ namespace plutobook {
 
 TableBox::TableBox(Node* node, const RefPtr<BoxStyle>& style)
     : BlockBox(node, style)
-    , m_columns(style->heap())
-    , m_captions(style->heap())
-    , m_sections(style->heap())
     , m_borderHorizontalSpacing(0.f)
     , m_borderVerticalSpacing(0.f)
 {
@@ -515,7 +512,7 @@ void TableBox::build()
                         continue;
                     const auto& edges = cell->collapsedBorderEdges();
                     if(m_collapsedBorderEdges == nullptr)
-                        m_collapsedBorderEdges = std::make_unique<TableCollapsedBorderEdgeList>(heap());
+                        m_collapsedBorderEdges = std::make_unique<TableCollapsedBorderEdgeList>();
                     m_collapsedBorderEdges->insert(edges.topEdge());
                     m_collapsedBorderEdges->insert(edges.bottomEdge());
                     m_collapsedBorderEdges->insert(edges.leftEdge());
@@ -757,7 +754,6 @@ void FixedTableLayoutAlgorithm::layout()
 
 FixedTableLayoutAlgorithm::FixedTableLayoutAlgorithm(TableBox* table)
     : TableLayoutAlgorithm(table)
-    , m_columnWidths(table->heap())
 {
 }
 
@@ -1118,15 +1114,11 @@ void AutoTableLayoutAlgorithm::layout()
 
 AutoTableLayoutAlgorithm::AutoTableLayoutAlgorithm(TableBox* table)
     : TableLayoutAlgorithm(table)
-    , m_columnWidths(table->heap())
-    , m_spanningCells(table->heap())
 {
 }
 
 TableSectionBox::TableSectionBox(Node* node, const RefPtr<BoxStyle>& style)
     : BoxFrame(node, style)
-    , m_rows(style->heap())
-    , m_spanningCells(style->heap())
 {
     setIsOverflowHidden(false);
 }
@@ -1699,7 +1691,6 @@ void TableSectionBox::paint(const PaintInfo& info, const Point& offset, PaintPha
 
 TableRowBox::TableRowBox(Node* node, const RefPtr<BoxStyle>& style)
     : BoxFrame(node, style)
-    , m_cells(style->heap())
 {
     setIsOverflowHidden(false);
 }

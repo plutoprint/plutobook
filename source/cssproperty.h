@@ -330,7 +330,7 @@ private:
     RefPtr<const CSSValue> m_value;
 };
 
-using CSSPropertyList = std::pmr::vector<CSSProperty>;
+using CSSPropertyList = std::vector<CSSProperty>;
 
 enum class CSSValueID : uint16_t {
     Unknown,
@@ -636,7 +636,7 @@ public:
     CSSValueID id() const;
 };
 
-using CSSValueList = std::pmr::vector<RefPtr<const CSSValue>>;
+using CSSValueList = std::vector<RefPtr<const CSSValue>>;
 
 class CSSInitialValue final : public CSSValue {
 public:
@@ -734,7 +734,7 @@ struct is_a<CSSCustomIdentValue> {
 };
 
 
-using CSSVariableTokenList = std::pmr::vector<CSSToken>;
+using CSSVariableTokenList = std::vector<CSSToken>;
 
 class CSSVariableData : public HeapMember, public RefCounted<CSSVariableData> {
 public:
@@ -1067,7 +1067,7 @@ struct CSSCalc {
     float value = 0;
 };
 
-using CSSCalcList = std::pmr::vector<CSSCalc>;
+using CSSCalcList = std::vector<CSSCalc>;
 
 constexpr float kCalcInfinity = 1e9f;
 

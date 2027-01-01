@@ -485,7 +485,7 @@ RefPtr<TextShape> TextShape::createForText(const UString& text, Direction direct
 
     float totalWidth = 0.f;
     uint32_t runOffset = 0;
-    TextShapeRunList textRuns(heap);
+    TextShapeRunList textRuns;
     while(runOffset < textLength) {
         auto fontData = nextFontData;
         auto scriptCode = nextScriptCode;
@@ -590,7 +590,7 @@ RefPtr<TextShape> TextShape::createForTabs(const UString& text, Direction direct
     uint32_t startIndex = 0;
     uint32_t totalLength = text.length();
 
-    TextShapeRunList runs(heap);
+    TextShapeRunList runs;
     if(auto fontData = font->primaryFont()) {
         auto tabWidth = style->tabWidth(fontData->spaceWidth());
         auto spaceGlyph = fontData->spaceGlyph();

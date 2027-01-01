@@ -303,7 +303,7 @@ protected:
     FontData() = default;
 };
 
-using FontDataList = std::pmr::vector<RefPtr<FontData>>;
+using FontDataList = std::vector<RefPtr<FontData>>;
 
 class SimpleFontData final : public FontData {
 public:

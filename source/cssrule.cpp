@@ -1211,7 +1211,7 @@ CSSCounterStyle* CSSCounterStyleMap::findCounterStyle(const GlobalString& name) 
 }
 
 CSSCounterStyleMap::CSSCounterStyleMap(Heap* heap, const CSSRuleList& rules, const CSSCounterStyleMap* parent)
-    : m_parent(parent), m_counterStyles(heap)
+    : m_parent(parent)
 {
     for(const auto& rule : rules) {
         auto counterStyle = CSSCounterStyle::create(heap, to<CSSCounterStyleRule>(*rule));

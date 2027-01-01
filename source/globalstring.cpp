@@ -21,7 +21,7 @@ public:
     const HeapString* add(std::string_view value);
 
 private:
-    using StringSet = std::pmr::set<HeapString, std::less<>>;
+    using StringSet = std::set<HeapString, std::less<>>;
     Heap m_heap;
     StringSet m_table;
     std::mutex m_mutex;
@@ -29,7 +29,6 @@ private:
 
 GlobalStringTable::GlobalStringTable()
     : m_heap(1024 * 24)
-    , m_table(&m_heap)
 {
 }
 

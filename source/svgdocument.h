@@ -17,7 +17,7 @@
 namespace plutobook {
 
 using SVGPropertyEntry = std::pair<GlobalString, SVGProperty*>;
-using SVGPropertyEntryList = std::pmr::forward_list<SVGPropertyEntry>;
+using SVGPropertyEntryList = std::forward_list<SVGPropertyEntry>;
 
 class SVGResourceContainerBox;
 class SVGResourceClipperBox;

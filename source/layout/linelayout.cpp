@@ -2034,8 +2034,6 @@ void LineLayout::clearLines()
 
 LineLayout::LineLayout(BlockFlowBox* block)
     : m_block(block)
-    , m_lines(block->heap())
-    , m_data(block->heap())
     , m_orphans(block->style()->orphans())
     , m_widows(block->style()->widows())
 {

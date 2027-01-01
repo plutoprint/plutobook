@@ -831,14 +831,6 @@ RefPtr<BoxStyle> PageStyleBuilder::build()
 
 CSSStyleSheet::CSSStyleSheet(Document* document)
     : m_document(document)
-    , m_idRules(document->heap())
-    , m_classRules(document->heap())
-    , m_tagRules(document->heap())
-    , m_attributeRules(document->heap())
-    , m_pseudoRules(document->heap())
-    , m_universalRules(document->heap())
-    , m_pageRules(document->heap())
-    , m_fontFaces(document->heap())
 {
 }
 
@@ -1308,7 +1300,7 @@ void CSSStyleSheet::addCounterStyleRule(CSSCounterStyleRule& rule)
 {
     assert(m_counterStyleMap == nullptr);
     if(m_counterStyleRules == nullptr)
-        m_counterStyleRules = std::make_unique<CSSRuleList>(m_document->heap());
+        m_counterStyleRules = std::make_unique<CSSRuleList>();
     m_counterStyleRules->push_back(rule);
 }
 

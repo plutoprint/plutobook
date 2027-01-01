@@ -34,27 +34,24 @@ class CSSMediaRule;
 
 enum class CSSStyleOrigin : uint8_t;
 
-using CSSRuleList = std::pmr::vector<RefPtr<CSSRule>>;
-using CSSRuleDataList = std::pmr::vector<CSSRuleData>;
-using CSSPageRuleDataList = std::pmr::vector<CSSPageRuleData>;
+using CSSRuleList = std::vector<RefPtr<CSSRule>>;
+using CSSRuleDataList = std::vector<CSSRuleData>;
+using CSSPageRuleDataList = std::vector<CSSPageRuleData>;
 
 template<typename T>
 class CSSRuleDataMap {
 public:
-    explicit CSSRuleDataMap(Heap* heap) : m_table(heap) {}
-
     bool add(const T& name, CSSRuleData&& rule);
     const CSSRuleDataList* get(const T& name) const;
 
 private:
-    std::pmr::map<T, CSSRuleDataList> m_table;
+    std::map<T, CSSRuleDataList> m_table;
 };
 
 template<typename T>
 bool CSSRuleDataMap<T>::add(const T& name, CSSRuleData&& rule)
 {
-    auto resource = m_table.get_allocator().resource();
-    auto [it, inserted] = m_table.try_emplace(name, CSSRuleDataList(resource));
+    auto [it, inserted] = m_table.try_emplace(name);
     it->second.push_back(std::move(rule));
     return inserted;
 }
@@ -81,7 +78,7 @@ struct FontSelectionDescription;
 enum class PseudoType : uint8_t;
 enum class PageMarginType : uint8_t;
 
-using CSSFontFaceMap = std::pmr::map<GlobalString, std::map<FontSelectionDescription, RefPtr<SegmentedFontFace>>>;
+using CSSFontFaceMap = std::map<GlobalString, std::map<FontSelectionDescription, RefPtr<SegmentedFontFace>>>;
 
 class CSSStyleSheet {
 public:

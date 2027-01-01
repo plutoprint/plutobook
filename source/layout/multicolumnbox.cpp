@@ -29,7 +29,6 @@ MultiColumnRowBox* MultiColumnRowBox::create(MultiColumnFlowBox* columnFlow, con
 MultiColumnRowBox::MultiColumnRowBox(MultiColumnFlowBox* columnFlow, const RefPtr<BoxStyle>& style)
     : BoxFrame(nullptr, style)
     , m_columnFlow(columnFlow)
-    , m_runs(style->heap())
 {
 }
 

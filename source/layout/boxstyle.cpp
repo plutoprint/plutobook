@@ -1203,7 +1203,7 @@ CSSVariableData* BoxStyle::getCustom(std::string_view name) const
 void BoxStyle::setCustom(const HeapString& name, RefPtr<CSSVariableData> value)
 {
     if(m_customProperties == nullptr)
-        m_customProperties = std::make_unique<CSSCustomPropertyMap>(heap());
+        m_customProperties = std::make_unique<CSSCustomPropertyMap>();
     m_customProperties->insert_or_assign(name, std::move(value));
 }
 
@@ -2981,7 +2981,7 @@ HeapString BoxStyle::convertLocalUrlOrNone(const CSSValue& value)
 BoxStyle::~BoxStyle() = default;
 
 BoxStyle::BoxStyle(Node* node, const BoxStyle* parentStyle, PseudoType pseudoType, Display display)
-    : m_node(node), m_parentStyle(parentStyle), m_properties(node->heap())
+    : m_node(node), m_parentStyle(parentStyle)
     , m_display(display), m_originalDisplay(display), m_pseudoType(pseudoType)
 {
     if(node->isSVGElement())

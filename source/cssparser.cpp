@@ -24,7 +24,7 @@ CSSParser::CSSParser(const CSSParserContext& context, Heap* heap)
 
 CSSRuleList CSSParser::parseSheet(std::string_view content)
 {
-    CSSRuleList rules(m_heap);
+    CSSRuleList rules;
     CSSTokenizer tokenizer(content);
     CSSTokenStream input(tokenizer.tokenize());
     consumeRuleList(input, rules);
@@ -33,7 +33,7 @@ CSSRuleList CSSParser::parseSheet(std::string_view content)
 
 CSSPropertyList CSSParser::parseStyle(std::string_view content)
 {
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     CSSTokenizer tokenizer(content);
     CSSTokenStream input(tokenizer.tokenize());
     consumeDeclarationList(input, properties, CSSRuleType::Style);
@@ -42,7 +42,7 @@ CSSPropertyList CSSParser::parseStyle(std::string_view content)
 
 CSSMediaQueryList CSSParser::parseMediaQueries(std::string_view content)
 {
-    CSSMediaQueryList queries(m_heap);
+    CSSMediaQueryList queries;
     CSSTokenizer tokenizer(content);
     CSSTokenStream input(tokenizer.tokenize());
     consumeMediaQueries(input, queries);
@@ -51,7 +51,7 @@ CSSMediaQueryList CSSParser::parseMediaQueries(std::string_view content)
 
 CSSPropertyList CSSParser::parseSubstitutedValue(CSSTokenStream input, CSSPropertyID id, bool important)
 {
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     if(consumeDescriptor(input, properties, id, important)) {
         return properties;
     }
@@ -216,7 +216,7 @@ bool CSSParser::consumeMediaQuery(CSSTokenStream& input, CSSMediaQueryList& quer
         return false;
     }
 
-    CSSMediaFeatureList features(m_heap);
+    CSSMediaFeatureList features;
     if(type == CSSMediaQuery::Type::None
         && restrictor == CSSMediaQuery::Restrictor::Not) {
         if(!consumeMediaFeature(input, features))
@@ -286,11 +286,11 @@ RefPtr<CSSStyleRule> CSSParser::consumeStyleRule(CSSTokenStream& input)
     auto prelude = input.consumeComponentsUntil<CSSToken::Type::LeftCurlyBracket>();
     if(input.empty())
         return nullptr;
-    CSSSelectorList selectors(m_heap);
+    CSSSelectorList selectors;
     auto block = input.consumeBlock();
     if(!consumeSelectorList(prelude, selectors, false))
         return nullptr;
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::Style);
     return CSSStyleRule::create(m_heap, std::move(selectors), std::move(properties));
 }
@@ -338,7 +338,7 @@ RefPtr<CSSImportRule> CSSParser::consumeImportRule(CSSTokenStream& input)
     auto token = consumeStringOrUrlToken(input);
     if(token == nullptr)
         return nullptr;
-    CSSMediaQueryList queries(m_heap);
+    CSSMediaQueryList queries;
     consumeMediaQueries(input, queries);
     return CSSImportRule::create(m_heap, m_context.origin(), m_context.completeUrl(token->data()), std::move(queries));
 }
@@ -366,10 +366,10 @@ RefPtr<CSSNamespaceRule> CSSParser::consumeNamespaceRule(CSSTokenStream& input)
 
 RefPtr<CSSMediaRule> CSSParser::consumeMediaRule(CSSTokenStream& prelude, CSSTokenStream& block)
 {
-    CSSMediaQueryList queries(m_heap);
+    CSSMediaQueryList queries;
     consumeMediaQueries(prelude, queries);
 
-    CSSRuleList rules(m_heap);
+    CSSRuleList rules;
     consumeRuleList(block, rules);
     return CSSMediaRule::create(m_heap, std::move(queries), std::move(rules));
 }
@@ -378,7 +378,7 @@ RefPtr<CSSFontFaceRule> CSSParser::consumeFontFaceRule(CSSTokenStream& prelude, 
 {
     if(!prelude.empty())
         return nullptr;
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::FontFace);
     return CSSFontFaceRule::create(m_heap, std::move(properties));
 }
@@ -431,18 +431,18 @@ RefPtr<CSSCounterStyleRule> CSSParser::consumeCounterStyleRule(CSSTokenStream& p
 
     if(!prelude.empty())
         return nullptr;
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::CounterStyle);
     return CSSCounterStyleRule::create(m_heap, name.value(), std::move(properties));
 }
 
 RefPtr<CSSPageRule> CSSParser::consumePageRule(CSSTokenStream& prelude, CSSTokenStream& block)
 {
-    CSSPageSelectorList selectors(m_heap);
+    CSSPageSelectorList selectors;
     if(!consumePageSelectorList(prelude, selectors))
         return nullptr;
-    CSSPageMarginRuleList margins(m_heap);
-    CSSPropertyList properties(m_heap);
+    CSSPageMarginRuleList margins;
+    CSSPropertyList properties;
     while(!block.empty()) {
         switch(block->type()) {
         case CSSToken::Type::Whitespace:
@@ -507,7 +507,7 @@ RefPtr<CSSPageMarginRule> CSSParser::consumePageMarginRule(CSSTokenStream& input
     }
 
     auto block = input.consumeBlock();
-    CSSPropertyList properties(m_heap);
+    CSSPropertyList properties;
     consumeDeclarationList(block, properties, CSSRuleType::PageMargin);
     return CSSPageMarginRule::create(m_heap, marginType.value(), std::move(properties));
 }
@@ -532,7 +532,7 @@ bool CSSParser::consumePageSelectorList(CSSTokenStream& input, CSSPageSelectorLi
 {
     if(!input.empty()) {
         do {
-            CSSPageSelector selector(m_heap);
+            CSSPageSelector selector;
             if(!consumePageSelector(input, selector))
                 return false;
             selectors.push_front(std::move(selector));
@@ -594,7 +594,7 @@ bool CSSParser::consumePageSelector(CSSTokenStream& input, CSSPageSelector& sele
 bool CSSParser::consumeSelectorList(CSSTokenStream& input, CSSSelectorList& selectors, bool relative)
 {
     do {
-        CSSSelector selector(m_heap);
+        CSSSelector selector;
         if(!consumeSelector(input, selector, relative))
             return false;
         selectors.push_front(std::move(selector));
@@ -611,7 +611,7 @@ bool CSSParser::consumeSelector(CSSTokenStream& input, CSSSelector& selector, bo
 
     do {
         bool failed = false;
-        CSSCompoundSelector sel(m_heap);
+        CSSCompoundSelector sel;
         if(!consumeCompoundSelector(input, sel, failed))
             return !failed ? combinator == CSSComplexSelector::Combinator::Descendant : false;
         selector.emplace_front(combinator, std::move(sel));
@@ -876,7 +876,7 @@ bool CSSParser::consumePseudoSelector(CSSTokenStream& input, CSSCompoundSelector
         case CSSSimpleSelector::MatchType::PseudoClassNot:
         case CSSSimpleSelector::MatchType::PseudoClassHas:
         case CSSSimpleSelector::MatchType::PseudoClassWhere: {
-            CSSSelectorList subSelectors(m_heap);
+            CSSSelectorList subSelectors;
             if(!consumeSelectorList(block, subSelectors, matchType == CSSSimpleSelector::MatchType::PseudoClassHas))
                 return false;
             selector.emplace_front(*matchType, std::move(subSelectors));
@@ -2052,7 +2052,7 @@ static std::optional<float> consumeConstantCalc(CSSTokenStream& input, CSSCalcTy
 
 RefPtr<CSSValue> CSSParser::consumeCalc(CSSTokenStream& input, bool allowNegativeValues, bool allowUnitlessLengths, bool allowPercentages)
 {
-    CSSCalcList values(m_heap);
+    CSSCalcList values;
     CSSTokenStreamGuard guard(input);
     auto resultType = consumeCalcValues(input, values);
     if(resultType == std::nullopt || resultType == CSSCalcType::Angle)
@@ -2398,7 +2398,7 @@ RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
         return CSSPairValue::create(m_heap, center, center);
     };
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     values.push_back(resolveShape());
     values.push_back(resolveSize());
     values.push_back(resolvePosition());
@@ -2407,7 +2407,7 @@ RefPtr<CSSValue> CSSParser::consumeRadialGradientGeometry(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeGradientStops(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         if(!values.empty()) {
             if(auto hint = consumeLengthOrPercent(input, true, false)) {
@@ -2773,7 +2773,7 @@ RefPtr<CSSValue> CSSParser::consumeQuotes(CSSTokenStream& input)
 {
     if(auto value = consumeNoneOrAuto(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto first = consumeString(input);
         if(first == nullptr)
@@ -2790,7 +2790,7 @@ RefPtr<CSSValue> CSSParser::consumeContent(CSSTokenStream& input)
 {
     if(auto value = consumeNoneOrNormal(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeString(input);
         if(value == nullptr)
@@ -2890,7 +2890,7 @@ RefPtr<CSSValue> CSSParser::consumeContentQrCode(CSSTokenStream& input)
     auto text = consumeString(input);
     if(text == nullptr)
         return nullptr;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     values.push_back(std::move(text));
     if(input.consumeCommaIncludingWhitespace()) {
         auto fill = consumeColor(input);
@@ -2909,7 +2909,7 @@ RefPtr<CSSValue> CSSParser::consumeCounter(CSSTokenStream& input, bool increment
 {
     if(auto value = consumeNone(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto name = consumeCustomIdent(input);
         if(name == nullptr)
@@ -2975,7 +2975,7 @@ RefPtr<CSSValue> CSSParser::consumeContentText(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeBookmarkLabel(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeString(input);
         if(value == nullptr)
@@ -3100,7 +3100,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFamilyName(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeFontFamily(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeFontFamilyName(input);
         if(value == nullptr)
@@ -3156,7 +3156,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFeatureSettings(CSSTokenStream& input)
 {
     if(auto value = consumeNormal(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeFontFeature(input);
         if(value == nullptr)
@@ -3190,7 +3190,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariationSettings(CSSTokenStream& input)
 {
     if(auto value = consumeNormal(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeFontVariation(input);
         if(value == nullptr)
@@ -3231,7 +3231,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantEastAsian(CSSTokenStream& input)
     bool consumedEastAsianWidth = false;
     bool consumedEastAsianRuby = false;
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto ident = consumeFontVariantEastAsianIdent(input);
         if(ident == nullptr)
@@ -3278,7 +3278,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantLigatures(CSSTokenStream& input)
     bool consumedDiscretionaryLigatures = false;
     bool consumedContextualLigatures = false;
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto ident = consumeFontVariantLigaturesIdent(input);
         if(ident == nullptr)
@@ -3329,7 +3329,7 @@ RefPtr<CSSValue> CSSParser::consumeFontVariantNumeric(CSSTokenStream& input)
     bool consumedOrdinal = false;
     bool consumedSlashedZero = false;
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto ident = consumeFontVariantNumericIdent(input);
         if(ident == nullptr)
@@ -3433,7 +3433,7 @@ RefPtr<CSSValue> CSSParser::consumeDashList(CSSTokenStream& input)
 {
     if(auto value = consumeNone(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeLengthOrPercent(input, false, true);
         if(value == nullptr || (input.consumeCommaIncludingWhitespace() && input.empty()))
@@ -3512,7 +3512,7 @@ RefPtr<CSSValue> CSSParser::consumeTextDecorationLine(CSSTokenStream& input)
     bool consumedOverline = false;
     bool consumedLineThrough = false;
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto ident = consumeIdent(input, table);
         if(ident == nullptr)
@@ -3752,7 +3752,7 @@ RefPtr<CSSValue> CSSParser::consumeBackgroundLayer(CSSTokenStream& input, CSSPro
 
 RefPtr<CSSValue> CSSParser::consumeBackgroundLayers(CSSTokenStream& input, CSSPropertyID id)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeBackgroundLayer(input, id);
         if(value == nullptr)
@@ -3783,7 +3783,7 @@ RefPtr<CSSValue> CSSParser::consumeTransformValue(CSSTokenStream& input)
     auto id = matchIdent(table, input->data());
     if(id == std::nullopt)
         return nullptr;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     auto block = input.consumeBlock();
     block.consumeWhitespace();
     switch(id.value()) {
@@ -3866,7 +3866,7 @@ RefPtr<CSSValue> CSSParser::consumeTransform(CSSTokenStream& input)
 {
     if(auto value = consumeNone(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeTransformValue(input);
         if(value == nullptr)
@@ -3886,7 +3886,7 @@ RefPtr<CSSValue> CSSParser::consumePaintOrder(CSSTokenStream& input)
         {"markers", CSSValueID::Markers}
     };
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeIdent(input, table);
         if(value == nullptr)
@@ -4764,13 +4764,13 @@ bool CSSParser::consumeFlex(CSSTokenStream& input, CSSPropertyList& properties, 
 
 bool CSSParser::consumeBackground(CSSTokenStream& input, CSSPropertyList& properties, bool important)
 {
-    CSSValueList images(m_heap);
-    CSSValueList repeats(m_heap);
-    CSSValueList attachments(m_heap);
-    CSSValueList origins(m_heap);
-    CSSValueList clips(m_heap);
-    CSSValueList positions(m_heap);
-    CSSValueList sizes(m_heap);
+    CSSValueList images;
+    CSSValueList repeats;
+    CSSValueList attachments;
+    CSSValueList origins;
+    CSSValueList clips;
+    CSSValueList positions;
+    CSSValueList sizes;
 
     RefPtr<CSSValue> color;
     do {
@@ -4958,9 +4958,9 @@ bool CSSParser::consumeFontVariant(CSSTokenStream& input, CSSPropertyList& prope
     RefPtr<CSSValue> emoji;
     RefPtr<CSSValue> position;
 
-    CSSValueList eastAsian(m_heap);
-    CSSValueList ligatures(m_heap);
-    CSSValueList numeric(m_heap);
+    CSSValueList eastAsian;
+    CSSValueList ligatures;
+    CSSValueList numeric;
     while(!input.empty()) {
         if(caps == nullptr && (caps = consumeFontVariantCapsIdent(input)))
             continue;
@@ -5180,7 +5180,7 @@ bool CSSParser::consumeShorthand(CSSTokenStream& input, CSSPropertyList& propert
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceSource(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     if(input->type() == CSSToken::Type::Function && identMatches("local", input->data())) {
         auto block = input.consumeBlock();
         block.consumeWhitespace();
@@ -5212,7 +5212,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceSource(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceSrc(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeFontFaceSource(input);
         if(value == nullptr)
@@ -5253,7 +5253,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceStyle(CSSTokenStream& input)
     auto endAngle = consumeAngle(input);
     if(endAngle == nullptr)
         endAngle = startAngle;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     values.push_back(std::move(ident));
     values.push_back(std::move(startAngle));
     values.push_back(std::move(endAngle));
@@ -5275,7 +5275,7 @@ RefPtr<CSSValue> CSSParser::consumeFontFaceStretch(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeFontFaceUnicodeRange(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         if(input->type() != CSSToken::Type::UnicodeRange)
             return nullptr;
@@ -5355,7 +5355,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleRange(CSSTokenStream& input)
 {
     if(auto value = consumeAuto(input))
         return value;
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto lowerBound = consumeCounterStyleRangeBound(input);
         if(lowerBound == nullptr)
@@ -5385,7 +5385,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStylePad(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeCounterStyleSymbols(CSSTokenStream& input)
 {
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto symbol = consumeCounterStyleSymbol(input);
         if(symbol == nullptr)
@@ -5399,7 +5399,7 @@ RefPtr<CSSValue> CSSParser::consumeCounterStyleAdditiveSymbols(CSSTokenStream& i
 {
     const CSSIntegerValue* lastInteger = nullptr;
 
-    CSSValueList values(m_heap);
+    CSSValueList values;
     do {
         auto value = consumeCounterStylePad(input);
         if(value == nullptr)

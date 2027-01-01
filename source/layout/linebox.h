@@ -142,7 +142,7 @@ struct is_a<ReplacedLineBox> {
     static bool check(const LineBox& line) { return line.isReplacedLineBox(); }
 };
 
-using LineBoxList = std::pmr::vector<LineBox*>;
+using LineBoxList = std::vector<LineBox*>;
 
 class FlowLineBox : public LineBox {
 public:
