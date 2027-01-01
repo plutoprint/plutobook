@@ -299,6 +299,7 @@ public:
 
 private:
     HTMLDocument(Book* book, std::string_view baseUrl);
+    friend class Heap;
 };
 
 template<>

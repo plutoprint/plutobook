@@ -1097,7 +1097,7 @@ void HTMLBaseElement::finishParsingDocument()
 
 std::unique_ptr<HTMLDocument> HTMLDocument::create(Book* book, std::string_view baseUrl)
 {
-    return std::unique_ptr<HTMLDocument>(new (book->heap()) HTMLDocument(book, baseUrl));
+    return book->heap()->createUnique<HTMLDocument>(book, baseUrl);
 }
 
 bool HTMLDocument::parse(std::string_view content)

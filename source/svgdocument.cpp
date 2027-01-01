@@ -1042,7 +1042,7 @@ void SVGTitleElement::finishParsingDocument()
 
 std::unique_ptr<SVGDocument> SVGDocument::create(Book* book, std::string_view baseUrl)
 {
-    return std::unique_ptr<SVGDocument>(new (book->heap()) SVGDocument(book, baseUrl));
+    return book->heap()->createUnique<SVGDocument>(book, baseUrl);
 }
 
 SVGDocument::SVGDocument(Book* book, std::string_view baseUrl)

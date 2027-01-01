@@ -15,7 +15,7 @@ namespace plutobook {
 
 std::unique_ptr<XMLDocument> XMLDocument::create(Book* book, std::string_view baseUrl)
 {
-    return std::unique_ptr<XMLDocument>(new (book->heap()) XMLDocument(book, baseUrl));
+    return book->heap()->createUnique<XMLDocument>(book, baseUrl);
 }
 
 bool XMLDocument::parse(std::string_view content)

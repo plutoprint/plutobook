@@ -158,7 +158,7 @@ bool TextNode::shouldCreateBox(const Box* parent) const
 
 Node* TextNode::cloneNode(bool deep)
 {
-    return new (heap()) TextNode(document(), data());
+    return heap()->create<TextNode>(document(), data());
 }
 
 Box* TextNode::createBox(const RefPtr<BoxStyle>& style)
@@ -762,112 +762,112 @@ bool Document::setContainerSize(float width, float height)
 
 TextNode* Document::createTextNode(std::string_view value)
 {
-    return new (m_book->heap()) TextNode(this, m_book->heap()->createString(value));
+    return m_book->heap()->create<TextNode>(this, m_book->heap()->createString(value));
 }
 
 Element* Document::createElement(const GlobalString& namespaceURI, const GlobalString& tagName)
 {
     if(namespaceURI == xhtmlNs) {
         if(tagName == bodyTag)
-            return new (m_book->heap()) HTMLBodyElement(this);
+            return m_book->heap()->create<HTMLBodyElement>(this);
         if(tagName == fontTag)
-            return new (m_book->heap()) HTMLFontElement(this);
+            return m_book->heap()->create<HTMLFontElement>(this);
         if(tagName == imgTag)
-            return new (m_book->heap()) HTMLImageElement(this);
+            return m_book->heap()->create<HTMLImageElement>(this);
         if(tagName == hrTag)
-            return new (m_book->heap()) HTMLHRElement(this);
+            return m_book->heap()->create<HTMLHRElement>(this);
         if(tagName == brTag)
-            return new (m_book->heap()) HTMLBRElement(this);
+            return m_book->heap()->create<HTMLBRElement>(this);
         if(tagName == wbrTag)
-            return new (m_book->heap()) HTMLWBRElement(this);
+            return m_book->heap()->create<HTMLWBRElement>(this);
         if(tagName == liTag)
-            return new (m_book->heap()) HTMLLIElement(this);
+            return m_book->heap()->create<HTMLLIElement>(this);
         if(tagName == olTag)
-            return new (m_book->heap()) HTMLOLElement(this);
+            return m_book->heap()->create<HTMLOLElement>(this);
         if(tagName == tableTag)
-            return new (m_book->heap()) HTMLTableElement(this);
+            return m_book->heap()->create<HTMLTableElement>(this);
         if(tagName == theadTag || tagName == tbodyTag || tagName == tfootTag)
-            return new (m_book->heap()) HTMLTableSectionElement(this, tagName);
+            return m_book->heap()->create<HTMLTableSectionElement>(this, tagName);
         if(tagName == trTag)
-            return new (m_book->heap()) HTMLTableRowElement(this);
+            return m_book->heap()->create<HTMLTableRowElement>(this);
         if(tagName == colTag || tagName == colgroupTag)
-            return new (m_book->heap()) HTMLTableColElement(this, tagName);
+            return m_book->heap()->create<HTMLTableColElement>(this, tagName);
         if(tagName == tdTag || tagName == thTag)
-            return new (m_book->heap()) HTMLTableCellElement(this, tagName);
+            return m_book->heap()->create<HTMLTableCellElement>(this, tagName);
         if(tagName == inputTag)
-            return new (m_book->heap()) HTMLInputElement(this);
+            return m_book->heap()->create<HTMLInputElement>(this);
         if(tagName == textareaTag)
-            return new (m_book->heap()) HTMLTextAreaElement(this);
+            return m_book->heap()->create<HTMLTextAreaElement>(this);
         if(tagName == selectTag)
-            return new (m_book->heap()) HTMLSelectElement(this);
+            return m_book->heap()->create<HTMLSelectElement>(this);
         if(tagName == styleTag)
-            return new (m_book->heap()) HTMLStyleElement(this);
+            return m_book->heap()->create<HTMLStyleElement>(this);
         if(tagName == linkTag)
-            return new (m_book->heap()) HTMLLinkElement(this);
+            return m_book->heap()->create<HTMLLinkElement>(this);
         if(tagName == titleTag)
-            return new (m_book->heap()) HTMLTitleElement(this);
+            return m_book->heap()->create<HTMLTitleElement>(this);
         if(tagName == metaTag)
-            return new (m_book->heap()) HTMLMetaElement(this);
+            return m_book->heap()->create<HTMLMetaElement>(this);
         if(tagName == baseTag)
-            return new (m_book->heap()) HTMLBaseElement(this);
-        return new (m_book->heap()) HTMLElement(this, tagName);
+            return m_book->heap()->create<HTMLBaseElement>(this);
+        return m_book->heap()->create<HTMLElement>(this, tagName);
     }
 
     if(namespaceURI == svgNs) {
         if(tagName == svgTag)
-            return new (m_book->heap()) SVGSVGElement(this);
+            return m_book->heap()->create<SVGSVGElement>(this);
         if(tagName == useTag)
-            return new (m_book->heap()) SVGUseElement(this);
+            return m_book->heap()->create<SVGUseElement>(this);
         if(tagName == imageTag)
-            return new (m_book->heap()) SVGImageElement(this);
+            return m_book->heap()->create<SVGImageElement>(this);
         if(tagName == symbolTag)
-            return new (m_book->heap()) SVGSymbolElement(this);
+            return m_book->heap()->create<SVGSymbolElement>(this);
         if(tagName == aTag)
-            return new (m_book->heap()) SVGAElement(this);
+            return m_book->heap()->create<SVGAElement>(this);
         if(tagName == gTag)
-            return new (m_book->heap()) SVGGElement(this);
+            return m_book->heap()->create<SVGGElement>(this);
         if(tagName == defsTag)
-            return new (m_book->heap()) SVGDefsElement(this);
+            return m_book->heap()->create<SVGDefsElement>(this);
         if(tagName == lineTag)
-            return new (m_book->heap()) SVGLineElement(this);
+            return m_book->heap()->create<SVGLineElement>(this);
         if(tagName == rectTag)
-            return new (m_book->heap()) SVGRectElement(this);
+            return m_book->heap()->create<SVGRectElement>(this);
         if(tagName == circleTag)
-            return new (m_book->heap()) SVGCircleElement(this);
+            return m_book->heap()->create<SVGCircleElement>(this);
         if(tagName == ellipseTag)
-            return new (m_book->heap()) SVGEllipseElement(this);
+            return m_book->heap()->create<SVGEllipseElement>(this);
         if(tagName == polylineTag || tagName == polygonTag)
-            return new (m_book->heap()) SVGPolyElement(this, tagName);
+            return m_book->heap()->create<SVGPolyElement>(this, tagName);
         if(tagName == pathTag)
-            return new (m_book->heap()) SVGPathElement(this);
+            return m_book->heap()->create<SVGPathElement>(this);
         if(tagName == tspanTag)
-            return new (m_book->heap()) SVGTSpanElement(this);
+            return m_book->heap()->create<SVGTSpanElement>(this);
         if(tagName == textPathTag)
-            return new (m_book->heap()) SVGTextPathElement(this);
+            return m_book->heap()->create<SVGTextPathElement>(this);
         if(tagName == textTag)
-            return new (m_book->heap()) SVGTextElement(this);
+            return m_book->heap()->create<SVGTextElement>(this);
         if(tagName == markerTag)
-            return new (m_book->heap()) SVGMarkerElement(this);
+            return m_book->heap()->create<SVGMarkerElement>(this);
         if(tagName == clipPathTag)
-            return new (m_book->heap()) SVGClipPathElement(this);
+            return m_book->heap()->create<SVGClipPathElement>(this);
         if(tagName == maskTag)
-            return new (m_book->heap()) SVGMaskElement(this);
+            return m_book->heap()->create<SVGMaskElement>(this);
         if(tagName == patternTag)
-            return new (m_book->heap()) SVGPatternElement(this);
+            return m_book->heap()->create<SVGPatternElement>(this);
         if(tagName == stopTag)
-            return new (m_book->heap()) SVGStopElement(this);
+            return m_book->heap()->create<SVGStopElement>(this);
         if(tagName == linearGradientTag)
-            return new (m_book->heap()) SVGLinearGradientElement(this);
+            return m_book->heap()->create<SVGLinearGradientElement>(this);
         if(tagName == radialGradientTag)
-            return new (m_book->heap()) SVGRadialGradientElement(this);
+            return m_book->heap()->create<SVGRadialGradientElement>(this);
         if(tagName == styleTag)
-            return new (m_book->heap()) SVGStyleElement(this);
+            return m_book->heap()->create<SVGStyleElement>(this);
         if(tagName == titleTag)
-            return new (m_book->heap()) SVGTitleElement(this);
-        return new (m_book->heap()) SVGElement(this, tagName);
+            return m_book->heap()->create<SVGTitleElement>(this);
+        return m_book->heap()->create<SVGElement>(this, tagName);
     }
 
-    return new (m_book->heap()) Element(this, namespaceURI, tagName);
+    return m_book->heap()->create<Element>(this, namespaceURI, tagName);
 }
 
 Element* Document::bodyElement() const
