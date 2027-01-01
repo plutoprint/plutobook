@@ -164,8 +164,8 @@ Node* TextNode::cloneNode(bool deep)
 Box* TextNode::createBox(const RefPtr<BoxStyle>& style)
 {
     if(parentNode()->isSVGElement())
-        return new (heap()) SVGInlineTextBox(this, style);
-    auto box = new (heap()) TextBox(this, style);
+        return heap()->create<SVGInlineTextBox>(this, style);
+    auto box = heap()->create<TextBox>(this, style);
     box->setText(m_data);
     return box;
 }
@@ -1143,7 +1143,7 @@ Node* Document::cloneNode(bool deep)
 
 Box* Document::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (m_book->heap()) BoxView(this, style);
+    return m_book->heap()->create<BoxView>(this, style);
 }
 
 void Document::finishParsingDocument()

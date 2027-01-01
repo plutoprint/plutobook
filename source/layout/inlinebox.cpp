@@ -189,7 +189,7 @@ void InlineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase pha
 InlineBox* InlineBox::createContinuation()
 {
     assert(m_continuation == nullptr);
-    m_continuation = new (heap()) InlineBox(nullptr, style());
+    m_continuation = heap()->create<InlineBox>(nullptr, style());
     m_continuation->setIsContinuation(true);
     return m_continuation;
 }

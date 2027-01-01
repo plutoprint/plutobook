@@ -20,7 +20,7 @@ namespace plutobook {
 
 std::unique_ptr<PageBox> PageBox::create(const RefPtr<BoxStyle>& style, uint32_t pageIndex, float pageWidth, float pageHeight, float pageScale)
 {
-    return std::unique_ptr<PageBox>(new (style->heap()) PageBox(style, pageIndex, pageWidth, pageHeight, pageScale));
+    return style->heap()->createUnique<PageBox>(style, pageIndex, pageWidth, pageHeight, pageScale);
 }
 
 PageSize PageBox::pageSize() const
@@ -758,7 +758,7 @@ void PageLayout::buildPageMargin(const Counters& counters, PageBox* pageBox, Pag
         return;
     }
 
-    auto marginBox = new (m_document->heap()) PageMarginBox(marginStyle, marginType);
+    auto marginBox = m_document->heap()->create<PageMarginBox>(marginStyle, marginType);
     Counters marginCounters(counters);
     marginCounters.update(marginBox);
     ContentBoxBuilder(marginCounters, nullptr, marginBox).build(*content);

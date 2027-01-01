@@ -90,7 +90,7 @@ void ContentBoxBuilder::addText(const HeapString& text)
         return;
     }
 
-    auto newBox = new (m_style->heap()) TextBox(nullptr, m_style);
+    auto newBox = m_style->heap()->create<TextBox>(nullptr, m_style);
     newBox->setText(text);
     m_box->addChild(newBox);
     m_lastTextBox = newBox;
@@ -100,7 +100,7 @@ void ContentBoxBuilder::addLeaderText(const HeapString& text)
 {
     if(text.empty())
         return;
-    auto newBox = new (m_style->heap()) LeaderBox(m_style);
+    auto newBox = m_style->heap()->create<LeaderBox>(m_style);
     newBox->setText(text);
     m_box->addChild(newBox);
     m_lastTextBox = nullptr;
@@ -240,7 +240,7 @@ void ContentBoxBuilder::addImage(RefPtr<Image> image)
     if(image == nullptr)
         return;
     auto newStyle = BoxStyle::create(m_style, Display::Inline);
-    auto newBox = new (m_style->heap()) ImageBox(nullptr, newStyle);
+    auto newBox = m_style->heap()->create<ImageBox>(nullptr, newStyle);
     newBox->setImage(std::move(image));
     m_box->addChild(newBox);
     m_lastTextBox = nullptr;

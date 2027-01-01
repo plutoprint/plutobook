@@ -90,7 +90,7 @@ void HTMLElement::buildFirstLetterPseudoBox(SelectorFilter& selectorFilter, Box*
         if(auto textBox = to<TextBox>(child)) {
             const auto& text = textBox->text();
             if(auto length = firstLetterTextLength(text)) {
-                auto newTextBox = new (heap()) TextBox(nullptr, style);
+                auto newTextBox = heap()->create<TextBox>(nullptr, style);
                 newTextBox->setText(text.substring(0, length));
                 textBox->setText(text.substring(length));
 
@@ -460,16 +460,16 @@ Box* HTMLImageElement::createBox(const RefPtr<BoxStyle>& style)
     auto image = srcImage();
     auto text = altText();
     if(image == nullptr && text.empty())
-        return new (heap()) ImageBox(this, style);
+        return heap()->create<ImageBox>(this, style);
     if(image == nullptr) {
         auto container = Box::create(this, style);
-        auto box = new (heap()) TextBox(nullptr, style);
+        auto box = heap()->create<TextBox>(nullptr, style);
         box->setText(text);
         container->addChild(box);
         return container;
     }
 
-    auto box = new (heap()) ImageBox(this, style);
+    auto box = heap()->create<ImageBox>(this, style);
     box->setImage(std::move(image));
     return box;
 }
@@ -521,7 +521,7 @@ HTMLBRElement::HTMLBRElement(Document* document)
 
 Box* HTMLBRElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) LineBreakBox(this, style);
+    return heap()->create<LineBreakBox>(this, style);
 }
 
 HTMLWBRElement::HTMLWBRElement(Document* document)
@@ -531,7 +531,7 @@ HTMLWBRElement::HTMLWBRElement(Document* document)
 
 Box* HTMLWBRElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) WordBreakBox(this, style);
+    return heap()->create<WordBreakBox>(this, style);
 }
 
 HTMLLIElement::HTMLLIElement(Document* document)
@@ -945,7 +945,7 @@ Box* HTMLInputElement::createBox(const RefPtr<BoxStyle>& style)
         return HTMLElement::createBox(style);
     }
 
-    auto box = new (heap()) TextInputBox(this, style);
+    auto box = heap()->create<TextInputBox>(this, style);
     box->setCols(size());
     return box;
 }
@@ -971,7 +971,7 @@ unsigned HTMLTextAreaElement::cols() const
 
 Box* HTMLTextAreaElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    auto box = new (heap()) TextInputBox(this, style);
+    auto box = heap()->create<TextInputBox>(this, style);
     box->setRows(rows());
     box->setCols(cols());
     return box;
@@ -991,7 +991,7 @@ unsigned HTMLSelectElement::size() const
 
 Box* HTMLSelectElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SelectBox(this, style);
+    return heap()->create<SelectBox>(this, style);
 }
 
 HTMLStyleElement::HTMLStyleElement(Document* document)

@@ -135,37 +135,37 @@ Box* Box::create(Node* node, const RefPtr<BoxStyle>& style)
 {
     if(style->pseudoType() == PseudoType::Marker) {
         if(style->listStylePosition() == ListStylePosition::Inside)
-            return new (style->heap()) InsideListMarkerBox(style);
-        return new (style->heap()) OutsideListMarkerBox(style);
+            return style->heap()->create<InsideListMarkerBox>(style);
+        return style->heap()->create<OutsideListMarkerBox>(style);
     }
 
     switch(style->display()) {
     case Display::Inline:
-        return new (style->heap()) InlineBox(node, style);
+        return style->heap()->create<InlineBox>(node, style);
     case Display::Block:
     case Display::InlineBlock:
-        return new (style->heap()) BlockFlowBox(node, style);
+        return style->heap()->create<BlockFlowBox>(node, style);
     case Display::Flex:
     case Display::InlineFlex:
-        return new (style->heap()) FlexibleBox(node, style);
+        return style->heap()->create<FlexibleBox>(node, style);
     case Display::Table:
     case Display::InlineTable:
-        return new (style->heap()) TableBox(node, style);
+        return style->heap()->create<TableBox>(node, style);
     case Display::ListItem:
-        return new (style->heap()) ListItemBox(node, style);
+        return style->heap()->create<ListItemBox>(node, style);
     case Display::TableCell:
-        return new (style->heap()) TableCellBox(node, style);
+        return style->heap()->create<TableCellBox>(node, style);
     case Display::TableRow:
-        return new (style->heap()) TableRowBox(node, style);
+        return style->heap()->create<TableRowBox>(node, style);
     case Display::TableCaption:
-        return new (style->heap()) TableCaptionBox(node, style);
+        return style->heap()->create<TableCaptionBox>(node, style);
     case Display::TableColumn:
     case Display::TableColumnGroup:
-        return new (style->heap()) TableColumnBox(node, style);
+        return style->heap()->create<TableColumnBox>(node, style);
     case Display::TableRowGroup:
     case Display::TableHeaderGroup:
     case Display::TableFooterGroup:
-        return new (style->heap()) TableSectionBox(node, style);
+        return style->heap()->create<TableSectionBox>(node, style);
     default:
         assert(false);
     }
@@ -183,7 +183,7 @@ Box* Box::createAnonymous(Display display, const BoxStyle* parentStyle)
 BlockFlowBox* Box::createAnonymousBlock(const BoxStyle* parentStyle)
 {
     auto newStyle = BoxStyle::create(parentStyle, Display::Block);
-    auto newBlock = new (newStyle->heap()) BlockFlowBox(nullptr, newStyle);
+    auto newBlock = newStyle->heap()->create<BlockFlowBox>(nullptr, newStyle);
     newBlock->setIsAnonymousBlock(true);
     newBlock->setIsAnonymous(true);
     return newBlock;

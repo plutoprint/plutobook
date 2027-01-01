@@ -21,7 +21,7 @@ float MultiColumnContentRun::columnLogicalHeight(float startOffset) const
 MultiColumnRowBox* MultiColumnRowBox::create(MultiColumnFlowBox* columnFlow, const BoxStyle* parentStyle)
 {
     auto newStyle = BoxStyle::create(parentStyle, Display::Block);
-    auto newRow = new (newStyle->heap()) MultiColumnRowBox(columnFlow, newStyle);
+    auto newRow = newStyle->heap()->create<MultiColumnRowBox>(columnFlow, newStyle);
     newRow->setIsAnonymous(true);
     return newRow;
 }
@@ -275,7 +275,7 @@ void MultiColumnRowBox::distributeImplicitBreaks()
 MultiColumnSpanBox* MultiColumnSpanBox::create(BoxFrame* box, const BoxStyle* parentStyle)
 {
     auto newStyle = BoxStyle::create(parentStyle, Display::Block);
-    auto newSpanner = new (newStyle->heap()) MultiColumnSpanBox(box, newStyle);
+    auto newSpanner = newStyle->heap()->create<MultiColumnSpanBox>(box, newStyle);
     newSpanner->setIsAnonymous(true);
     return newSpanner;
 }
@@ -307,7 +307,7 @@ MultiColumnSpanBox::MultiColumnSpanBox(BoxFrame* box, const RefPtr<BoxStyle>& st
 MultiColumnFlowBox* MultiColumnFlowBox::create(const BoxStyle* parentStyle)
 {
     auto newStyle = BoxStyle::create(parentStyle, Display::Block);
-    auto newColumn = new (newStyle->heap()) MultiColumnFlowBox(newStyle);
+    auto newColumn = newStyle->heap()->create<MultiColumnFlowBox>(newStyle);
     newColumn->setIsAnonymous(true);
     return newColumn;
 }

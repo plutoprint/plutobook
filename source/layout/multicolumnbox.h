@@ -108,6 +108,7 @@ private:
     float m_maxColumnHeight{0};
     float m_minimumColumnHeight{0};
     float m_minSpaceShortage{0};
+    friend class Heap;
 };
 
 template<>
@@ -136,6 +137,7 @@ public:
 private:
     MultiColumnSpanBox(BoxFrame* box, const RefPtr<BoxStyle>& style);
     BoxFrame* m_box;
+    friend class Heap;
 };
 
 inline MultiColumnFlowBox* MultiColumnSpanBox::columnFlow() const
@@ -203,6 +205,7 @@ private:
     uint32_t m_columnCount{0};
     float m_columnWidth{0};
     float m_columnGap{0};
+    friend class Heap;
 };
 
 inline BlockFlowBox* MultiColumnFlowBox::columnBlockFlow() const

@@ -52,6 +52,7 @@ private:
     float m_pageWidth;
     float m_pageHeight;
     float m_pageScale;
+    friend class Heap;
 };
 
 inline Rect PageBox::borderBoundingBox() const

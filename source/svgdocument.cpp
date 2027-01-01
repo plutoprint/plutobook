@@ -268,8 +268,8 @@ void SVGSVGElement::collectAttributeStyle(std::string& output, const GlobalStrin
 Box* SVGSVGElement::createBox(const RefPtr<BoxStyle>& style)
 {
     if(isSVGRootNode())
-        return new (heap()) SVGRootBox(this, style);
-    return new (heap()) SVGViewportContainerBox(this, style);
+        return heap()->create<SVGRootBox>(this, style);
+    return heap()->create<SVGViewportContainerBox>(this, style);
 }
 
 bool SVGSVGElement::shouldSynthesizeViewBox() const
@@ -344,7 +344,7 @@ SVGUseElement::SVGUseElement(Document* document)
 
 Box* SVGUseElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTransformableContainerBox(this, style);
+    return heap()->create<SVGTransformableContainerBox>(this, style);
 }
 
 void SVGUseElement::finishParsingDocument()
@@ -436,7 +436,7 @@ SVGImageElement::SVGImageElement(Document* document)
 
 Box* SVGImageElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGImageBox(this, style);
+    return heap()->create<SVGImageBox>(this, style);
 }
 
 RefPtr<Image> SVGImageElement::image() const
@@ -455,7 +455,7 @@ SVGSymbolElement::SVGSymbolElement(Document* document)
 
 Box* SVGSymbolElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGHiddenContainerBox(this, style);
+    return heap()->create<SVGHiddenContainerBox>(this, style);
 }
 
 SVGAElement::SVGAElement(Document* document)
@@ -466,7 +466,7 @@ SVGAElement::SVGAElement(Document* document)
 
 Box* SVGAElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTransformableContainerBox(this, style);
+    return heap()->create<SVGTransformableContainerBox>(this, style);
 }
 
 SVGGElement::SVGGElement(Document* document)
@@ -476,7 +476,7 @@ SVGGElement::SVGGElement(Document* document)
 
 Box* SVGGElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTransformableContainerBox(this, style);
+    return heap()->create<SVGTransformableContainerBox>(this, style);
 }
 
 SVGDefsElement::SVGDefsElement(Document* document)
@@ -486,7 +486,7 @@ SVGDefsElement::SVGDefsElement(Document* document)
 
 Box* SVGDefsElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGHiddenContainerBox(this, style);
+    return heap()->create<SVGHiddenContainerBox>(this, style);
 }
 
 SVGGeometryElement::SVGGeometryElement(Document* document, const GlobalString& tagName)
@@ -507,7 +507,7 @@ SVGPathElement::SVGPathElement(Document* document)
 
 Box* SVGPathElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGPathBox(this, style);
+    return heap()->create<SVGPathBox>(this, style);
 }
 
 SVGShapeElement::SVGShapeElement(Document* document, const GlobalString& tagName)
@@ -517,7 +517,7 @@ SVGShapeElement::SVGShapeElement(Document* document, const GlobalString& tagName
 
 Box* SVGShapeElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGShapeBox(this, style);
+    return heap()->create<SVGShapeBox>(this, style);
 }
 
 SVGLineElement::SVGLineElement(Document* document)
@@ -694,7 +694,7 @@ SVGTSpanElement::SVGTSpanElement(Document* document)
 
 Box* SVGTSpanElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTSpanBox(this, style);
+    return heap()->create<SVGTSpanBox>(this, style);
 }
 
 SVGTextPathElement::SVGTextPathElement(Document* document)
@@ -707,7 +707,7 @@ SVGTextPathElement::SVGTextPathElement(Document* document)
 
 Box* SVGTextPathElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTextPathBox(this, style);
+    return heap()->create<SVGTextPathBox>(this, style);
 }
 
 SVGTextElement::SVGTextElement(Document* document)
@@ -717,7 +717,7 @@ SVGTextElement::SVGTextElement(Document* document)
 
 Box* SVGTextElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGTextBox(this, style);
+    return heap()->create<SVGTextBox>(this, style);
 }
 
 SVGMarkerElement::SVGMarkerElement(Document* document)
@@ -739,7 +739,7 @@ SVGMarkerElement::SVGMarkerElement(Document* document)
 
 Box* SVGMarkerElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourceMarkerBox(this, style);
+    return heap()->create<SVGResourceMarkerBox>(this, style);
 }
 
 Transform SVGMarkerElement::viewBoxToViewTransform(const Size& viewportSize) const
@@ -756,7 +756,7 @@ SVGClipPathElement::SVGClipPathElement(Document* document)
 
 Box* SVGClipPathElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourceClipperBox(this, style);
+    return heap()->create<SVGResourceClipperBox>(this, style);
 }
 
 SVGMaskElement::SVGMaskElement(Document* document)
@@ -778,7 +778,7 @@ SVGMaskElement::SVGMaskElement(Document* document)
 
 Box* SVGMaskElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourceMaskerBox(this, style);
+    return heap()->create<SVGResourceMaskerBox>(this, style);
 }
 
 SVGPatternElement::SVGPatternElement(Document* document)
@@ -850,7 +850,7 @@ SVGPatternAttributes SVGPatternElement::collectPatternAttributes() const
 
 Box* SVGPatternElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourcePatternBox(this, style);
+    return heap()->create<SVGResourcePatternBox>(this, style);
 }
 
 SVGStopElement::SVGStopElement(Document* document)
@@ -868,7 +868,7 @@ Color SVGStopElement::stopColorIncludingOpacity() const
 
 Box* SVGStopElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGGradientStopBox(this, style);
+    return heap()->create<SVGGradientStopBox>(this, style);
 }
 
 SVGGradientElement::SVGGradientElement(Document* document, const GlobalString& tagName)
@@ -948,7 +948,7 @@ SVGLinearGradientAttributes SVGLinearGradientElement::collectGradientAttributes(
 
 Box* SVGLinearGradientElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourceLinearGradientBox(this, style);
+    return heap()->create<SVGResourceLinearGradientBox>(this, style);
 }
 
 SVGRadialGradientElement::SVGRadialGradientElement(Document* document)
@@ -1003,7 +1003,7 @@ SVGRadialGradientAttributes SVGRadialGradientElement::collectGradientAttributes(
 
 Box* SVGRadialGradientElement::createBox(const RefPtr<BoxStyle>& style)
 {
-    return new (heap()) SVGResourceRadialGradientBox(this, style);
+    return heap()->create<SVGResourceRadialGradientBox>(this, style);
 }
 
 SVGStyleElement::SVGStyleElement(Document* document)
