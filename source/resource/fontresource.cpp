@@ -424,22 +424,28 @@ bool FontDataCache::isFamilyAvailable(const GlobalString& family)
 int FontDataCache::addFile(const char* filename)
 {
     std::lock_guard guard(m_mutex);
-    m_families.clear();
-    return plutogfx_fontdb_add_file(m_fontdb, filename);
+    auto count = plutogfx_fontdb_add_file(m_fontdb, filename);
+    if(count)
+        m_families.clear();
+    return count;
 }
 
 int FontDataCache::addDir(const char* dirname)
 {
     std::lock_guard guard(m_mutex);
-    m_families.clear();
-    return plutogfx_fontdb_add_dir(m_fontdb, dirname);
+    auto count = plutogfx_fontdb_add_dir(m_fontdb, dirname);
+    if(count)
+        m_families.clear();
+    return count;
 }
 
 bool FontDataCache::setGenericFamily(const char* generic, const char* family)
 {
     std::lock_guard guard(m_mutex);
+    if(!plutogfx_fontdb_set_generic_family(m_fontdb, generic, family))
+        return false;
     m_families.clear();
-    return plutogfx_fontdb_set_generic_family(m_fontdb, generic, family);
+    return true;
 }
 
 RefPtr<SimpleFontData> FontDataCache::createFontData(plutogfx_font_face_t* face, const FontDataDescription& description)
