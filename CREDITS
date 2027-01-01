@@ -7,8 +7,6 @@ brotli        licenses/brotli
 cairo         licenses/cairo
 curl          licenses/curl
 expat         licenses/expat
-fontconfig    licenses/fontconfig
-freetype      licenses/freetype
 harfbuzz      licenses/harfbuzz
 icu           licenses/icu
 libjpeg-turbo licenses/libjpeg-turbo

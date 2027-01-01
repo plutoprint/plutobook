@@ -374,7 +374,7 @@ Example output:
 
 ## Features
 
-**PlutoBook** is a high-performance document renderer designed for static layout and print-ready output. It supports a broad set of modern web standards, including most of `CSS 3` and parts of `CSS 4`, with input from `HTML5`, `XHTML`, `SVG`, and common image formats like `JPG`, `PNG`, `WEBP`, `GIF`, `BMP`, and `TGA`. Output can be saved directly to `PDF`, or to `PNG`, `JPEG`, and `WEBP` images. Rendering is done by `plutogfx`, PlutoBook's own graphics library, which writes PDF files directly with embedded font subsets and uses `Cairo` only to rasterize image output. It includes robust support for international text layout via `ICU` and `HarfBuzz`, including Arabic, Hebrew, Hindi, and more. Emoji rendering (bitmap and vector) is fully supported. Font handling is powered by `HarfBuzz` and `Fontconfig`, enabling access to all installed system fonts and major font formats. PlutoBook supports `file:` and `data:` URLs out of the box. Remote resources over `http`, `https`, and `ftp` are supported via `libcurl`, and you can plug in a custom fetcher for full control over resource loading.
+**PlutoBook** is a high-performance document renderer designed for static layout and print-ready output. It supports a broad set of modern web standards, including most of `CSS 3` and parts of `CSS 4`, with input from `HTML5`, `XHTML`, `SVG`, and common image formats like `JPG`, `PNG`, `WEBP`, `GIF`, `BMP`, and `TGA`. Output can be saved directly to `PDF`, or to `PNG`, `JPEG`, and `WEBP` images. Rendering is done by `plutogfx`, PlutoBook's own graphics library, which writes PDF files directly with embedded font subsets and uses `Cairo` only to rasterize image output. It includes robust support for international text layout via `ICU` and `HarfBuzz`, including Arabic, Hebrew, Hindi, and more. Emoji rendering (bitmap and vector) is fully supported. Font handling is powered by `HarfBuzz` and a built-in font database that finds all installed system fonts on Linux, macOS, and Windows, and supports major font formats. PlutoBook supports `file:` and `data:` URLs out of the box. Remote resources over `http`, `https`, and `ftp` are supported via `libcurl`, and you can plug in a custom fetcher for full control over resource loading.
 
 For a full breakdown of supported features, see [`FEATURES.md`](FEATURES.md):
 
@@ -462,7 +462,7 @@ To build and install **PlutoBook**, you will need [Meson](http://mesonbuild.com)
 PlutoBook depends on the following external libraries:
 
 - **Required:** `harfbuzz` (7.0 or newer), `expat`, `icu`, `turbojpeg`, `libpng`, `zlib`
-- **Optional:** `cairo` (image output), `fontconfig` (system fonts), `curl` (remote resources), `brotli` (WOFF2 fonts), `webp` (WebP images)
+- **Optional:** `cairo` (image output), `curl` (remote resources), `brotli` (WOFF2 fonts), `webp` (WebP images)
 
 > [!NOTE]
 > For faster builds, it is recommended to install precompiled versions of these libraries through your system's package manager. Otherwise, Meson will build them from source, which may significantly increase build time.
@@ -471,7 +471,7 @@ For **Ubuntu/Debian** users, use the following command to install both required 
 
 ```bash
 sudo apt-get install -y libexpat1-dev libicu-dev \
-    libfontconfig1-dev libharfbuzz-dev libturbojpeg0-dev libpng-dev zlib1g-dev libbrotli-dev \
+    libharfbuzz-dev libturbojpeg0-dev libpng-dev zlib1g-dev libbrotli-dev \
     libcairo2-dev libcurl4-openssl-dev libwebp-dev \
     ninja-build meson
 ```
