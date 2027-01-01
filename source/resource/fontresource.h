@@ -379,7 +379,7 @@ inline RefPtr<SegmentedFontData> SegmentedFontData::create(const FontDataDescrip
 class FontDataCache {
 public:
     RefPtr<SimpleFontData> fontDataForFamily(const GlobalString& family, const FontDataDescription& description);
-    RefPtr<SimpleFontData> fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description);
+    RefPtr<SimpleFontData> fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDescription& description);
 
     bool isFamilyAvailable(const GlobalString& family);
 

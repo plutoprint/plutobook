@@ -67,6 +67,7 @@ typedef struct {
     bool italic;
     bool has_color;
     bool monospace;
+    bool serif;
     bool has_ranges;
     bool broken;
     fontdb_range_array_t ranges;
@@ -109,7 +110,7 @@ static const char* metric_equivalents[][7] = {
     { "Symbol", "Symbol Neu", NULL }
 };
 
-static const char* cjk_families[][7] = {
+static const char* cjk_sans_families[][7] = {
     { NULL },
     {
         "Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans",
@@ -131,6 +132,39 @@ static const char* cjk_families[][7] = {
         "Noto Sans CJK HK", "Source Han Sans HK", "PingFang HK",
         "Noto Sans CJK TC", "Microsoft JhengHei", NULL
     }
+};
+
+static const char* cjk_serif_families[][7] = {
+    { NULL },
+    {
+        "Noto Serif CJK JP", "Source Han Serif JP", "Hiragino Mincho ProN",
+        "Yu Mincho", "MS Mincho", NULL
+    },
+    {
+        "Noto Serif CJK KR", "Source Han Serif KR",
+        "AppleMyungjo", "Batang", NULL
+    },
+    {
+        "Noto Serif CJK SC", "Source Han Serif SC",
+        "Songti SC", "SimSun", NULL
+    },
+    {
+        "Noto Serif CJK TC", "Source Han Serif TC",
+        "Songti TC", "PMingLiU", NULL
+    },
+    {
+        "Noto Serif CJK HK", "Source Han Serif HC",
+        "Noto Serif CJK TC", "PMingLiU", NULL
+    }
+};
+
+static const char* cjk_mono_families[][7] = {
+    { NULL },
+    { "Noto Sans Mono CJK JP", NULL },
+    { "Noto Sans Mono CJK KR", NULL },
+    { "Noto Sans Mono CJK SC", NULL },
+    { "Noto Sans Mono CJK TC", NULL },
+    { "Noto Sans Mono CJK HK", "Noto Sans Mono CJK TC", NULL }
 };
 
 static bool equals_ignoring_case(const char* a, const char* b)
@@ -309,6 +343,11 @@ static void collect_style(fontdb_face_t* face, hb_face_t* hb)
     hb_font_destroy(font);
 }
 
+static bool is_serif(const char* family)
+{
+    return strstr(family, "Serif") && !strstr(family, "Sans");
+}
+
 static bool has_color_tables(hb_face_t* hb)
 {
     return hb_ot_color_has_layers(hb) || hb_ot_color_has_paint(hb)
@@ -348,6 +387,7 @@ static bool add_face(plutogfx_fontdb_t* db, hb_blob_t* blob, const char* filenam
         return false;
     }
 
+    face->serif = is_serif(face->families[0]);
     plutogfx_array_push(&db->faces, face);
     invalidate_fallback(db);
     return true;
@@ -808,18 +848,39 @@ static fontdb_face_t* closest_covering(plutogfx_fontdb_t* db, const char* family
     return best;
 }
 
-static fontdb_face_t* match_fallback(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
-    plutogfx_glyph_presentation_t presentation, const plutogfx_fontdb_request_t* request)
+static bool face_fits(const fontdb_face_t* face, generic_id_t generic)
 {
-    update_fallback_order(db);
+    if(generic == GENERIC_SERIF)
+        return face->serif;
+    if(generic == GENERIC_MONOSPACE)
+        return face->monospace;
+    return true;
+}
+
+static fontdb_face_t* first_covering(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
+    generic_id_t generic, plutogfx_glyph_presentation_t presentation)
+{
     for(int i = 0; i < db->order.size; i++) {
         fontdb_face_t* face = db->order.data[i];
-        if(face_covers(face, unicodes, presentation)) {
-            return closest_covering(db, face->families[0], unicodes, presentation, request);
+        if(face_fits(face, generic) && face_covers(face, unicodes, presentation)) {
+            return face;
         }
     }
 
     return NULL;
+}
+
+static fontdb_face_t* match_fallback(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
+    generic_id_t generic, plutogfx_glyph_presentation_t presentation,
+    const plutogfx_fontdb_request_t* request)
+{
+    update_fallback_order(db);
+    fontdb_face_t* face = first_covering(db, unicodes, generic, presentation);
+    if(face == NULL)
+        face = first_covering(db, unicodes, GENERIC_UNKNOWN, presentation);
+    if(face == NULL)
+        return NULL;
+    return closest_covering(db, face->families[0], unicodes, presentation, request);
 }
 
 #define MAX_SUBTAG 8
@@ -899,13 +960,10 @@ static bool cjk_writes(cjk_id_t id, plutogfx_codepoint_t codepoint)
     return script == HB_SCRIPT_BOPOMOFO;
 }
 
-static fontdb_face_t* match_language(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
-    const char* language, plutogfx_glyph_presentation_t presentation, const plutogfx_fontdb_request_t* request)
+static fontdb_face_t* match_families(plutogfx_fontdb_t* db, const char** families,
+    const plutogfx_uint32_array_t* unicodes, plutogfx_glyph_presentation_t presentation,
+    const plutogfx_fontdb_request_t* request)
 {
-    cjk_id_t id = parse_cjk_language(language);
-    if(id == CJK_UNKNOWN || !cjk_writes(id, unicodes->data[0]))
-        return NULL;
-    const char** families = cjk_families[id];
     for(int i = 0; families[i]; i++) {
         fontdb_face_t* face = closest_covering(db, families[i], unicodes, presentation, request);
         if(face) {
@@ -916,18 +974,38 @@ static fontdb_face_t* match_language(plutogfx_fontdb_t* db, const plutogfx_uint3
     return NULL;
 }
 
+static fontdb_face_t* match_language(plutogfx_fontdb_t* db, const plutogfx_uint32_array_t* unicodes,
+    const char* language, generic_id_t generic, plutogfx_glyph_presentation_t presentation,
+    const plutogfx_fontdb_request_t* request)
+{
+    cjk_id_t id = parse_cjk_language(language);
+    if(id == CJK_UNKNOWN || !cjk_writes(id, unicodes->data[0]))
+        return NULL;
+    fontdb_face_t* face = NULL;
+    if(generic == GENERIC_SERIF)
+        face = match_families(db, cjk_serif_families[id], unicodes, presentation, request);
+    if(generic == GENERIC_MONOSPACE)
+        face = match_families(db, cjk_mono_families[id], unicodes, presentation, request);
+    if(face == NULL)
+        face = match_families(db, cjk_sans_families[id], unicodes, presentation, request);
+    return face;
+}
+
 plutogfx_font_face_t* plutogfx_fontdb_match_text(plutogfx_fontdb_t* db, const uint16_t* text, int length,
-    const char* language, plutogfx_glyph_presentation_t presentation,
+    const char* generic, const char* language, plutogfx_glyph_presentation_t presentation,
     const plutogfx_fontdb_request_t* request)
 {
     if(length <= 0)
         return NULL;
+    generic_id_t id = GENERIC_UNKNOWN;
+    if(generic)
+        id = generic_id(generic);
     plutogfx_uint32_array_t unicodes;
     plutogfx_array_init(&unicodes);
     collect_text(&unicodes, text, length);
-    fontdb_face_t* face = match_language(db, &unicodes, language, presentation, request);
+    fontdb_face_t* face = match_language(db, &unicodes, language, id, presentation, request);
     if(face == NULL)
-        face = match_fallback(db, &unicodes, presentation, request);
+        face = match_fallback(db, &unicodes, id, presentation, request);
     plutogfx_array_destroy(&unicodes);
     if(face == NULL)
         return NULL;

@@ -428,7 +428,7 @@ plutogfx_font_face_t* plutogfx_fontdb_match_family(plutogfx_fontdb_t* db, const 
     const plutogfx_fontdb_request_t* request);
 
 plutogfx_font_face_t* plutogfx_fontdb_match_text(plutogfx_fontdb_t* db, const uint16_t* text, int length,
-    const char* language, plutogfx_glyph_presentation_t presentation,
+    const char* generic, const char* language, plutogfx_glyph_presentation_t presentation,
     const plutogfx_fontdb_request_t* request);
 
 #define PLUTOGFX_FONT_TAG(a, b, c, d) ((uint32_t)(a) << 24 | (uint32_t)(b) << 16 | (uint32_t)(c) << 8 | (uint32_t)(d))

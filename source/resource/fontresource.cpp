@@ -382,16 +382,36 @@ static plutogfx_glyph_presentation_t toGlyphPresentation(EmojiPolicy emojiPolicy
     }
 }
 
-RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDataDescription& description)
+static const char* genericFamily(const FontFamilyList& families)
+{
+    for(const auto& family : families) {
+        if(family == PLUTOBOOK_GENERIC_FONT_FAMILY_SERIF) {
+            return PLUTOBOOK_GENERIC_FONT_FAMILY_SERIF;
+        }
+
+        if(family == PLUTOBOOK_GENERIC_FONT_FAMILY_SANS_SERIF) {
+            return PLUTOBOOK_GENERIC_FONT_FAMILY_SANS_SERIF;
+        }
+
+        if(family == PLUTOBOOK_GENERIC_FONT_FAMILY_MONOSPACE) {
+            return PLUTOBOOK_GENERIC_FONT_FAMILY_MONOSPACE;
+        }
+    }
+
+    return nullptr;
+}
+
+RefPtr<SimpleFontData> FontDataCache::fontDataForCharacters(const uint16_t* characters, int length, EmojiPolicy emojiPolicy, const FontDescription& description)
 {
     std::lock_guard guard(m_mutex);
 
-    auto request = makeFontDBRequest(description.request);
     auto presentation = toGlyphPresentation(emojiPolicy);
+    auto generic = genericFamily(description.families);
+    auto request = makeFontDBRequest(description.data.request);
 
-    std::string lang(description.lang.value());
-    if(auto face = plutogfx_fontdb_match_text(m_fontdb, characters, length, lang.data(), presentation, &request))
-        return createFontData(face, description);
+    std::string lang(description.data.lang.value());
+    if(auto face = plutogfx_fontdb_match_text(m_fontdb, characters, length, generic, lang.data(), presentation, &request))
+        return createFontData(face, description.data);
     return nullptr;
 }
 
@@ -477,7 +497,7 @@ const SimpleFontData* Font::fontDataForCharacters(const uint16_t* characters, in
         }
     }
 
-    if(auto fontData = fontDataCache()->fontDataForCharacters(characters, length, emojiPolicy, m_description.data)) {
+    if(auto fontData = fontDataCache()->fontDataForCharacters(characters, length, emojiPolicy, m_description)) {
         m_fonts.push_back(fontData);
         return fontData.get();
     }
