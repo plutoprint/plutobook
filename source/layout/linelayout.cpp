@@ -1566,15 +1566,9 @@ void LineBuilder::buildLine(const LineInfo& info)
 
 static bool needsLineBox(const InlineBox* box, uint32_t lineIndex)
 {
-    const auto& lines = box->lines();
-    if(!lines.empty()) {
-        const auto& lastLine = lines.back();
-        if(lineIndex == lastLine->lineIndex()) {
-            const auto& children = lastLine->parentLine()->children();
-            return children.back() != lastLine.get();
-        }
-    }
-
+    auto lastLine = box->lastLine();
+    if(lastLine && lineIndex == lastLine->lineIndex())
+        return lastLine->parentLine()->lastChild() != lastLine;
     return true;
 }
 
@@ -1610,11 +1604,10 @@ void LineBuilder::addLineBox(LineBox* childLine)
 
         assert(parentBox->isInlineBox());
         auto box = to<InlineBox>(parentBox);
-        auto& lines = box->lines();
         if(!needsLineBox(box, m_lineIndex)) {
-            const auto& line = lines.back();
+            auto line = box->lastLine();
             if(!m_parentLine)
-                m_parentLine = line.get();
+                m_parentLine = line;
             line->addChild(childLine);
             break;
         }
@@ -1625,7 +1618,7 @@ void LineBuilder::addLineBox(LineBox* childLine)
             m_parentLine = line.get();
         line->addChild(childLine);
         childLine = line.get();
-        lines.push_back(std::move(line));
+        box->addLine(std::move(line));
         parentBox = parentBox->parentBox();
     }
 }
@@ -1646,7 +1639,7 @@ void LineBuilder::addTextLine(TextBox* box, const TextShapeView& shape, float wi
 {
     auto line = TextLineBox::create(box, shape, width, expansion);
     addLineBox(line.get());
-    box->lines().push_back(std::move(line));
+    box->addLine(std::move(line));
 }
 
 void LineBuilder::handleInline(const LineItemRun& run)
@@ -1655,14 +1648,13 @@ void LineBuilder::handleInline(const LineItemRun& run)
     if(needsLineBox(box, m_lineIndex)) {
         auto line = FlowLineBox::create(box);
         addLineBox(line.get());
-        box->lines().push_back(std::move(line));
+        box->addLine(std::move(line));
     }
 
-    const auto& lines = box->lines();
     if(run.item.type() == LineItem::Type::InlineStart) {
         if(box->isContinuation())
             return;
-        const auto& firstLine = lines.front();
+        auto firstLine = box->firstLine();
         if(box->style()->direction() == Direction::Ltr) {
             firstLine->setHasLeftEdge(true);
         } else {
@@ -1671,7 +1663,7 @@ void LineBuilder::handleInline(const LineItemRun& run)
     } else {
         if(box->hasContinuation())
             return;
-        const auto& lastLine = lines.back();
+        auto lastLine = box->lastLine();
         if(box->style()->direction() == Direction::Ltr) {
             lastLine->setHasRightEdge(true);
         } else {
@@ -1931,9 +1923,9 @@ void LineLayout::buildLines(FragmentBuilder* fragmentainer)
     auto child = m_block->firstChild();
     while(child) {
         if(auto box = to<TextBox>(child)) {
-            box->lines().clear();
+            box->clearLines();
         } else if(auto box = to<InlineBox>(child)) {
-            box->lines().clear();
+            box->clearLines();
             if(child->firstChild()) {
                 child = child->firstChild();
                 continue;

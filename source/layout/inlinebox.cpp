@@ -18,7 +18,10 @@ InlineBox::InlineBox(Node* node, const RefPtr<BoxStyle>& style)
     setIsInline(true);
 }
 
-InlineBox::~InlineBox() = default;
+InlineBox::~InlineBox()
+{
+    clearLines();
+}
 
 bool InlineBox::requiresLayer() const
 {
@@ -27,26 +30,24 @@ bool InlineBox::requiresLayer() const
 
 Rect InlineBox::visualOverflowRect() const
 {
-    if(m_lines.empty()) {
+    if(m_firstLine == nullptr) {
         return Rect(0, 0, 0, 0);
     }
 
     float leftSide = 0.f;
     float rightSide = 0.f;
 
-    const auto& firstLine = m_lines.front();
-    const auto& lastLine = m_lines.back();
-    for(const auto& line : m_lines) {
-        if(line == firstLine || leftSide > line->overflowLeft())
+    for(auto line = m_firstLine; line; line = line->nextLine()) {
+        if(line == m_firstLine || leftSide > line->overflowLeft())
             leftSide = line->overflowLeft();
-        if(line == firstLine || rightSide < line->overflowRight()) {
+        if(line == m_firstLine || rightSide < line->overflowRight()) {
             rightSide = line->overflowRight();
         }
     }
 
     auto width = rightSide - leftSide;
-    auto height = lastLine->overflowBottom() - firstLine->overflowTop();
-    return Rect(leftSide, firstLine->overflowTop(), width, height);
+    auto height = m_lastLine->overflowBottom() - m_firstLine->overflowTop();
+    return Rect(leftSide, m_firstLine->overflowTop(), width, height);
 }
 
 Rect InlineBox::borderBoundingBox() const
@@ -56,42 +57,39 @@ Rect InlineBox::borderBoundingBox() const
 
 Rect InlineBox::paintBoundingBox() const
 {
-    if(m_lines.empty()) {
+    if(m_firstLine == nullptr) {
         return Rect(0, 0, 0, 0);
     }
 
     float leftSide = 0.f;
     float rightSide = 0.f;
 
-    const auto& firstLine = m_lines.front();
-    const auto& lastLine = m_lines.back();
-    for(const auto& line : m_lines) {
-        if(line == firstLine || leftSide > line->x())
+    for(auto line = m_firstLine; line; line = line->nextLine()) {
+        if(line == m_firstLine || leftSide > line->x())
             leftSide = line->x();
-        if(line == firstLine || rightSide < line->right()) {
+        if(line == m_firstLine || rightSide < line->right()) {
             rightSide = line->right();
         }
     }
 
     auto width = rightSide - leftSide;
-    auto height = lastLine->bottom() - firstLine->y();
-    return Rect(leftSide, firstLine->y(), width, height);
+    auto height = m_lastLine->bottom() - m_firstLine->y();
+    return Rect(leftSide, m_firstLine->y(), width, height);
 }
 
 Point InlineBox::relativePositionedInlineOffset(const BoxModel* child) const
 {
-    if(m_lines.empty()) {
+    if(m_firstLine == nullptr) {
         return Point(0, 0);
     }
 
-    const auto& firstLine = m_lines.front();
     const auto* childStyle = child->style();
 
     Point offset;
     if(!childStyle->left().isAuto() || !childStyle->right().isAuto())
-        offset.x = firstLine->x();
+        offset.x = m_firstLine->x();
     if(!childStyle->top().isAuto() || !childStyle->bottom().isAuto()) {
-        offset.y = firstLine->y();
+        offset.y = m_firstLine->y();
     }
 
     return offset;
@@ -99,26 +97,22 @@ Point InlineBox::relativePositionedInlineOffset(const BoxModel* child) const
 
 float InlineBox::innerPaddingBoxWidth() const
 {
-    if(m_lines.empty()) {
+    if(m_firstLine == nullptr) {
         return 0.f;
     }
 
-    const auto& firstLine = m_lines.front();
-    const auto& lastLine = m_lines.back();
     if(style()->isLeftToRightDirection())
-        return std::max(0.f, lastLine->right() - firstLine->x() - borderLeft() - borderRight());
-    return std::max(0.f, firstLine->right() - lastLine->x() - borderLeft() - borderRight());
+        return std::max(0.f, m_lastLine->right() - m_firstLine->x() - borderLeft() - borderRight());
+    return std::max(0.f, m_firstLine->right() - m_lastLine->x() - borderLeft() - borderRight());
 }
 
 float InlineBox::innerPaddingBoxHeight() const
 {
-    if(m_lines.empty()) {
+    if(m_firstLine == nullptr) {
         return 0.f;
     }
 
-    const auto& firstLine = m_lines.front();
-    const auto& lastLine = m_lines.back();
-    return std::max(0.f, lastLine->bottom() - firstLine->y() - borderTop() - borderBottom());
+    return std::max(0.f, m_lastLine->bottom() - m_firstLine->y() - borderTop() - borderBottom());
 }
 
 void InlineBox::addChild(Box* newChild)
@@ -177,10 +171,33 @@ void InlineBox::addChild(Box* newChild)
     postBlock->appendChild(continuation);
 }
 
+void InlineBox::addLine(std::unique_ptr<FlowLineBox> line)
+{
+    auto newLine = line.release();
+    if(m_lastLine)
+        m_lastLine->setNextLine(newLine);
+    else
+        m_firstLine = newLine;
+    m_lastLine = newLine;
+}
+
+void InlineBox::clearLines()
+{
+    auto line = m_firstLine;
+    while(line) {
+        auto nextLine = line->nextLine();
+        delete line;
+        line = nextLine;
+    }
+
+    m_firstLine = nullptr;
+    m_lastLine = nullptr;
+}
+
 void InlineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase phase)
 {
     if(phase == PaintPhase::Contents || phase == PaintPhase::Outlines) {
-        for(const auto& line : m_lines) {
+        for(auto line = m_firstLine; line; line = line->nextLine()) {
             line->paint(info, offset, phase);
         }
     }

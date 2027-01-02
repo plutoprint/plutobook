@@ -15,8 +15,6 @@ namespace plutobook {
 
 class TextLineBox;
 
-using TextLineBoxList = std::vector<std::unique_ptr<TextLineBox>>;
-
 class TextBox : public Box {
 public:
     TextBox(Node* node, const RefPtr<BoxStyle>& style);
@@ -28,14 +26,18 @@ public:
     void setText(const HeapString& text) { m_text = text; }
     void appendText(std::string_view text);
 
-    const TextLineBoxList& lines() const { return m_lines; }
-    TextLineBoxList& lines() { return m_lines; }
+    TextLineBox* firstLine() const { return m_firstLine; }
+    TextLineBox* lastLine() const { return m_lastLine; }
+
+    void addLine(std::unique_ptr<TextLineBox> line);
+    void clearLines();
 
     const char* name() const override { return "TextBox"; }
 
 private:
     HeapString m_text;
-    TextLineBoxList m_lines;
+    TextLineBox* m_firstLine{nullptr};
+    TextLineBox* m_lastLine{nullptr};
 };
 
 template<>

@@ -48,6 +48,9 @@ public:
     FlowLineBox* parentLine() const { return m_parentLine; }
     void setParentLine(FlowLineBox* parentLine) { m_parentLine = parentLine; }
 
+    LineBox* nextOnLine() const { return m_nextOnLine; }
+    void setNextOnLine(LineBox* nextOnLine) { m_nextOnLine = nextOnLine; }
+
     uint32_t lineIndex() const { return m_lineIndex; }
     void setLineIndex(uint32_t lineIndex) { m_lineIndex = lineIndex; }
 
@@ -79,6 +82,7 @@ protected:
     LineBox(Box* box, float width);
     Box* m_box;
     FlowLineBox* m_parentLine{nullptr};
+    LineBox* m_nextOnLine{nullptr};
     uint32_t m_lineIndex{0};
     float m_x{0};
     float m_y{0};
@@ -101,6 +105,9 @@ public:
     float shapeWidth() const { return m_shapeWidth; }
     float expansion() const { return m_expansion; }
 
+    TextLineBox* nextLine() const { return m_nextLine; }
+    void setNextLine(TextLineBox* nextLine) { m_nextLine = nextLine; }
+
     void paint(const PaintInfo& info, const Point& offset, PaintPhase phase) final;
     void serialize(std::ostream& o, int indent) const final;
 
@@ -111,6 +118,7 @@ public:
 private:
     TextLineBox(TextBox* box, const TextShapeView& shape, float width, float expansion);
     TextShapeView m_shape;
+    TextLineBox* m_nextLine{nullptr};
     float m_shapeWidth;
     float m_expansion;
     friend class Heap;
@@ -145,8 +153,6 @@ struct is_a<ReplacedLineBox> {
     static bool check(const LineBox& line) { return line.isReplacedLineBox(); }
 };
 
-using LineBoxList = std::vector<LineBox*>;
-
 class FlowLineBox : public LineBox {
 public:
     static std::unique_ptr<FlowLineBox> create(BoxModel* box);
@@ -157,7 +163,12 @@ public:
     float baselinePosition() const override;
 
     BoxModel* box() const;
-    const LineBoxList& children() const { return m_children; }
+    LineBox* firstChild() const { return m_firstChild; }
+    LineBox* lastChild() const { return m_lastChild; }
+
+    FlowLineBox* nextLine() const { return m_nextLine; }
+    void setNextLine(FlowLineBox* nextLine) { m_nextLine = nextLine; }
+
     bool hasLeftEdge() const { return m_hasLeftEdge; }
     bool hasRightEdge() const { return m_hasRightEdge; }
     bool hasStartEdge() const;
@@ -209,7 +220,9 @@ public:
 
 protected:
     FlowLineBox(BoxModel* box);
-    LineBoxList m_children;
+    LineBox* m_firstChild{nullptr};
+    LineBox* m_lastChild{nullptr};
+    FlowLineBox* m_nextLine{nullptr};
     bool m_hasLeftEdge{false};
     bool m_hasRightEdge{false};
     bool m_isEmptyLine{false};

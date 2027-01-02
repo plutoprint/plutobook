@@ -340,7 +340,11 @@ void FlowLineBox::addChild(LineBox* child)
     assert(child->parentLine() == nullptr);
     child->setParentLine(this);
     child->setLineIndex(lineIndex());
-    m_children.push_back(child);
+    if(m_lastChild)
+        m_lastChild->setNextOnLine(child);
+    else
+        m_firstChild = child;
+    m_lastChild = child;
 }
 
 bool FlowLineBox::hasStartEdge() const
@@ -397,7 +401,7 @@ float FlowLineBox::borderRight() const
 
 void FlowLineBox::adjustMaxAscentAndDescent(float& maxAscent, float& maxDescent, float maxPositionTop, float maxPositionBottom) const
 {
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         if(child->box()->isPositioned())
             continue;
         auto verticalAlignType = child->verticalAlignType();
@@ -431,7 +435,7 @@ void FlowLineBox::computeMaxAscentAndDescent(float& maxAscent, float& maxDescent
         maxDescent = lineHeight() - maxAscent;
     }
 
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         if(child->box()->isPositioned())
             continue;
         float ascent = 0.f;
@@ -479,7 +483,7 @@ float FlowLineBox::placeInHorizontalDirection(float offsetX, const BlockFlowBox*
     offsetX += marginLeft();
     setX(offsetX);
     offsetX += paddingLeft() + borderLeft();
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         if(child->box()->isPositioned()) {
             const auto& box = to<BoxFrame>(*child->box());
             if(box.style()->isOriginalDisplayBlockType()) {
@@ -537,7 +541,7 @@ void FlowLineBox::placeInVerticalDirection(float y, float maxHeight, float maxAs
         rootLine->setY(y + maxAscent - style()->fontAscent());
     }
 
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         if(child->box()->isPositioned()) {
             const auto& box = to<BoxFrame>(*child->box());
             if(!rootLine->isEmptyLine() && box.style()->isOriginalDisplayBlockType()) {
@@ -626,7 +630,7 @@ void FlowLineBox::updateOverflowRect(float lineTop, float lineBottom)
     m_overflowBottom = std::max(lineBottom, borderRect.bottom());
     m_overflowLeft = std::min(m_x, borderRect.x);
     m_overflowRight = std::max(m_x + m_width, borderRect.right());
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         if(child->box()->isPositioned())
             continue;
         if(auto line = to<TextLineBox>(child)) {
@@ -679,7 +683,7 @@ void FlowLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
 
     if(phase == PaintPhase::Contents)
         paintDecorations(info, offset);
-    for(auto child : m_children) {
+    for(auto child = m_firstChild; child; child = child->nextOnLine()) {
         auto box = child->box();
         if(!box->hasLayer()) {
             child->paint(info, offset, phase);
@@ -693,10 +697,10 @@ void FlowLineBox::paint(const PaintInfo& info, const Point& offset, PaintPhase p
 
 void FlowLineBox::serialize(std::ostream& o, int indent) const
 {
-    Box::serializeStartTag(o, indent, m_children.empty(), m_box, this);
-    for(auto child : m_children)
+    Box::serializeStartTag(o, indent, m_firstChild == nullptr, m_box, this);
+    for(auto child = m_firstChild; child; child = child->nextOnLine())
         child->serialize(o, indent + 1);
-    Box::serializeEndTag(o, indent, m_children.empty(), m_box, this);
+    Box::serializeEndTag(o, indent, m_firstChild == nullptr, m_box, this);
 }
 
 FlowLineBox::FlowLineBox(BoxModel* box)

@@ -15,8 +15,6 @@ namespace plutobook {
 
 class FlowLineBox;
 
-using FlowLineBoxList = std::vector<std::unique_ptr<FlowLineBox>>;
-
 class InlineBox : public BoxModel {
 public:
     InlineBox(Node* node, const RefPtr<BoxStyle>& style);
@@ -36,8 +34,11 @@ public:
 
     void addChild(Box* newChild) override;
 
-    const FlowLineBoxList& lines() const { return m_lines; }
-    FlowLineBoxList& lines() { return m_lines; }
+    FlowLineBox* firstLine() const { return m_firstLine; }
+    FlowLineBox* lastLine() const { return m_lastLine; }
+
+    void addLine(std::unique_ptr<FlowLineBox> line);
+    void clearLines();
 
     InlineBox* continuation() const { return m_continuation; }
     bool hasContinuation() const { return m_continuation != nullptr; }
@@ -48,7 +49,8 @@ public:
 
 private:
     InlineBox* createContinuation();
-    FlowLineBoxList m_lines;
+    FlowLineBox* m_firstLine{nullptr};
+    FlowLineBox* m_lastLine{nullptr};
     InlineBox* m_continuation{nullptr};
 };
 

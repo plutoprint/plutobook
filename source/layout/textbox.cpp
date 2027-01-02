@@ -23,7 +23,33 @@ void TextBox::appendText(std::string_view text)
     m_text = heap()->concatenateString(m_text, text);
 }
 
-TextBox::~TextBox() = default;
+TextBox::~TextBox()
+{
+    clearLines();
+}
+
+void TextBox::addLine(std::unique_ptr<TextLineBox> line)
+{
+    auto newLine = line.release();
+    if(m_lastLine)
+        m_lastLine->setNextLine(newLine);
+    else
+        m_firstLine = newLine;
+    m_lastLine = newLine;
+}
+
+void TextBox::clearLines()
+{
+    auto line = m_firstLine;
+    while(line) {
+        auto nextLine = line->nextLine();
+        delete line;
+        line = nextLine;
+    }
+
+    m_firstLine = nullptr;
+    m_lastLine = nullptr;
+}
 
 LineBreakBox::LineBreakBox(Node* node, const RefPtr<BoxStyle>& style)
     : TextBox(node, style)
