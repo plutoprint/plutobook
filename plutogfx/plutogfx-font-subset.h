@@ -41,9 +41,9 @@ typedef struct {
     int descent;
     int cap_height;
     float italic_angle;
-} plutogfx_font_subset_info_t;
+} plutogfx_font_descriptor_t;
 
 void plutogfx_font_subset_to_truetype(const plutogfx_font_subset_t* subset, plutogfx_byte_array_t* truetype,
-    plutogfx_int_array_t* advances, plutogfx_font_subset_info_t* info);
+    plutogfx_int_array_t* advances, plutogfx_font_descriptor_t* descriptor);
 
 #endif // PLUTOGFX_FONT_SUBSET_H

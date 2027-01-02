@@ -2307,11 +2307,11 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
 
     plutogfx_byte_array_t truetype;
     plutogfx_int_array_t advances;
-    plutogfx_font_subset_info_t info;
-
     plutogfx_array_init(&truetype);
     plutogfx_array_init(&advances);
-    plutogfx_font_subset_to_truetype(subset, &truetype, &advances, &info);
+
+    plutogfx_font_descriptor_t descriptor;
+    plutogfx_font_subset_to_truetype(subset, &truetype, &advances, &descriptor);
 
     pdf_stream_object_t font_file_stream;
     pdf_canvas_begin_stream(canvas, &font_file_stream, -1, true, "/Length1 %d\n", truetype.size);
@@ -2324,7 +2324,7 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
 
     const float scale = 1000.f / subset->unscaled->units_per_em;
 
-    const int descriptor = pdf_canvas_begin_object(canvas, -1);
+    const int descriptor_object = pdf_canvas_begin_object(canvas, -1);
     plutogfx_output_stream_printf(canvas->output,
                                   "<<\n"
                                   "/Type /FontDescriptor\n"
@@ -2338,9 +2338,11 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
                                   "/CapHeight %g\n"
                                   "/StemV 80\n"
                                   ">>\n",
-                                  tag, info.name, font_file_stream.object,
-                                  info.bbox[0] * scale, info.bbox[1] * scale, info.bbox[2] * scale, info.bbox[3] * scale,
-                                  info.italic_angle, info.ascent * scale, info.descent * scale, info.cap_height * scale);
+                                  tag, descriptor.name, font_file_stream.object,
+                                  descriptor.bbox[0] * scale, descriptor.bbox[1] * scale,
+                                  descriptor.bbox[2] * scale, descriptor.bbox[3] * scale,
+                                  descriptor.italic_angle, descriptor.ascent * scale,
+                                  descriptor.descent * scale, descriptor.cap_height * scale);
     pdf_canvas_end_object(canvas);
 
     const int cid_font = pdf_canvas_begin_object(canvas, -1);
@@ -2353,7 +2355,7 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
                                   "/FontDescriptor %d 0 R\n"
                                   "/CIDToGIDMap /Identity\n"
                                   "/W [0 [",
-                                  tag, info.name, descriptor);
+                                  tag, descriptor.name, descriptor_object);
     for(int glyph = 0; glyph < advances.size; glyph++)
         plutogfx_output_stream_printf(canvas->output, " %g", advances.data[glyph] * scale);
     plutogfx_output_stream_printf(canvas->output, " ]]\n>>\n");
@@ -2371,7 +2373,7 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
                                   "/BaseFont /%s+%s\n"
                                   "/Encoding /Identity-H\n"
                                   "/DescendantFonts [%d 0 R]\n",
-                                  tag, info.name, cid_font);
+                                  tag, descriptor.name, cid_font);
     if(to_unicode)
         plutogfx_output_stream_printf(canvas->output, "/ToUnicode %d 0 R\n", to_unicode);
     plutogfx_output_stream_printf(canvas->output, ">>\n");
