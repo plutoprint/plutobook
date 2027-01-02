@@ -286,7 +286,7 @@ bool plutogfx_unscaled_font_matches(const plutogfx_unscaled_font_t* unscaled, co
         && (num_coords == 0 || memcmp(unscaled_coords, coords, num_coords * sizeof(float)) == 0);
 }
 
-int plutogfx_unscaled_font_get_glyph_advance(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph)
+uint16_t plutogfx_unscaled_font_get_glyph_advance(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph)
 {
     const int advance = hb_font_get_glyph_h_advance(unscaled->hb, glyph);
     return advance > 0 ? (advance > 0xFFFF ? 0xFFFF : advance) : 0;

@@ -35,7 +35,7 @@ void plutogfx_unscaled_font_destroy(plutogfx_unscaled_font_t* unscaled);
 
 bool plutogfx_unscaled_font_matches(const plutogfx_unscaled_font_t* unscaled, const plutogfx_font_t* font);
 
-int plutogfx_unscaled_font_get_glyph_advance(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph);
+uint16_t plutogfx_unscaled_font_get_glyph_advance(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph);
 bool plutogfx_unscaled_font_has_color_glyph(const plutogfx_unscaled_font_t* unscaled, uint32_t glyph);
 
 #endif // PLUTOGFX_FONT_H

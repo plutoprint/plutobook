@@ -1680,8 +1680,9 @@ static void write_pdf_text_glyphs(plutogfx_output_stream_t* stream, const plutog
 
         if(adjust)
             pen->x += adjustment * text_scale;
-        plutogfx_output_stream_write_pdf_u16_escaped(stream, plutogfx_font_subset_map_glyph(subset, glyph->index));
-        pen->x += plutogfx_unscaled_font_get_glyph_advance(subset->unscaled, glyph->index) * font_scale;
+        const uint32_t subset_glyph = plutogfx_font_subset_map_glyph(subset, glyph->index);
+        plutogfx_output_stream_write_pdf_u16_escaped(stream, subset_glyph);
+        pen->x += plutogfx_font_subset_get_glyph_advance(subset, subset_glyph) * font_scale;
     }
 
     if(in_array) {
@@ -2306,12 +2307,10 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
     plutogfx_font_subset_t* subset = font->subset;
 
     plutogfx_byte_array_t truetype;
-    plutogfx_int_array_t advances;
     plutogfx_array_init(&truetype);
-    plutogfx_array_init(&advances);
 
     plutogfx_font_descriptor_t descriptor;
-    plutogfx_font_subset_to_truetype(subset, &truetype, &advances, &descriptor);
+    plutogfx_font_subset_to_truetype(subset, &truetype, &descriptor);
 
     pdf_stream_object_t font_file_stream;
     pdf_canvas_begin_stream(canvas, &font_file_stream, -1, true, "/Length1 %d\n", truetype.size);
@@ -2356,11 +2355,10 @@ static void pdf_canvas_write_font(plutogfx_pdf_canvas_t* canvas, const pdf_font_
                                   "/CIDToGIDMap /Identity\n"
                                   "/W [0 [",
                                   tag, descriptor.name, descriptor_object);
-    for(int glyph = 0; glyph < advances.size; glyph++)
-        plutogfx_output_stream_printf(canvas->output, " %g", advances.data[glyph] * scale);
+    for(int glyph = 0; glyph < subset->advances.size; glyph++)
+        plutogfx_output_stream_printf(canvas->output, " %g", subset->advances.data[glyph] * scale);
     plutogfx_output_stream_printf(canvas->output, " ]]\n>>\n");
     pdf_canvas_end_object(canvas);
-    plutogfx_array_destroy(&advances);
 
     plutogfx_font_subset_add_glyph_text_from_cmap(subset);
     const int to_unicode = pdf_canvas_write_to_unicode(canvas, subset);
