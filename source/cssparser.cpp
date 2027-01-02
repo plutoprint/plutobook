@@ -2481,11 +2481,11 @@ RefPtr<CSSValue> CSSParser::consumeGradientStops(CSSTokenStream& input)
 
 RefPtr<CSSValue> CSSParser::consumeGradient(CSSTokenStream& input)
 {
-    static constexpr CSSIdentEntry<CSSFunctionID> table[] = {
-        {"linear-gradient", CSSFunctionID::LinearGradient},
-        {"radial-gradient", CSSFunctionID::RadialGradient},
-        {"repeating-linear-gradient", CSSFunctionID::RepeatingLinearGradient},
-        {"repeating-radial-gradient", CSSFunctionID::RepeatingRadialGradient}
+    static constexpr CSSIdentEntry<CSSGradientID> table[] = {
+        {"linear-gradient", CSSGradientID::Linear},
+        {"radial-gradient", CSSGradientID::Radial},
+        {"repeating-linear-gradient", CSSGradientID::RepeatingLinear},
+        {"repeating-radial-gradient", CSSGradientID::RepeatingRadial}
     };
 
     if(input->type() != CSSToken::Type::Function)
@@ -2499,8 +2499,8 @@ RefPtr<CSSValue> CSSParser::consumeGradient(CSSTokenStream& input)
 
     RefPtr<CSSValue> geometry;
     switch(id.value()) {
-    case CSSFunctionID::RadialGradient:
-    case CSSFunctionID::RepeatingRadialGradient:
+    case CSSGradientID::Radial:
+    case CSSGradientID::RepeatingRadial:
         geometry = consumeRadialGradientGeometry(block);
         break;
     default:

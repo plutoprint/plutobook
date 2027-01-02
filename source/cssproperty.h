@@ -605,14 +605,10 @@ enum class CSSValueType {
     Unset,
     Ident,
     CustomIdent,
-    CustomProperty,
-    VariableReference,
     Integer,
     Number,
     Percent,
     Angle,
-    Length,
-    Calc,
     Attr,
     String,
     LocalUrl,
@@ -627,7 +623,11 @@ enum class CSSValueType {
     Rect,
     List,
     Function,
-    UnaryFunction
+    UnaryFunction,
+    Length,
+    Calc,
+    CustomProperty,
+    VariableReference
 };
 
 class BoxStyle;
@@ -737,100 +737,6 @@ struct is_a<CSSCustomIdentValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomIdent; }
 };
 
-using CSSVariableTokenList = std::vector<CSSToken>;
-
-class CSSVariableData : public HeapMember, public RefCounted<CSSVariableData> {
-public:
-    CSSVariableData(bool containsVariables, CSSVariableTokenList tokens)
-        : m_containsVariables(containsVariables), m_tokens(std::move(tokens))
-    {}
-
-    bool substitute(const BoxStyle* style, CSSVariableTokenList& output) const;
-    bool containsVariables() const { return m_containsVariables; }
-    const CSSVariableTokenList& tokens() const { return m_tokens; }
-
-    bool isKeyword(std::string_view name) const;
-
-    bool isInitial() const;
-    bool isInherit() const;
-    bool isUnset() const;
-
-private:
-    bool m_containsVariables;
-    CSSVariableTokenList m_tokens;
-};
-
-class CSSCustomPropertyValue final : public CSSValue {
-public:
-    CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value);
-
-    const HeapString& name() const { return m_name; }
-    const RefPtr<CSSVariableData>& value() const { return m_value; }
-    CSSValueType type() const final { return CSSValueType::CustomProperty; }
-
-    RefPtr<CSSVariableData> resolveVariables(const BoxStyle* style) const;
-
-private:
-    HeapString m_name;
-    RefPtr<CSSVariableData> m_value;
-};
-
-template<>
-struct is_a<CSSCustomPropertyValue> {
-    static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomProperty; }
-};
-
-class CSSParserContext {
-public:
-    CSSParserContext(CSSStyleOrigin origin, Url&& baseUrl) = delete;
-    explicit CSSParserContext(CSSStyleOrigin origin, const Url& baseUrl = aboutBlankUrl())
-        : m_origin(origin), m_baseUrl(baseUrl)
-    {}
-
-    bool caseInsensitiveNames() const { return m_caseInsensitiveNames; }
-    bool allowUnitlessLengths() const { return m_allowUnitlessLengths; }
-
-    void setCaseInsensitiveNames(bool value) { m_caseInsensitiveNames = value; }
-    void setAllowUnitlessLengths(bool value) { m_allowUnitlessLengths = value; }
-
-    CSSStyleOrigin origin() const { return m_origin; }
-    const Url& baseUrl() const { return m_baseUrl; }
-
-    Url completeUrl(std::string_view url) const { return m_baseUrl.complete(url); }
-
-private:
-    bool m_caseInsensitiveNames = false;
-    bool m_allowUnitlessLengths = false;
-    CSSStyleOrigin m_origin;
-    const Url& m_baseUrl;
-};
-
-class CSSVariableReferenceValue final : public CSSValue {
-public:
-    CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
-
-    CSSPropertyID id() const { return m_id; }
-    bool important() const { return m_important; }
-    const RefPtr<CSSVariableData>& value() const { return m_value; }
-    CSSValueType type() const final { return CSSValueType::VariableReference; }
-
-    CSSPropertyList resolveVariables(const BoxStyle* style) const;
-
-private:
-    Url m_baseUrl;
-    CSSStyleOrigin m_origin;
-    bool m_caseInsensitiveNames;
-    bool m_allowUnitlessLengths;
-    bool m_important;
-    CSSPropertyID m_id;
-    RefPtr<CSSVariableData> m_value;
-};
-
-template<>
-struct is_a<CSSVariableReferenceValue> {
-    static bool check(const CSSValue& value) { return value.type() == CSSValueType::VariableReference; }
-};
-
 class CSSIntegerValue final : public CSSValue {
 public:
     CSSIntegerValue(int value) : m_value(value) {}
@@ -893,187 +799,6 @@ private:
 template<>
 struct is_a<CSSAngleValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Angle; }
-};
-
-enum class CSSLengthUnit : uint8_t {
-    None,
-    Pixels,
-    ViewportWidth,
-    ViewportHeight,
-    ViewportMin,
-    ViewportMax,
-    Ems,
-    Rems,
-    Exs,
-    Rexs,
-    Chs,
-    Rchs,
-    Ics,
-    Rics,
-    Caps,
-    Rcaps,
-    Lhs,
-    Rlhs
-};
-
-class CSSLengthValue final : public CSSValue {
-public:
-    CSSLengthValue(float value, CSSLengthUnit unit)
-        : m_value(value), m_unit(unit)
-    {}
-
-    float value() const { return m_value; }
-    CSSLengthUnit unit() const { return m_unit; }
-    CSSValueType type() const final { return CSSValueType::Length; }
-    bool needsResolve() const final { return m_unit != CSSLengthUnit::None && m_unit != CSSLengthUnit::Pixels; }
-    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
-
-private:
-    float m_value;
-    CSSLengthUnit m_unit;
-};
-
-template<>
-struct is_a<CSSLengthValue> {
-    static bool check(const CSSValue& value) { return value.type() == CSSValueType::Length; }
-};
-
-class Document;
-
-class CSSLengthResolver {
-public:
-    explicit CSSLengthResolver(const BoxStyle* style);
-    explicit CSSLengthResolver(const Document* document);
-
-    float resolveLength(const CSSValue& value, float available = 0.f) const;
-    float resolveLength(const CSSLengthValue& length) const;
-    float resolveLength(float value, CSSLengthUnit unit) const;
-
-private:
-    float emFontSize() const;
-    float remFontSize() const;
-
-    float exFontSize() const;
-    float rexFontSize() const;
-
-    float chFontSize() const;
-    float rchFontSize() const;
-
-    float icFontSize() const;
-    float ricFontSize() const;
-
-    float capFontSize() const;
-    float rcapFontSize() const;
-
-    float lineHeight() const;
-    float rootLineHeight() const;
-
-    float viewportWidth() const;
-    float viewportHeight() const;
-
-    float viewportMin() const;
-    float viewportMax() const;
-
-    const BoxStyle* m_style;
-    const Document* m_document;
-};
-
-enum class CSSCalcOperator : uint8_t {
-    None,
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Min,
-    Max,
-    Clamp,
-    Mod,
-    Rem,
-    RoundNearest,
-    RoundUp,
-    RoundDown,
-    RoundToZero,
-    Pow,
-    Log,
-    Hypot,
-    Atan2,
-    Abs,
-    Sign,
-    Sqrt,
-    Exp,
-    Sin,
-    Cos,
-    Tan,
-    Asin,
-    Acos,
-    Atan
-};
-
-enum class CSSCalcType : uint8_t {
-    Number,
-    Angle,
-    Length,
-    Percent,
-    LengthPercent
-};
-
-struct CSSCalc {
-    explicit CSSCalc(CSSCalcOperator op) : op(op) {}
-    CSSCalc(CSSCalcType type, float value, CSSLengthUnit unit = CSSLengthUnit::None)
-        : type(type), unit(unit), value(value)
-    {}
-
-    CSSCalcOperator op = CSSCalcOperator::None;
-    CSSCalcType type = CSSCalcType::Number;
-    CSSLengthUnit unit = CSSLengthUnit::None;
-    float value = 0;
-};
-
-using CSSCalcList = std::vector<CSSCalc>;
-
-constexpr float kCalcInfinity = 1e9f;
-
-float evaluateCalcValues(const CSSCalcList& values, const CSSLengthResolver* resolver = nullptr, float available = 100.f);
-
-class CSSCalcValue final : public CSSValue {
-public:
-    CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
-        : m_resultType(resultType), m_allowNegativeValues(allowNegativeValues)
-        , m_values(std::move(values))
-    {}
-
-    CSSCalcType resultType() const { return m_resultType; }
-    bool allowNegativeValues() const { return m_allowNegativeValues; }
-    const CSSCalcList& values() const { return m_values; }
-    CSSValueType type() const final { return CSSValueType::Calc; }
-    bool needsResolve() const final;
-    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
-
-    float evaluate(const CSSLengthResolver* resolver, float available = 100.f) const;
-
-private:
-    const CSSCalcType m_resultType;
-    const bool m_allowNegativeValues;
-    CSSCalcList m_values;
-};
-
-inline bool containsRelativeCalcLength(const CSSCalcList& values)
-{
-    return std::ranges::any_of(values, [](const auto& item) {
-        return item.type == CSSCalcType::Length && item.unit != CSSLengthUnit::Pixels;
-    });
-}
-
-inline bool CSSCalcValue::needsResolve() const
-{
-    if(m_resultType == CSSCalcType::LengthPercent)
-        return containsRelativeCalcLength(m_values);
-    return true;
-}
-
-template<>
-struct is_a<CSSCalcValue> {
-    static bool check(const CSSValue& value) { return value.type() == CSSValueType::Calc; }
 };
 
 class CSSAttrValue final : public CSSValue {
@@ -1168,6 +893,33 @@ public:
 private:
     const Url m_value;
     mutable RefPtr<Image> m_image;
+};
+
+enum class CSSGradientID {
+    Linear,
+    Radial,
+    RepeatingLinear,
+    RepeatingRadial
+};
+
+class CSSGradientValue final : public CSSImageValue {
+public:
+    CSSGradientValue(CSSGradientID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops)
+        : m_id(id), m_geometry(std::move(geometry)), m_stops(std::move(stops))
+    {}
+
+    CSSGradientID id() const { return m_id; }
+    const RefPtr<const CSSValue>& geometry() const { return m_geometry; }
+    const RefPtr<const CSSValue>& stops() const { return m_stops; }
+    RefPtr<Image> image(const BoxStyle* style) const final;
+    bool hasImage(const BoxStyle* style) const final { return true; }
+    bool needsResolve() const final { return m_geometry->needsResolve() || m_stops->needsResolve(); }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
+
+private:
+    CSSGradientID m_id;
+    RefPtr<const CSSValue> m_geometry;
+    RefPtr<const CSSValue> m_stops;
 };
 
 class CSSColorValue final : public CSSValue {
@@ -1362,13 +1114,9 @@ enum class CSSFunctionID {
     Element,
     Format,
     Leader,
-    LinearGradient,
     Local,
     Matrix,
     Qrcode,
-    RadialGradient,
-    RepeatingLinearGradient,
-    RepeatingRadialGradient,
     Rotate,
     Running,
     Scale,
@@ -1402,24 +1150,6 @@ struct is_a<CSSFunctionValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::Function; }
 };
 
-class CSSGradientValue final : public CSSImageValue {
-public:
-    CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops);
-
-    CSSFunctionID id() const { return m_id; }
-    const RefPtr<const CSSValue>& geometry() const { return m_geometry; }
-    const RefPtr<const CSSValue>& stops() const { return m_stops; }
-    RefPtr<Image> image(const BoxStyle* style) const final;
-    bool hasImage(const BoxStyle* style) const final { return true; }
-    bool needsResolve() const final { return m_geometry->needsResolve() || m_stops->needsResolve(); }
-    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
-
-private:
-    CSSFunctionID m_id;
-    RefPtr<const CSSValue> m_geometry;
-    RefPtr<const CSSValue> m_stops;
-};
-
 class CSSUnaryFunctionValue final : public CSSValue {
 public:
     CSSUnaryFunctionValue(CSSFunctionID id, RefPtr<const CSSValue> value)
@@ -1438,6 +1168,281 @@ private:
 template<>
 struct is_a<CSSUnaryFunctionValue> {
     static bool check(const CSSValue& value) { return value.type() == CSSValueType::UnaryFunction; }
+};
+
+enum class CSSLengthUnit : uint8_t {
+    None,
+    Pixels,
+    ViewportWidth,
+    ViewportHeight,
+    ViewportMin,
+    ViewportMax,
+    Ems,
+    Rems,
+    Exs,
+    Rexs,
+    Chs,
+    Rchs,
+    Ics,
+    Rics,
+    Caps,
+    Rcaps,
+    Lhs,
+    Rlhs
+};
+
+class CSSLengthValue final : public CSSValue {
+public:
+    CSSLengthValue(float value, CSSLengthUnit unit)
+        : m_value(value), m_unit(unit)
+    {}
+
+    float value() const { return m_value; }
+    CSSLengthUnit unit() const { return m_unit; }
+    CSSValueType type() const final { return CSSValueType::Length; }
+    bool needsResolve() const final { return m_unit != CSSLengthUnit::None && m_unit != CSSLengthUnit::Pixels; }
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
+
+private:
+    float m_value;
+    CSSLengthUnit m_unit;
+};
+
+template<>
+struct is_a<CSSLengthValue> {
+    static bool check(const CSSValue& value) { return value.type() == CSSValueType::Length; }
+};
+
+class Document;
+
+class CSSLengthResolver {
+public:
+    explicit CSSLengthResolver(const BoxStyle* style);
+    explicit CSSLengthResolver(const Document* document);
+
+    float resolveLength(const CSSValue& value, float available = 0.f) const;
+    float resolveLength(const CSSLengthValue& length) const;
+    float resolveLength(float value, CSSLengthUnit unit) const;
+
+private:
+    float emFontSize() const;
+    float remFontSize() const;
+
+    float exFontSize() const;
+    float rexFontSize() const;
+
+    float chFontSize() const;
+    float rchFontSize() const;
+
+    float icFontSize() const;
+    float ricFontSize() const;
+
+    float capFontSize() const;
+    float rcapFontSize() const;
+
+    float lineHeight() const;
+    float rootLineHeight() const;
+
+    float viewportWidth() const;
+    float viewportHeight() const;
+
+    float viewportMin() const;
+    float viewportMax() const;
+
+    const BoxStyle* m_style;
+    const Document* m_document;
+};
+
+enum class CSSCalcOperator : uint8_t {
+    None,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Min,
+    Max,
+    Clamp,
+    Mod,
+    Rem,
+    RoundNearest,
+    RoundUp,
+    RoundDown,
+    RoundToZero,
+    Pow,
+    Log,
+    Hypot,
+    Atan2,
+    Abs,
+    Sign,
+    Sqrt,
+    Exp,
+    Sin,
+    Cos,
+    Tan,
+    Asin,
+    Acos,
+    Atan
+};
+
+enum class CSSCalcType : uint8_t {
+    Number,
+    Angle,
+    Length,
+    Percent,
+    LengthPercent
+};
+
+struct CSSCalc {
+    explicit CSSCalc(CSSCalcOperator op) : op(op) {}
+    CSSCalc(CSSCalcType type, float value, CSSLengthUnit unit = CSSLengthUnit::None)
+        : type(type), unit(unit), value(value)
+    {}
+
+    CSSCalcOperator op = CSSCalcOperator::None;
+    CSSCalcType type = CSSCalcType::Number;
+    CSSLengthUnit unit = CSSLengthUnit::None;
+    float value = 0;
+};
+
+using CSSCalcList = std::vector<CSSCalc>;
+
+constexpr float kCalcInfinity = 1e9f;
+
+float evaluateCalcValues(const CSSCalcList& values, const CSSLengthResolver* resolver = nullptr, float available = 100.f);
+
+class CSSCalcValue final : public CSSValue {
+public:
+    CSSCalcValue(CSSCalcType resultType, bool allowNegativeValues, CSSCalcList values)
+        : m_resultType(resultType), m_allowNegativeValues(allowNegativeValues)
+        , m_values(std::move(values))
+    {}
+
+    CSSCalcType resultType() const { return m_resultType; }
+    bool allowNegativeValues() const { return m_allowNegativeValues; }
+    const CSSCalcList& values() const { return m_values; }
+    CSSValueType type() const final { return CSSValueType::Calc; }
+    bool needsResolve() const final;
+    RefPtr<const CSSValue> resolve(const BoxStyle* style) const final;
+
+    float evaluate(const CSSLengthResolver* resolver, float available = 100.f) const;
+
+private:
+    const CSSCalcType m_resultType;
+    const bool m_allowNegativeValues;
+    CSSCalcList m_values;
+};
+
+inline bool containsRelativeCalcLength(const CSSCalcList& values)
+{
+    return std::ranges::any_of(values, [](const auto& item) {
+        return item.type == CSSCalcType::Length && item.unit != CSSLengthUnit::Pixels;
+    });
+}
+
+inline bool CSSCalcValue::needsResolve() const
+{
+    if(m_resultType == CSSCalcType::LengthPercent)
+        return containsRelativeCalcLength(m_values);
+    return true;
+}
+
+template<>
+struct is_a<CSSCalcValue> {
+    static bool check(const CSSValue& value) { return value.type() == CSSValueType::Calc; }
+};
+
+using CSSVariableTokenList = std::vector<CSSToken>;
+
+class CSSVariableData : public HeapMember, public RefCounted<CSSVariableData> {
+public:
+    CSSVariableData(bool containsVariables, CSSVariableTokenList tokens)
+        : m_containsVariables(containsVariables), m_tokens(std::move(tokens))
+    {}
+
+    bool substitute(const BoxStyle* style, CSSVariableTokenList& output) const;
+    bool containsVariables() const { return m_containsVariables; }
+    const CSSVariableTokenList& tokens() const { return m_tokens; }
+
+    bool isKeyword(std::string_view name) const;
+
+    bool isInitial() const;
+    bool isInherit() const;
+    bool isUnset() const;
+
+private:
+    bool m_containsVariables;
+    CSSVariableTokenList m_tokens;
+};
+
+class CSSCustomPropertyValue final : public CSSValue {
+public:
+    CSSCustomPropertyValue(const HeapString& name, RefPtr<CSSVariableData> value);
+
+    const HeapString& name() const { return m_name; }
+    const RefPtr<CSSVariableData>& value() const { return m_value; }
+    CSSValueType type() const final { return CSSValueType::CustomProperty; }
+
+    RefPtr<CSSVariableData> resolveVariables(const BoxStyle* style) const;
+
+private:
+    HeapString m_name;
+    RefPtr<CSSVariableData> m_value;
+};
+
+template<>
+struct is_a<CSSCustomPropertyValue> {
+    static bool check(const CSSValue& value) { return value.type() == CSSValueType::CustomProperty; }
+};
+
+class CSSParserContext {
+public:
+    CSSParserContext(CSSStyleOrigin origin, Url&& baseUrl) = delete;
+    explicit CSSParserContext(CSSStyleOrigin origin, const Url& baseUrl = aboutBlankUrl())
+        : m_origin(origin), m_baseUrl(baseUrl)
+    {}
+
+    bool caseInsensitiveNames() const { return m_caseInsensitiveNames; }
+    bool allowUnitlessLengths() const { return m_allowUnitlessLengths; }
+
+    void setCaseInsensitiveNames(bool value) { m_caseInsensitiveNames = value; }
+    void setAllowUnitlessLengths(bool value) { m_allowUnitlessLengths = value; }
+
+    CSSStyleOrigin origin() const { return m_origin; }
+    const Url& baseUrl() const { return m_baseUrl; }
+
+    Url completeUrl(std::string_view url) const { return m_baseUrl.complete(url); }
+
+private:
+    bool m_caseInsensitiveNames = false;
+    bool m_allowUnitlessLengths = false;
+    CSSStyleOrigin m_origin;
+    const Url& m_baseUrl;
+};
+
+class CSSVariableReferenceValue final : public CSSValue {
+public:
+    CSSVariableReferenceValue(const CSSParserContext& context, CSSPropertyID id, bool important, RefPtr<CSSVariableData> value);
+
+    CSSPropertyID id() const { return m_id; }
+    bool important() const { return m_important; }
+    const RefPtr<CSSVariableData>& value() const { return m_value; }
+    CSSValueType type() const final { return CSSValueType::VariableReference; }
+
+    CSSPropertyList resolveVariables(const BoxStyle* style) const;
+
+private:
+    Url m_baseUrl;
+    CSSStyleOrigin m_origin;
+    bool m_caseInsensitiveNames;
+    bool m_allowUnitlessLengths;
+    bool m_important;
+    CSSPropertyID m_id;
+    RefPtr<CSSVariableData> m_value;
+};
+
+template<>
+struct is_a<CSSVariableReferenceValue> {
+    static bool check(const CSSValue& value) { return value.type() == CSSValueType::VariableReference; }
 };
 
 } // namespace plutobook

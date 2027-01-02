@@ -262,7 +262,7 @@ plutogfx_shader_t* StyleGradientImage::createLinearShader(const Transform& matri
     const auto lineLength = std::abs(m_size.w * lineDirection.x) + std::abs(m_size.h * lineDirection.y);
 
     auto stops = resolveGradientStops(m_style.get(), *m_value, lineLength);
-    if(m_value->id() == CSSFunctionID::RepeatingLinearGradient) {
+    if(m_value->id() == CSSGradientID::RepeatingLinear) {
         stops = repeatGradientStops(stops, lineLength);
     }
 
@@ -344,7 +344,7 @@ plutogfx_shader_t* StyleGradientImage::createRadialShader(const Transform& matri
     }
 
     auto stops = resolveGradientStops(m_style.get(), *m_value, radius.w);
-    if(m_value->id() == CSSFunctionID::RepeatingRadialGradient) {
+    if(m_value->id() == CSSGradientID::RepeatingRadial) {
         const auto width = std::max(center.x, m_size.w - center.x);
         const auto height = std::max(center.y, m_size.h - center.y);
         stops = repeatGradientStops(stops, std::hypot(width, height * radius.w / radius.h));
@@ -365,8 +365,8 @@ plutogfx_shader_t* StyleGradientImage::createRadialShader(const Transform& matri
 plutogfx_shader_t* StyleGradientImage::createShader(const Transform& matrix) const
 {
     switch(m_value->id()) {
-    case CSSFunctionID::RadialGradient:
-    case CSSFunctionID::RepeatingRadialGradient:
+    case CSSGradientID::Radial:
+    case CSSGradientID::RepeatingRadial:
         return createRadialShader(matrix);
     default:
         return createLinearShader(matrix);

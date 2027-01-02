@@ -772,6 +772,155 @@ CSSShorthand CSSProperty::shorthand(CSSPropertyID id)
     }
 }
 
+using CSSIdentValueList = std::vector<RefPtr<CSSIdentValue>>;
+
+class CSSValuePool {
+public:
+    CSSValuePool();
+
+    RefPtr<CSSInitialValue> initialValue() const { return m_initialValue; }
+    RefPtr<CSSInheritValue> inheritValue() const { return m_inheritValue; }
+    RefPtr<CSSUnsetValue> unsetValue() const { return m_unsetValue; }
+
+    RefPtr<CSSIdentValue> identValue(CSSValueID id) const;
+
+private:
+    Heap m_heap;
+    RefPtr<CSSInitialValue> m_initialValue;
+    RefPtr<CSSInheritValue> m_inheritValue;
+    RefPtr<CSSUnsetValue> m_unsetValue;
+    CSSIdentValueList m_identValues;
+};
+
+CSSValuePool::CSSValuePool()
+    : m_heap(1024 * 8)
+    , m_initialValue(m_heap.createRef<CSSInitialValue>())
+    , m_inheritValue(m_heap.createRef<CSSInheritValue>())
+    , m_unsetValue(m_heap.createRef<CSSUnsetValue>())
+    , m_identValues(kNumCSSValueIDs)
+{
+    assert(CSSValueID::Unknown == static_cast<CSSValueID>(0));
+    for(int i = 1; i < kNumCSSValueIDs; ++i) {
+        const auto id = static_cast<CSSValueID>(i);
+        m_identValues[i] = m_heap.createRef<CSSIdentValue>(id);
+    }
+}
+
+RefPtr<CSSIdentValue> CSSValuePool::identValue(CSSValueID id) const
+{
+    return m_identValues[static_cast<int>(id)];
+}
+
+static CSSValuePool* cssValuePool()
+{
+    static CSSValuePool valuePool;
+    return &valuePool;
+}
+
+RefPtr<CSSInitialValue> CSSInitialValue::create()
+{
+    return cssValuePool()->initialValue();
+}
+
+RefPtr<CSSInheritValue> CSSInheritValue::create()
+{
+    return cssValuePool()->inheritValue();
+}
+
+RefPtr<CSSUnsetValue> CSSUnsetValue::create()
+{
+    return cssValuePool()->unsetValue();
+}
+
+RefPtr<CSSIdentValue> CSSIdentValue::create(CSSValueID value)
+{
+    return cssValuePool()->identValue(value);
+}
+
+bool CSSImageValue::hasImage(const BoxStyle* style) const
+{
+    return image(style) != nullptr;
+}
+
+CSSUrlImageValue::CSSUrlImageValue(Url value)
+    : m_value(std::move(value))
+{
+}
+
+RefPtr<Image> CSSUrlImageValue::image(const BoxStyle* style) const
+{
+    if(m_image == nullptr) {
+        if(auto resource = style->document()->fetchImageResource(m_value)) {
+            m_image = resource->image();
+        }
+    }
+
+    return m_image;
+}
+
+RefPtr<Image> CSSGradientValue::image(const BoxStyle* style) const
+{
+    return StyleGradientImage::create(style, *this);
+}
+
+RefPtr<const CSSValue> CSSGradientValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    auto geometry = m_geometry->resolve(style);
+    auto stops = m_stops->resolve(style);
+    return style->heap()->createRef<CSSGradientValue>(m_id, std::move(geometry), std::move(stops));
+}
+
+RefPtr<const CSSValue> CSSPairValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    auto first = m_first->resolve(style);
+    auto second = m_second->resolve(style);
+    return style->heap()->createRef<CSSPairValue>(std::move(first), std::move(second));
+}
+
+RefPtr<const CSSValue> CSSRectValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    auto top = m_top->resolve(style);
+    auto right = m_right->resolve(style);
+    auto bottom = m_bottom->resolve(style);
+    auto left = m_left->resolve(style);
+    return style->heap()->createRef<CSSRectValue>(std::move(top), std::move(right), std::move(bottom), std::move(left));
+}
+
+CSSValueList CSSListValue::resolveValues(const BoxStyle* style) const
+{
+    CSSValueList values;
+    for(const auto& value : m_values)
+        values.push_back(value->resolve(style));
+    return values;
+}
+
+RefPtr<const CSSValue> CSSListValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    return style->heap()->createRef<CSSListValue>(resolveValues(style));
+}
+
+RefPtr<const CSSValue> CSSFunctionValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    return style->heap()->createRef<CSSFunctionValue>(m_id, resolveValues(style));
+}
+
+RefPtr<const CSSValue> CSSLengthValue::resolve(const BoxStyle* style) const
+{
+    if(!needsResolve())
+        return this;
+    return style->heap()->createRef<CSSLengthValue>(style->convertLength(*this), CSSLengthUnit::Pixels);
+}
+
 CSSLengthResolver::CSSLengthResolver(const Document* document)
     : m_style(nullptr), m_document(document)
 {
@@ -1077,47 +1226,6 @@ float CSSCalcValue::evaluate(const CSSLengthResolver* resolver, float available)
     return result;
 }
 
-using CSSIdentValueList = std::vector<RefPtr<CSSIdentValue>>;
-
-class CSSValuePool {
-public:
-    CSSValuePool();
-
-    RefPtr<CSSInitialValue> initialValue() const { return m_initialValue; }
-    RefPtr<CSSInheritValue> inheritValue() const { return m_inheritValue; }
-    RefPtr<CSSUnsetValue> unsetValue() const { return m_unsetValue; }
-
-    RefPtr<CSSIdentValue> identValue(CSSValueID id) const;
-
-private:
-    Heap m_heap;
-    RefPtr<CSSInitialValue> m_initialValue;
-    RefPtr<CSSInheritValue> m_inheritValue;
-    RefPtr<CSSUnsetValue> m_unsetValue;
-    CSSIdentValueList m_identValues;
-};
-
-CSSValuePool::CSSValuePool()
-    : m_heap(1024 * 8)
-    , m_initialValue(m_heap.createRef<CSSInitialValue>())
-    , m_inheritValue(m_heap.createRef<CSSInheritValue>())
-    , m_unsetValue(m_heap.createRef<CSSUnsetValue>())
-    , m_identValues(kNumCSSValueIDs)
-{
-    assert(CSSValueID::Unknown == static_cast<CSSValueID>(0));
-    for(int i = 1; i < kNumCSSValueIDs; ++i) {
-        const auto id = static_cast<CSSValueID>(i);
-        m_identValues[i] = m_heap.createRef<CSSIdentValue>(id);
-    }
-}
-
-RefPtr<const CSSValue> CSSLengthValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    return style->heap()->createRef<CSSLengthValue>(style->convertLength(*this), CSSLengthUnit::Pixels);
-}
-
 RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
 {
     if(!needsResolve())
@@ -1148,79 +1256,6 @@ RefPtr<const CSSValue> CSSCalcValue::resolve(const BoxStyle* style) const
     }
 
     return nullptr;
-}
-
-RefPtr<const CSSValue> CSSPairValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    auto first = m_first->resolve(style);
-    auto second = m_second->resolve(style);
-    return style->heap()->createRef<CSSPairValue>(std::move(first), std::move(second));
-}
-
-RefPtr<const CSSValue> CSSRectValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    auto top = m_top->resolve(style);
-    auto right = m_right->resolve(style);
-    auto bottom = m_bottom->resolve(style);
-    auto left = m_left->resolve(style);
-    return style->heap()->createRef<CSSRectValue>(std::move(top), std::move(right), std::move(bottom), std::move(left));
-}
-
-CSSValueList CSSListValue::resolveValues(const BoxStyle* style) const
-{
-    CSSValueList values;
-    for(const auto& value : m_values)
-        values.push_back(value->resolve(style));
-    return values;
-}
-
-RefPtr<const CSSValue> CSSListValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    return style->heap()->createRef<CSSListValue>(resolveValues(style));
-}
-
-RefPtr<const CSSValue> CSSFunctionValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    return style->heap()->createRef<CSSFunctionValue>(m_id, resolveValues(style));
-}
-
-RefPtr<CSSIdentValue> CSSValuePool::identValue(CSSValueID id) const
-{
-    return m_identValues[static_cast<int>(id)];
-}
-
-static CSSValuePool* cssValuePool()
-{
-    static CSSValuePool valuePool;
-    return &valuePool;
-}
-
-RefPtr<CSSInitialValue> CSSInitialValue::create()
-{
-    return cssValuePool()->initialValue();
-}
-
-RefPtr<CSSInheritValue> CSSInheritValue::create()
-{
-    return cssValuePool()->inheritValue();
-}
-
-RefPtr<CSSUnsetValue> CSSUnsetValue::create()
-{
-    return cssValuePool()->unsetValue();
-}
-
-RefPtr<CSSIdentValue> CSSIdentValue::create(CSSValueID value)
-{
-    return cssValuePool()->identValue(value);
 }
 
 enum class CSSVariableResult : uint8_t {
@@ -1359,46 +1394,6 @@ CSSVariableReferenceValue::CSSVariableReferenceValue(const CSSParserContext& con
     , m_important(important)
     , m_id(id)
     , m_value(std::move(value))
-{
-}
-
-bool CSSImageValue::hasImage(const BoxStyle* style) const
-{
-    return image(style) != nullptr;
-}
-
-RefPtr<Image> CSSUrlImageValue::image(const BoxStyle* style) const
-{
-    if(m_image == nullptr) {
-        if(auto resource = style->document()->fetchImageResource(m_value)) {
-            m_image = resource->image();
-        }
-    }
-
-    return m_image;
-}
-
-CSSUrlImageValue::CSSUrlImageValue(Url value)
-    : m_value(std::move(value))
-{
-}
-
-RefPtr<const CSSValue> CSSGradientValue::resolve(const BoxStyle* style) const
-{
-    if(!needsResolve())
-        return this;
-    auto geometry = m_geometry->resolve(style);
-    auto stops = m_stops->resolve(style);
-    return style->heap()->createRef<CSSGradientValue>(m_id, std::move(geometry), std::move(stops));
-}
-
-RefPtr<Image> CSSGradientValue::image(const BoxStyle* style) const
-{
-    return StyleGradientImage::create(style, *this);
-}
-
-CSSGradientValue::CSSGradientValue(CSSFunctionID id, RefPtr<const CSSValue> geometry, RefPtr<const CSSValue> stops)
-    : m_id(id), m_geometry(std::move(geometry)), m_stops(std::move(stops))
 {
 }
 
