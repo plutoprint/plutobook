@@ -1163,15 +1163,14 @@ plutogfx_font_face_t* plutogfx_fontdb_match_text(plutogfx_fontdb_t* db, const ui
     const char* generic, const char* language, plutogfx_glyph_presentation_t presentation,
     const plutogfx_fontdb_request_t* request)
 {
-    if(length <= 0)
-        return NULL;
-    generic_id_t id = generic_id(generic);
     plutogfx_uint32_array_t unicodes;
     plutogfx_array_init(&unicodes);
     collect_text(&unicodes, text, length);
 
     fontdb_face_t* face = NULL;
     if(unicodes.size > 0) {
+        generic_id_t id = generic_id(generic);
+
         face = match_language(db, &unicodes, language, id, presentation, request);
         if(face == NULL) {
             face = match_fallback(db, &unicodes, id, presentation, request);
