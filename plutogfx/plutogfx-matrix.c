@@ -90,7 +90,7 @@ bool plutogfx_matrix_is_invertible(const plutogfx_matrix_t* matrix)
 
 void plutogfx_matrix_invert(const plutogfx_matrix_t* matrix, plutogfx_matrix_t* inverse)
 {
-    float det = (matrix->a * matrix->d - matrix->b * matrix->c);
+    float det = plutogfx_matrix_determinant(matrix);
     if(!isnormal(det)) {
         plutogfx_matrix_init_identity(inverse);
     } else {
