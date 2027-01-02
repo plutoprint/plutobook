@@ -279,6 +279,7 @@ enum class CSSPropertyID : uint16_t {
     TextOrientation,
     TextOverflow,
     TextTransform,
+    TextUnderlineOffset,
     Top,
     Transform,
     TransformOrigin,

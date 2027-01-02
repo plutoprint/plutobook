@@ -785,6 +785,7 @@ public:
     TextDecorationLine textDecorationLine() const;
     TextDecorationStyle textDecorationStyle() const;
     Color textDecorationColor() const;
+    Length textUnderlineOffset() const;
     WhiteSpace whiteSpace() const { return m_whiteSpace; }
     WordBreak wordBreak() const { return m_wordBreak; }
     OverflowWrap overflowWrap() const { return m_overflowWrap; }

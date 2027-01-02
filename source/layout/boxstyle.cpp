@@ -608,6 +608,14 @@ const HeapString& BoxStyle::hyphenateCharacter() const
     return to<CSSStringValue>(*value).value();
 }
 
+Length BoxStyle::textUnderlineOffset() const
+{
+    auto value = get(CSSPropertyID::TextUnderlineOffset);
+    if(value == nullptr)
+        return Length::Auto;
+    return convertLengthOrPercentOrAuto(*value);
+}
+
 Length BoxStyle::textIndent() const
 {
     auto value = get(CSSPropertyID::TextIndent);
@@ -3045,6 +3053,7 @@ BoxStyle::BoxStyle(Node* node, const BoxStyle* parentStyle, PseudoType pseudoTyp
             case CSSPropertyID::TextDecorationLine:
             case CSSPropertyID::TextDecorationStyle:
             case CSSPropertyID::TextIndent:
+            case CSSPropertyID::TextUnderlineOffset:
             case CSSPropertyID::Widows:
             case CSSPropertyID::WordSpacing:
                 m_properties.insert_or_assign(id, value);
