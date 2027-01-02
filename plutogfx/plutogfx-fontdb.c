@@ -8,13 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <dirent.h>
-#include <sys/stat.h>
-#endif
-
 typedef enum {
     GENERIC_UNKNOWN = 0,
     GENERIC_SANS_SERIF,
@@ -216,17 +209,6 @@ static bool in_list(const char** families, const char* family)
     }
 
     return false;
-}
-
-static char* join_path(const char* dir, const char* name)
-{
-    size_t dir_length = strlen(dir);
-    size_t name_length = strlen(name);
-    char* path = malloc(dir_length + name_length + 2);
-    memcpy(path, dir, dir_length);
-    path[dir_length] = '/';
-    memcpy(path + dir_length + 1, name, name_length + 1);
-    return path;
 }
 
 static bool face_has_family(const fontdb_face_t* face, const char* family)
@@ -466,155 +448,6 @@ int plutogfx_fontdb_add_file(plutogfx_fontdb_t* db, const char* filename)
     }
 
     hb_blob_destroy(blob);
-    return num_added;
-}
-
-static bool has_font_extension(const char* filename)
-{
-    const char* dot = strrchr(filename, '.');
-    if(dot == NULL)
-        return false;
-    return equals_ignoring_case(dot, ".ttf")
-        || equals_ignoring_case(dot, ".otf")
-        || equals_ignoring_case(dot, ".ttc")
-        || equals_ignoring_case(dot, ".otc");
-}
-
-static bool is_directory(const char* path);
-
-static int add_dir_entry(plutogfx_fontdb_t* db, const char* dir, const char* name)
-{
-    if(name[0] == '.')
-        return 0;
-    int num_added = 0;
-    char* path = join_path(dir, name);
-    if(is_directory(path)) {
-        num_added = plutogfx_fontdb_add_dir(db, path);
-    } else if(has_font_extension(name)) {
-        num_added = plutogfx_fontdb_add_file(db, path);
-    }
-
-    free(path);
-    return num_added;
-}
-
-#ifdef _WIN32
-
-#define MAX_PATH_LENGTH 1024
-
-static bool is_directory(const char* path)
-{
-    wchar_t wpath[MAX_PATH_LENGTH];
-    MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, sizeof(wpath) / sizeof(wchar_t));
-    DWORD attributes = GetFileAttributesW(wpath);
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
-}
-
-int plutogfx_fontdb_add_dir(plutogfx_fontdb_t* db, const char* dir)
-{
-    char* pattern = join_path(dir, "*");
-    wchar_t wpattern[MAX_PATH_LENGTH];
-    MultiByteToWideChar(CP_UTF8, 0, pattern, -1, wpattern, sizeof(wpattern) / sizeof(wchar_t));
-    free(pattern);
-
-    WIN32_FIND_DATAW data;
-    HANDLE handle = FindFirstFileW(wpattern, &data);
-    if(handle == INVALID_HANDLE_VALUE)
-        return 0;
-    int num_added = 0;
-    do {
-        char name[MAX_PATH_LENGTH];
-        WideCharToMultiByte(CP_UTF8, 0, data.cFileName, -1, name, sizeof(name), NULL, NULL);
-        num_added += add_dir_entry(db, dir, name);
-    } while(FindNextFileW(handle, &data));
-    FindClose(handle);
-    return num_added;
-}
-
-#else
-
-static bool is_directory(const char* path)
-{
-    struct stat st;
-    if(stat(path, &st) != 0)
-        return false;
-    return S_ISDIR(st.st_mode);
-}
-
-int plutogfx_fontdb_add_dir(plutogfx_fontdb_t* db, const char* dir)
-{
-    struct dirent** entries = NULL;
-    int num_entries = scandir(dir, &entries, NULL, alphasort);
-    if(num_entries < 0)
-        return 0;
-    int num_added = 0;
-    for(int i = 0; i < num_entries; i++) {
-        num_added += add_dir_entry(db, dir, entries[i]->d_name);
-        free(entries[i]);
-    }
-
-    free(entries);
-    return num_added;
-}
-
-#endif
-
-#ifdef __APPLE__
-
-static int add_asset_dirs(plutogfx_fontdb_t* db, const char* dir)
-{
-    static const char prefix[] = "com_apple_MobileAsset_Font";
-    struct dirent** entries = NULL;
-    int num_entries = scandir(dir, &entries, NULL, alphasort);
-    if(num_entries < 0)
-        return 0;
-    int num_added = 0;
-    for(int i = 0; i < num_entries; i++) {
-        if(strncmp(entries[i]->d_name, prefix, sizeof(prefix) - 1) == 0)
-            num_added += add_dir_entry(db, dir, entries[i]->d_name);
-        free(entries[i]);
-    }
-
-    free(entries);
-    return num_added;
-}
-
-#define APPLE_RESERVED_FONTS \
-    "/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved"
-
-#endif
-
-static int add_env_dir(plutogfx_fontdb_t* db, const char* env, const char* subdir)
-{
-    const char* base = getenv(env);
-    if(base == NULL || base[0] == '\0')
-        return 0;
-    char* path = join_path(base, subdir);
-    int num_added = plutogfx_fontdb_add_dir(db, path);
-    free(path);
-    return num_added;
-}
-
-int plutogfx_fontdb_add_system_fonts(plutogfx_fontdb_t* db)
-{
-    int num_added = 0;
-#if defined(_WIN32)
-    num_added += add_env_dir(db, "WINDIR", "Fonts");
-    num_added += add_env_dir(db, "LOCALAPPDATA", "Microsoft/Windows/Fonts");
-#elif defined(__APPLE__)
-    num_added += plutogfx_fontdb_add_dir(db, "/System/Library/Fonts");
-    num_added += plutogfx_fontdb_add_dir(db, APPLE_RESERVED_FONTS);
-    num_added += add_asset_dirs(db, "/System/Library/AssetsV2");
-    num_added += add_asset_dirs(db, "/System/Library/Assets");
-    num_added += plutogfx_fontdb_add_dir(db, "/Library/Fonts");
-    num_added += add_env_dir(db, "HOME", "Library/Fonts");
-#else
-    num_added += plutogfx_fontdb_add_dir(db, "/usr/share/fonts");
-    num_added += plutogfx_fontdb_add_dir(db, "/usr/local/share/fonts");
-    num_added += add_env_dir(db, "HOME", ".fonts");
-    num_added += add_env_dir(db, "HOME", ".local/share/fonts");
-    num_added += add_env_dir(db, "XDG_DATA_HOME", "fonts");
-#endif
     return num_added;
 }
 

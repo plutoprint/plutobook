@@ -418,9 +418,6 @@ plutogfx_fontdb_t* plutogfx_fontdb_create(void);
 void plutogfx_fontdb_destroy(plutogfx_fontdb_t* db);
 
 int plutogfx_fontdb_add_file(plutogfx_fontdb_t* db, const char* filename);
-int plutogfx_fontdb_add_dir(plutogfx_fontdb_t* db, const char* dir);
-int plutogfx_fontdb_add_system_fonts(plutogfx_fontdb_t* db);
-
 bool plutogfx_fontdb_set_generic_family(plutogfx_fontdb_t* db, const char* generic, const char* family);
 
 plutogfx_font_face_t* plutogfx_fontdb_match_local(plutogfx_fontdb_t* db, const char* name);

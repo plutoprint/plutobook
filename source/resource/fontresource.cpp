@@ -14,7 +14,12 @@
 #include "plutogfx.h"
 
 #include <unicode/uchar.h>
+
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
+#include <set>
 
 namespace plutobook {
 
@@ -435,10 +440,86 @@ int FontDataCache::addFile(const char* filename)
     return count;
 }
 
+class FontDirScanner {
+public:
+    explicit FontDirScanner(plutogfx_fontdb_t* fontdb) : m_fontdb(fontdb) {}
+
+    int addDir(const std::filesystem::path& dir);
+
+private:
+    int addFile(const std::filesystem::path& path);
+    bool markVisited(const std::filesystem::path& dir);
+
+    plutogfx_fontdb_t* m_fontdb;
+    std::set<std::filesystem::path> m_visited;
+};
+
+static bool isHidden(const std::filesystem::path& path)
+{
+    return path.filename().native().front() == '.';
+}
+
+static bool isFontFile(const std::filesystem::path& path)
+{
+    auto extension = path.extension().u8string();
+    std::string_view ext(reinterpret_cast<const char*>(extension.data()), extension.size());
+    return equalsIgnoringCase(ext, ".ttf")
+        || equalsIgnoringCase(ext, ".otf")
+        || equalsIgnoringCase(ext, ".ttc")
+        || equalsIgnoringCase(ext, ".otc");
+}
+
+using DirEntryList = std::vector<std::filesystem::directory_entry>;
+
+static DirEntryList listDir(const std::filesystem::path& dir)
+{
+    DirEntryList entries;
+    std::error_code ec;
+    auto options = std::filesystem::directory_options::skip_permission_denied;
+    std::filesystem::directory_iterator it(dir, options, ec);
+    for(; !ec && it != std::filesystem::directory_iterator(); it.increment(ec))
+        entries.push_back(*it);
+    return entries;
+}
+
+int FontDirScanner::addDir(const std::filesystem::path& dir)
+{
+    if(!markVisited(dir))
+        return 0;
+    int count = 0;
+    for(const auto& entry : listDir(dir)) {
+        if(isHidden(entry.path()))
+            continue;
+        std::error_code ec;
+        if(entry.is_directory(ec)) {
+            count += addDir(entry.path());
+        } else {
+            count += addFile(entry.path());
+        }
+    }
+
+    return count;
+}
+
+int FontDirScanner::addFile(const std::filesystem::path& path)
+{
+    if(!isFontFile(path))
+        return 0;
+    return plutogfx_fontdb_add_file(m_fontdb, reinterpret_cast<const char*>(path.u8string().data()));
+}
+
+bool FontDirScanner::markVisited(const std::filesystem::path& dir)
+{
+    std::error_code ec;
+    auto real = std::filesystem::canonical(dir, ec);
+    return ec ? false : m_visited.insert(real).second;
+}
+
 int FontDataCache::addDir(const char* dirname)
 {
     std::lock_guard guard(m_mutex);
-    auto count = plutogfx_fontdb_add_dir(m_fontdb, dirname);
+    FontDirScanner scanner(m_fontdb);
+    auto count = scanner.addDir(reinterpret_cast<const char8_t*>(dirname));
     if(count)
         m_families.clear();
     return count;
@@ -471,10 +552,77 @@ FontDataCache::~FontDataCache()
     plutogfx_fontdb_destroy(m_fontdb);
 }
 
+static std::filesystem::path envPath(const char* name)
+{
+#ifdef _WIN32
+    std::wstring wideName(name, name + std::strlen(name));
+    const wchar_t* value = _wgetenv(wideName.data());
+#else
+    const char* value = std::getenv(name);
+#endif
+    if(value == nullptr || value[0] == 0)
+        return std::filesystem::path();
+    return std::filesystem::path(value);
+}
+
+using FontDirList = std::vector<std::filesystem::path>;
+
+static void addEnvFontDir(FontDirList& dirs, const char* name, const char* subdir)
+{
+    auto base = envPath(name);
+    if(!base.empty()) {
+        dirs.push_back(base / subdir);
+    }
+}
+
+#ifdef __APPLE__
+
+static bool isFontAssetDir(const std::filesystem::path& path)
+{
+    return path.filename().native().starts_with("com_apple_MobileAsset_Font");
+}
+
+static void addAssetFontDirs(FontDirList& dirs, const std::filesystem::path& root)
+{
+    for(const auto& entry : listDir(root)) {
+        if(isFontAssetDir(entry.path())) {
+            dirs.push_back(entry.path());
+        }
+    }
+}
+
+#endif
+
+static FontDirList systemFontDirs()
+{
+    FontDirList dirs;
+#if defined(_WIN32)
+    addEnvFontDir(dirs, "WINDIR", "Fonts");
+    addEnvFontDir(dirs, "LOCALAPPDATA", "Microsoft/Windows/Fonts");
+#elif defined(__APPLE__)
+    dirs.push_back("/System/Library/Fonts");
+    dirs.push_back("/System/Library/PrivateFrameworks/FontServices.framework/Resources/Reserved");
+    addAssetFontDirs(dirs, "/System/Library/AssetsV2");
+    addAssetFontDirs(dirs, "/System/Library/Assets");
+    dirs.push_back("/Library/Fonts");
+    addEnvFontDir(dirs, "HOME", "Library/Fonts");
+#else
+    dirs.push_back("/usr/share/fonts");
+    dirs.push_back("/usr/local/share/fonts");
+    addEnvFontDir(dirs, "HOME", ".fonts");
+    addEnvFontDir(dirs, "HOME", ".local/share/fonts");
+    addEnvFontDir(dirs, "XDG_DATA_HOME", "fonts");
+#endif
+    return dirs;
+}
+
 FontDataCache::FontDataCache()
     : m_fontdb(plutogfx_fontdb_create())
 {
-    plutogfx_fontdb_add_system_fonts(m_fontdb);
+    FontDirScanner scanner(m_fontdb);
+    for(const auto& dir : systemFontDirs()) {
+        scanner.addDir(dir);
+    }
 }
 
 FontDataCache* fontDataCache()
